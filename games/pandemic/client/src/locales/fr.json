@@ -162,7 +162,7 @@
     },
     "researcher": {
       "name": "Chercheuse",
-      "power": "Pendant votre tour, donnez n’importe quelle carte Ville de votre main à un joueur dans votre ville. Les autres joueurs ne peuvent toujours prendre que la carte de la ville où vous êtes."
+      "power": "Partagez des connaissances avec n’importe quelle carte Ville : pendant votre tour, donnez-en une de votre main à un joueur dans votre ville ; pendant son tour, un joueur dans votre ville peut aussi vous en prendre une."
     },
     "scientist": {
       "name": "Scientifique",

@@ -1,6 +1,6 @@
 # Epic: Pandemic
 
-[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (base game done; 08: drawn map and cards; expansions ⏸ on hold)** · Effort: **high overall; every task low or medium**
+[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (base game and 08 done; expansions ⏸ on hold)** · Effort: **high overall; every task low or medium**
 
 ## Goal
 
@@ -25,7 +25,7 @@ Pandemic on the platform: 2–4 players cooperate to cure four diseases before o
 | 05 | [Event cards](phase-05-events.md): the 5 events out of turn, rules and UI | ✅ Done | Medium-high | 9 |
 | 06 | [Setup and variants](phase-06-setup-and-variants.md): difficulty, role choice, turn order, the deal animated (no Flight Log) | ✅ Done | Medium | 9 |
 | 07 | [Translations](phase-07-translations.md): EN, VI, FR | ✅ Done | Medium | 5 |
-| 08 | [Drawn map and cards](phase-08-drawn-map-and-cards.md): the world map and every card in SVG, no images | 🚧 In progress | Medium | 7 |
+| 08 | [Drawn map and cards](phase-08-drawn-map-and-cards.md): the world map and every card in SVG, no images | ✅ Done | Medium | 7 |
 | 09 | [Expansion foundation](phase-09-expansion-modules.md): modules, a variable disease list (optional from here) | ⏸ On hold | Medium-high | 8 |
 | 10 | [On the Brink: roles and events](phase-10-on-the-brink-roles-events.md) | ⏸ On hold | Medium-high | 8 |
 | 11 | [On the Brink: challenges](phase-11-on-the-brink-challenges.md): Virulent Strain, Mutation, Bio-Terrorist | ⏸ On hold | High | 9 |

@@ -63,7 +63,7 @@ export function legalShareOffers(state: GameState, seat: SeatId): ShareMove[] {
       ? []
       : (['give', 'take'] as const).flatMap((direction) => [
           { type: 'share-offer', direction, with: other } as const,
-          ...(direction === 'give' ? cityCards(seat) : []).map(
+          ...cityCards(direction === 'give' ? seat : other).map(
             (city) => ({ type: 'share-offer', direction, with: other, city }) as const,
           ),
         ]),

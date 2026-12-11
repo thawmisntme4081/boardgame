@@ -162,7 +162,7 @@
     },
     "researcher": {
       "name": "Researcher",
-      "power": "On your turn, give any City card from your hand to a player in your city. Another player can still only take the card of the city you share."
+      "power": "Share Knowledge with any City card: give one from your hand to a player in your city on your turn, or let a player in your city take one from you on their turn."
     },
     "scientist": {
       "name": "Scientist",

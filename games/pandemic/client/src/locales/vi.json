@@ -157,7 +157,7 @@
     },
     "researcher": {
       "name": "Nhà nghiên cứu",
-      "power": "Trong lượt của bạn, đưa bất kỳ thẻ Thành phố nào trên tay cho một người chơi ở cùng thành phố. Người chơi khác vẫn chỉ lấy được thẻ của thành phố hai người đang ở."
+      "power": "Chia sẻ kiến thức bằng bất kỳ thẻ Thành phố nào: trong lượt của bạn, đưa một thẻ trên tay cho người chơi ở cùng thành phố; trong lượt của họ, người chơi ở cùng thành phố cũng lấy được bất kỳ thẻ Thành phố nào của bạn."
     },
     "scientist": {
       "name": "Nhà khoa học",

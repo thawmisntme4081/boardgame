@@ -1,19 +1,19 @@
 # Pandemic 08: Drawn map and cards
 
-[← Pandemic epic](EPIC.md) · [Master plan](../../PLAN.md) · **Status: 🚧 In progress** · Effort: **medium**
+[← Pandemic epic](EPIC.md) · [Master plan](../../PLAN.md) · **Status: ✅ Done** · Effort: **medium**
 
 Needs [Pandemic 07](phase-07-translations.md). No images any more (the user's decision): the world map and every card are drawn in SVG, so the card names follow the player's language, the bundle gets smaller, and the board is our own art rather than the published game's pictures.
 
 ## Goals
 
-- The board without `map.webp`: continents, links, city dots, both tracks, the deck frames, the cure slots and the supply spots drawn in SVG, at the positions `lib/mapGeometry.ts` already holds.
+- The board without `map.webp`: continents, links, city dots, both tracks, the deck frames, the cure slots and the supply spots drawn in SVG, at the positions `lib/mapGeometry.ts` holds.
 - Every card (city, event, Epidemic, infection, both backs) drawn by one SVG component, with its texts in the player's language.
 - No `<image>` or `<img>` left in the game, and `src/assets/` gone.
 
 ## Feature scope
 
-- **In:** coastlines from Natural Earth (public domain; the `world-atlas` package, 1:110m), generated once by a dev script into a committed path (`src/lib/worldLand.ts`) and fitted to the cities' current positions (the board is stylized, so the cities keep their places and the land is the backdrop); the links from `cities.ts` (the Pacific ones split at the map's edges); `components/BoardFurniture.tsx` (tracks, frames, slots); `svgs/Card.tsx`; replacing every use of `lib/cardImages.ts`.
-- **Out:** a new layout (every position stays); the expansions' side boards (Pandemic 12 and 13).
+- **In:** coastlines from Natural Earth (public domain; the `world-atlas` package, 1:110m), generated once by a dev script into a committed path (`src/lib/worldLand.ts`) and fitted to the cities' positions (the board is stylized; the cities later moved at most 35 px onto the land, see Checks); the links from `cities.ts` (the Pacific ones split at the map's edges); `components/BoardFurniture.tsx` (tracks, frames, slots); `svgs/Card.tsx`; replacing every use of `lib/cardImages.ts`.
+- **Out:** a new layout (the layout stays); the expansions' side boards (Pandemic 12 and 13).
 
 Settled with the user: real continents (not a dot grid or an abstract network); one SVG card component with a band in the disease color, the name, an icon and the short effect for events.
 
@@ -32,16 +32,16 @@ Each task is about one sitting (**L** = low, **M** = medium effort) and ends wit
 
 - The land was reshaped at the user's request: the first version bent it so every city sat exactly on its board spot, which crushed Europe and stretched the continents. The land is now a lightly bent one (smoothing 12000, the user's pick) and the 48 cities were moved onto it instead (`CITY_POINTS` in `lib/mapGeometry.ts`, at most 35 px from the old places; `scripts/world-map.ts` computes them: dry land, 25 px apart with more room across than down so labels fit). The script keeps the old places as `FIT_PLACES`, so a new run draws the same land.
 - Added later at the user's request: a place for the Contingency Planner's stored event card at the top left of the map, large (`CONTINGENCY_FRAME`, 120 × 167; drawn by `MapTracks` while that role is in play, with the event's card in it; text `tracks.contingencyCard`), instead of the "Stored:" line on its role card (`roles.stored` removed). The bottom row shares one bottom edge (`BOARD_BOTTOM`): cure slots, supply panel, player deck and player discard pile, the last two the same size (102.5 × 143) and moved left of Sydney.
-- [ ] 7. **M** Write the phase's tests and run the full suite: `pnpm test`, `pnpm e2e`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm build` (after your review of the other tasks). The image tests of `board.test.tsx` become: every card shows its city's name in the language, 48 dots and every link drawn once (the Pacific ones split), no `<image>` or `<img>` on the board; card faces tested in French.
+- [x] 7. **M** Write the phase's tests and run the full suite: `pnpm test`, `pnpm e2e`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm build` (after your review of the other tasks). The image tests of `board.test.tsx` become: every card shows its city's name in the language, 48 dots and every link drawn once (the Pacific ones split), no `<image>` or `<img>` on the board; card faces tested in French. Done: `cards.test.tsx` (every face in the three languages) and new `board.test.tsx` cases (dots, links, tracks, the bottom row, the Contingency Planner's place, no pictures); `e2e/pandemic.spec.ts` checks that no picture is requested, and its Forecast test now reads the drawn card. `pnpm test` (1021), `pnpm e2e` (60 passed; 36 skipped by design: 32 phone runs of Pandemic and 4 Sky Team desktop-only ones), typecheck, lint, format check and build pass.
 
 ## Checklist
 
-- [ ] Map, furniture and cards drawn in SVG; `src/assets/` removed
-- [ ] Cards read in all three languages
-- [ ] Tests passing
+- [x] Map, furniture and cards drawn in SVG; `src/assets/` removed
+- [x] Cards read in all three languages
+- [x] Tests passing
 
 ## Open questions
 
 - None yet.
 
-**Done when:** a full game on desktop shows no image request in the browser, and the map and every card read correctly in all three languages.
+**Done when:** a full game on desktop shows no image request in the browser, and the map and every card read correctly in all three languages. ✅ Verified: no image request in a game played to its end (`e2e/pandemic.spec.ts`), the card texts in the three languages (`cards.test.tsx`), and the look check of task 6.
