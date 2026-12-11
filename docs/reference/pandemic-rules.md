@@ -8,7 +8,7 @@ The spec is the rulebook in `docs/rulebooks/pandemic_rules.pdf` (Z-Man, 2013 edi
 
 | File | Contents |
 | --- | --- |
-| `cities.ts` | The 48 cities: `color`, `links` (the white lines, Pacific ones included, in a fixed order; where each city sits on the map picture is the client's `lib/mapGeometry.ts`); `cityOf`, `areLinked`, `PACIFIC_LINKS`. Written from the standard board (the rulebook's text has none of it); to be checked against the physical board |
+| `cities.ts` | The 48 cities: `color`, `links` (the white lines, Pacific ones included, in a fixed order; where each city sits on the drawn map is the client's `lib/mapGeometry.ts`); `cityOf`, `areLinked`, `PACIFIC_LINKS`. Written from the standard board (the rulebook's text has none of it); to be checked against the physical board |
 | `types.ts` | `SeatId` (`p1`–`p4`), `PawnId` (a seat's own pawn `p1`, or a Teacher's students `p1-s1`, `p1-s2`), `pawnOwner`, `pawnsOnMap`, the rulebook's numbers, `EVENT_IDS`, `ROLE_IDS`, `PlayerCard` / `HandCard`, `Turn`, `Pending`, `GameState`; `ActionState` (the fields the move checks read: a state or a view) |
 | `setup.ts` | `createGame({ seats, epidemics, seed, ordered?, roles? })`, the seeded `shuffle`, `pileSizes` |
 | `preflight.ts` | The "before the game" step: `beginSetup`, `checkPreflight` / `applyPreflight` (`pick-role`, `confirm`, `unconfirm`); the last confirm deals the board |
@@ -52,7 +52,7 @@ Decided with the user (Pandemic 01):
 - **Hands are open** to everyone at every difficulty.
 - **One move per card**: after the actions, the active player makes `draw` (both cards at once), then one `epidemic` move per epidemic step (Increase, Infect, Intensify) and one `infect` move per infection card. Events (Pandemic 05) fit wherever the rulebook allows them: between infection cards, between two epidemics, between an epidemic's Infect and Intensify.
 - **No undo** of a single action; instead the active player can **restart the turn** (below).
-- **Share Knowledge** is an offer (`share-offer`, give or take, always from the active player) that the partner answers (`share-accept` / `share-decline`) or the active player takes back (`share-cancel`). The action is spent only when accepted, and while an offer is open the active player can do nothing else. Moving another player's pawn (Dispatcher, Airlift) works the same way.
+- **Share Knowledge** is an offer (`share-offer`, give or take, always from the active player; the card is that of the city they share, except that the Researcher's any city card may be given or taken) that the partner answers (`share-accept` / `share-decline`) or the active player takes back (`share-cancel`). The action is spent only when accepted, and while an offer is open the active player can do nothing else. Moving another player's pawn (Dispatcher, Airlift) works the same way.
 - **The hand limit** is a pending `discard` that blocks play until done, even for a player outside their turn (the receiver of a shared card). After a draw it is checked once the epidemics are resolved.
 - **Chain reactions** resolve first in, first out, neighbors in the city list's order; a city outbreaks once per infection card. The rulebook gives no order; it only matters when the cubes run out.
 - **An empty infection deck** (not expected: epidemics refill it) flips no card, and the discard pile stays.
@@ -99,7 +99,7 @@ Decided with the user (after Pandemic 06): until the cards are drawn, the active
 
 - The game keeps a **checkpoint** (`GameState.checkpoint`, `restart.ts`): a copy of itself taken just before the first move of the turn (`withCheckpoint`, called by `applyMove`), cleared when the cards are drawn or the turn ends. It is private: `viewFor` sends only `restartable`. A restart puts the checkpoint back and clears it, so the next move takes a new one (a restart with nothing done is refused).
 - **Allowed** in the actions step and before the draw (after the last action or Pass), by the active player only (`cannot-restart` otherwise).
-- **Refused** while an offer (Share Knowledge, a pawn move) or a Forecast waits for its answer, and once **another player played an event card** during the turn (it was theirs to play and is not taken back). An accepted Share Knowledge or pawn move is taken back with the rest, cards of both players included.
+- **Refused** while an offer (Share Knowledge, a pawn move) or a Forecast waits for its answer, and once **another player played an event card** during the turn (it was theirs to play and is not taken back). An accepted Share Knowledge or pawn move is taken back with the rest, cards of both players included. So is a helped cure, the helpers' cards included (decided with the user).
 - Assumption (to confirm): a Forecast looked at before a restart stays known to its player, since the deck order is restored as it was.
 
 ## State

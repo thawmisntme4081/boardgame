@@ -185,10 +185,15 @@ export function ActionBar({
   for (const direction of ['give', 'take'] as const) {
     for (const seat of partners) addOffer(direction, here, seat);
   }
-  // A role that gives any city card: its other cards too.
+  // A role that gives any city card (Researcher): its other cards too, given or taken.
   for (const card of view.hands[you] ?? []) {
     if (card.kind !== 'city' || card.city === here) continue;
     for (const seat of partners) addOffer('give', card.city, seat);
+  }
+  for (const seat of partners) {
+    for (const card of view.hands[seat] ?? []) {
+      if (card.kind === 'city' && card.city !== here) addOffer('take', card.city, seat);
+    }
   }
   const sendShare = (direction: 'give' | 'take', city: CityId, seat: SeatId) => {
     setSharing(null);
@@ -323,6 +328,7 @@ export function ActionBar({
               key={pawn}
               size="sm"
               variant="outline"
+              disabled={!can({ type: 'choose-pawn', pawn })}
               onClick={() => send({ type: 'choose-pawn', pawn })}
             >
               {t('actions.pawnAt', {

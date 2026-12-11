@@ -14,7 +14,7 @@ RUN pnpm install --offline --frozen-lockfile
 ARG VITE_SENTRY_DSN
 RUN pnpm build
 RUN rm -rf node_modules packages/*/node_modules games/*/*/node_modules \
-  && pnpm install --prod --frozen-lockfile --filter @sky/server...
+  && pnpm install --prod --frozen-lockfile --filter @platform/server...
 
 # --- Run: Node, Litestream and the built files only.
 FROM node:24-slim

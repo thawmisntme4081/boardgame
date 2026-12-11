@@ -21,7 +21,8 @@ export const ROLES: Readonly<Record<RoleId, RoleModule>> = {
   medic,
   'operations-expert': operationsExpert,
   'quarantine-specialist': quarantineSpecialist,
-  // Gives any city card on their own turn (taking from them still needs the shared city).
+  // Any city card of theirs changes hands in a shared city: given on their turn, or taken by
+  // another player on that player's turn.
   researcher: { id: 'researcher', canGive: () => true },
   // Discovers a cure with 4 cards of a color.
   scientist: { id: 'scientist', cardsToCure: 4 },

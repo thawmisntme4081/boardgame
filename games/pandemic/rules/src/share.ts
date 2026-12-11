@@ -1,6 +1,6 @@
 // Share Knowledge: the active player offers to give or take the card of the city both players
-// are in (a role may allow another city card: `canGive`); the partner accepts or declines; the
-// active player can cancel. The action is spent only when the partner accepts. The active player
+// are in (a role may allow any city card of its holder, given or taken: `canGive`); the partner
+// accepts or declines; the active player can cancel. The action is spent only when the partner accepts. The active player
 // is where the pawn chosen for the turn is (`actingPawn`); the partner is in every city one of its
 // pawns is in (a Teacher's student counts as the Teacher).
 import type { ActionCheck, ActionReason } from './actions';
@@ -13,7 +13,8 @@ import { HAND_LIMIT, type ActionState, type GameState, type HandCard, type SeatI
 export type ShareMove =
   /**
    * The active player offers to give the card to, or take it from, `with`: the card of the city
-   * they are in, or, when giving, another `city` the giver's role allows (Researcher).
+   * they are in, or another `city` the giver's role allows (Researcher), whether the Researcher
+   * gives it or the other player takes it.
    */
   | { type: 'share-offer'; direction: 'give' | 'take'; with: SeatId; city?: CityId }
   | { type: 'share-accept' }
@@ -51,8 +52,8 @@ export function checkShare(state: ActionState, seat: SeatId, move: ShareMove): A
   }
   const giver = move.direction === 'give' ? seat : move.with;
   const city = move.city ?? here;
-  // Another city's card can only be given (by the active player), never taken.
-  if (city !== here && (giver !== seat || !roleOf(state, giver)?.canGive?.(state, giver, city))) {
+  // Another city's card only when the giver's role allows it (Researcher), whoever offers.
+  if (city !== here && !roleOf(state, giver)?.canGive?.(state, giver, city)) {
     return fail('wrong-role');
   }
   return hasCityCard(state.hands[giver], city) ? OK : fail('card-missing');
