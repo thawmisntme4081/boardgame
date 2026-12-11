@@ -70,7 +70,7 @@ describe('Researcher', () => {
     expect(checkShare(game, 'p1', offer)).toEqual({ ok: false, reason: 'wrong-role' });
   });
 
-  it('still needs the shared city to take a card from the Researcher', () => {
+  it('lets another player take any of their city cards on that player’s turn', () => {
     const game = blankGame();
     game.roles.p1 = 'researcher';
     setTurnSeat(game, 'p2');
@@ -78,7 +78,10 @@ describe('Researcher', () => {
     game.pawns.p2 = 'atlanta';
     give(game, 'p1', city('tokyo'));
     const take = { type: 'share-offer', direction: 'take', with: 'p1', city: 'tokyo' } as const;
-    expect(checkShare(game, 'p2', take)).toEqual({ ok: false, reason: 'wrong-role' });
+    expect(checkShare(game, 'p2', take).ok).toBe(true);
+    const done = applyShare(applyShare(game, 'p2', take), 'p1', { type: 'share-accept' });
+    expect(done.hands.p1).toHaveLength(0);
+    expect(done.hands.p2).toEqual([city('tokyo')]);
   });
 });
 

@@ -12,6 +12,15 @@ test.skip(({ isMobile }) => isMobile, 'desktop only');
 
 const NAMES = ['Ana', 'Ben', 'Cleo', 'Dee'] as const;
 
+/** Notes in `pictures` every picture a page asks for: the game draws its own, in SVG. */
+const watchPictures = (pictures: string[]) => (page: Page) => {
+  page.on('request', (r) => {
+    const isPicture =
+      r.resourceType() === 'image' || /\.(png|jpe?g|webp|gif|avif|svg)(\?|$)/.test(r.url());
+    if (isPicture) pictures.push(r.url());
+  });
+};
+
 /**
  * Ana creates a game for `players` (with the lobby's other choices), the others join through the
  * invite link; every page then shows the "before the game" step.
@@ -25,11 +34,17 @@ async function seatPlayers(
     roles?: 'Random' | 'Choose';
     /** Watch the deal being played (about 10 s); by default it is skipped (reduced motion). */
     deal?: boolean;
+    /** Called with each player's page before it loads anything. */
+    watch?: (page: Page) => void;
   } = {},
 ) {
   const context = { ...device, reducedMotion: options.deal ? 'no-preference' : 'reduce' } as const;
   const pages: Page[] = [];
-  for (let i = 0; i < players; i++) pages.push(await (await browser.newContext(context)).newPage());
+  for (let i = 0; i < players; i++) {
+    const page = await (await browser.newContext(context)).newPage();
+    options.watch?.(page);
+    pages.push(page);
+  }
   const [ana, ...others] = pages as [Page, ...Page[]];
 
   await ana.goto('/play/pandemic');
@@ -540,7 +555,10 @@ test.describe('a three-player Pandemic game', () => {
     // Cleo alone sees the top 6 in a dialog; the others only hear that she is arranging them.
     const dialog = cleo.getByRole('dialog', { name: 'Forecast' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('Tokyo')).toBeVisible();
+    // The top card is first: drawn as an infection card, with the city's name beside it.
+    const top = dialog.getByRole('listitem').first();
+    await expect(top.locator('[data-card="infection"]')).toContainText('Tokyo');
+    await expect(top.locator('span', { hasText: 'Tokyo' })).toBeVisible();
     for (const page of [ana, ben]) {
       await expect(page.getByText('Cleo is arranging the top 6 infection cards.')).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -783,8 +801,10 @@ test.describe('before the game', () => {
     browser,
   }, testInfo) => {
     test.setTimeout(240_000);
+    const pictures: string[] = [];
     const { pages } = await seatPlayers(browser, deviceOptions(testInfo.project.use), 3, {
       difficulty: 'Heroic',
+      watch: watchPictures(pictures),
     });
     for (const page of pages) {
       await expect(page.getByText(/6 epidemic cards · roles dealt at random/)).toBeVisible();
@@ -819,5 +839,99 @@ test.describe('before the game', () => {
       await pages[0]!.waitForTimeout(20);
     }
     for (const heading of over) await expect(heading).toBeVisible();
+    // A whole game, and the browser never asked for a picture.
+    expect(pictures).toEqual([]);
   });
+});
+
+test('the map and cards are drawn, in each language, without asking for a picture', async ({
+  browser,
+  request,
+}, testInfo) => {
+  const pictures: string[] = [];
+  const { pages, code } = await seatPlayers(browser, deviceOptions(testInfo.project.use), 3, {
+    watch: watchPictures(pictures),
+  });
+  await confirmAll(pages);
+  const [ana, ben, cleo] = pages as [Page, Page, Page];
+
+  // Ben plays in Vietnamese, Cleo in French; the choice is kept over a reload.
+  for (const [page, language] of [
+    [ben, 'vi'],
+    [cleo, 'fr'],
+  ] as const) {
+    await page.evaluate((code) => localStorage.setItem('sky-team-language', code), language);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+  }
+
+  // A position with every kind of card in sight: city and event cards in hands, both discard
+  // piles, the Contingency Planner's stored card; Ana can discover the last cure.
+  const cities = (...ids: string[]) => ids.map((city) => ({ kind: 'city', city }));
+  await setGame(request, code, {
+    turn: {
+      seat: 'p1',
+      actionsLeft: 4,
+      step: 'actions',
+      epidemics: 0,
+      epidemicStep: 'increase',
+      infectionsLeft: 0,
+      pawn: 'p1',
+      flightUsed: false,
+      epidemicsResolved: 0,
+    },
+    pending: null,
+    roles: { p1: 'contingency-planner', p2: 'medic', p3: 'researcher' },
+    pawns: { p1: 'atlanta', p2: 'atlanta', p3: 'atlanta' },
+    stations: ['atlanta'],
+    cures: { blue: 'cured', black: 'cured', red: 'cured', yellow: 'none' },
+    contingency: 'airlift',
+    infectionDiscard: ['london'],
+    playerDiscard: cities('paris'),
+    hands: {
+      p1: cities('bogota', 'lima', 'lagos', 'kinshasa', 'khartoum'),
+      p2: [...cities('ho-chi-minh-city'), { kind: 'event', event: 'one-quiet-night' }],
+      p3: [...cities('cairo'), { kind: 'event', event: 'forecast' }],
+    },
+  });
+
+  const expected = [
+    {
+      page: ana,
+      map: 'Map',
+      hand: ['Bogotá', 'Lima'],
+      stored: 'Airlift',
+      infection: ['INFECTION', 'London'],
+    },
+    {
+      page: ben,
+      map: 'Bản đồ',
+      hand: ['TP. Hồ Chí Minh', 'Sự kiện: Một đêm yên bình'],
+      stored: 'Không vận',
+      infection: ['LÂY NHIỄM', 'London'],
+    },
+    {
+      page: cleo,
+      map: 'Carte du monde',
+      hand: ['Le Caire', /Prévision/],
+      stored: 'Pont aérien',
+      infection: ['INFECTION', 'Londres'],
+    },
+  ];
+  for (const { page, map, hand, stored, infection } of expected) {
+    await expect(page.getByRole('group', { name: map })).toBeVisible();
+    await expect(page.locator('[data-city]')).toHaveCount(48);
+    for (const name of hand) await expect(page.getByRole('img', { name })).toBeVisible();
+    // The stored card is the only card of an event outside the hands.
+    await expect(page.locator('[data-pile] [data-card="event"]')).toContainText(stored);
+    const discard = page.locator('[data-pile] [data-card="infection"]');
+    for (const text of infection) await expect(discard).toContainText(text);
+    await expect(page.locator('svg image, img')).toHaveCount(0);
+  }
+
+  await ana.getByRole('button', { name: 'Cure: Yellow' }).click();
+  await expect(ana.getByRole('heading', { name: 'Humanity is saved' })).toBeVisible();
+  await expect(ben.getByRole('heading', { name: 'Nhân loại đã được cứu' })).toBeVisible();
+  await expect(cleo.getByRole('heading', { name: 'L’humanité est sauvée' })).toBeVisible();
+  expect(pictures).toEqual([]);
 });

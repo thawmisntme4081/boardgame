@@ -66,9 +66,24 @@ export function declineRematch(client: Client): Promise<AckResult> {
   return client.emitWithAck('room:rematch-decline', { matchId });
 }
 
-/** Resolves with the next view this client receives. Call before triggering it. */
+/**
+ * Resolves with the next view this client receives. Call before triggering it.
+ *
+ * The server answers a request before it broadcasts the change (the web client counts on the
+ * ack of `room:create` / `room:join` coming first), so when an ack resolves, the views that
+ * request caused may still be on their way. Right after one of this client's own requests,
+ * the "next" view can be that earlier broadcast: wait with `viewWhere` for the view you mean.
+ */
 export function nextView(client: Client): Promise<PlayerView> {
   return new Promise((resolve) => client.once('match:view', ({ view }) => resolve(view)));
+}
+
+/** Resolves with the first view this client receives that `matches`. Call before triggering it. */
+export function viewWhere(
+  client: Client,
+  matches: (view: PlayerView) => boolean,
+): Promise<PlayerView> {
+  return nextWhere(client, 'match:view', ({ view }) => matches(view)).then(({ view }) => view);
 }
 
 export async function startTestServer(rooms = new SkyRooms(), options: ServerOptions = {}) {
@@ -104,49 +119,66 @@ export async function startTestServer(rooms = new SkyRooms(), options: ServerOpt
   };
 }
 
-/** Resolves with the next payload of `event`. Call before triggering it. */
+type Payload<E extends keyof ServerToClient> = Parameters<ServerToClient[E]>[0];
+
+/**
+ * Resolves with the next payload of `event`. Call before triggering it. Right after one of
+ * this client's own requests, prefer `nextWhere` (see `nextView`).
+ */
 export function next<E extends keyof ServerToClient>(
   socket: Client,
   event: E,
-): Promise<Parameters<ServerToClient[E]>[0]> {
-  return new Promise((resolve) => {
-    socket.once(event, ((payload: Parameters<ServerToClient[E]>[0]) => resolve(payload)) as never);
-  });
+): Promise<Payload<E>> {
+  return nextWhere(socket, event, () => true);
 }
 
-function onceView(client: Client) {
-  let cb: (({ view }: { view: PlayerView }) => void) | undefined;
-  const promise = new Promise<PlayerView>((resolve) => {
-    cb = ({ view }) => resolve(view);
-    client.once('match:view', cb);
-  });
-  return {
-    promise,
-    cancel: () => {
-      if (cb) client.off('match:view', cb);
-    },
-  };
+/** Resolves with the first payload of `event` that `matches`. Call before triggering it. */
+export function nextWhere<E extends keyof ServerToClient>(
+  socket: Client,
+  event: E,
+  matches: (payload: Payload<E>) => boolean,
+): Promise<Payload<E>> {
+  return waitWhere(socket, event, matches).promise;
 }
 
+/** `nextWhere` that can be canceled (the request it waits for was refused). */
+function waitWhere<E extends keyof ServerToClient>(
+  socket: Client,
+  event: E,
+  matches: (payload: Payload<E>) => boolean,
+) {
+  let listener: ((payload: Payload<E>) => void) | undefined;
+  const promise = new Promise<Payload<E>>((resolve) => {
+    listener = (payload) => {
+      if (!matches(payload)) return;
+      socket.off(event, listener as never);
+      resolve(payload);
+    };
+    socket.on(event, listener as never);
+  });
+  return { promise, cancel: () => socket.off(event, listener as never) };
+}
+
+/**
+ * Seats and both confirms; resolves once both clients see each accepted confirm (a no-op
+ * later in the game). Waits for those views by content, not for "the next view": an earlier
+ * broadcast (the seat choice) may still be arriving when an ack resolves.
+ */
 export async function takeOff(pilot: Client, copilot: Client): Promise<void> {
   await pilot.emitWithAck('room:choose-seat', { seat: 'pilot' });
-  const p1 = onceView(pilot);
-  const c1 = onceView(copilot);
-  const r1 = await move(pilot, { type: 'confirm' });
-  if (r1.ok) {
-    await Promise.all([p1.promise, c1.promise]);
-  } else {
-    p1.cancel();
-    c1.cancel();
-  }
-
-  const p2 = onceView(pilot);
-  const c2 = onceView(copilot);
-  const r2 = await move(copilot, { type: 'confirm' });
-  if (r2.ok) {
-    await Promise.all([p2.promise, c2.promise]);
-  } else {
-    p2.cancel();
-    c2.cancel();
+  for (const [client, seat] of [
+    [pilot, 'pilot'],
+    [copilot, 'copilot'],
+  ] as const) {
+    // Round 1 starts with the second confirm, which clears the confirms again.
+    const confirmed = ({ view }: Payload<'match:view'>) =>
+      view.phase !== 'setup' || view.crew.confirmed[seat];
+    const seen = [
+      waitWhere(pilot, 'match:view', confirmed),
+      waitWhere(copilot, 'match:view', confirmed),
+    ];
+    const result = await move(client, { type: 'confirm' });
+    if (result.ok) await Promise.all(seen.map((s) => s.promise));
+    else for (const s of seen) s.cancel();
   }
 }

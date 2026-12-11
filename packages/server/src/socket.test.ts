@@ -1,6 +1,15 @@
 import type { JoinResult, PlayerView } from '@sky/rules';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { move, next, nextView, startTestServer, takeOff, type Client } from './test-server';
+import {
+  move,
+  next,
+  nextView,
+  nextWhere,
+  startTestServer,
+  takeOff,
+  viewWhere,
+  type Client,
+} from './test-server';
 
 const expectOk = (result: unknown) => expect(result).toEqual({ ok: true });
 
@@ -99,7 +108,8 @@ describe('room:join', () => {
     const { code } = joined(
       await pilot.emitWithAck('room:create', { name: 'Ana', game: 'sky-team' }),
     );
-    const presence = next(pilot, 'room:presence');
+    // Not just the next presence: the one from creating the room may still be arriving.
+    const presence = nextWhere(pilot, 'room:presence', (p) => p.copilot !== null);
     await copilot.emitWithAck('room:join', { code, name: 'Ben' });
     expect(await presence).toMatchObject({
       pilot: { name: 'Ana', online: true, creator: true },
@@ -146,8 +156,10 @@ describe('match:move: ready', () => {
     expect(await move(pilot, { type: 'ready' })).toEqual({ ok: true });
     expect((await view).crew.ready.pilot).toBe(true);
 
-    const pilotView = nextView(pilot);
-    const copilotView = nextView(copilot);
+    // The rolled views: the pilot's own "ready" view may still be arriving.
+    const rolled = (view: PlayerView) => view.phase === 'placing';
+    const pilotView = viewWhere(pilot, rolled);
+    const copilotView = viewWhere(copilot, rolled);
     expect(await move(copilot, { type: 'ready' })).toEqual({ ok: true });
     const views: PlayerView[] = await Promise.all([pilotView, copilotView]);
 
@@ -167,7 +179,8 @@ describe('match:move: ready', () => {
   it('resets readiness after the roll and refuses ready while placing', async () => {
     const { pilot, copilot } = await twoPlayers();
     await move(pilot, { type: 'ready' });
-    const view = nextView(pilot);
+    // The roll's view, not the pilot's own "ready" view, which may still be arriving.
+    const view = viewWhere(pilot, (v) => v.phase === 'placing');
     await move(copilot, { type: 'ready' });
     expect((await view).crew.ready).toEqual({ pilot: false, copilot: false });
     expect(await move(pilot, { type: 'ready' })).toEqual({ ok: false, error: 'not-strategy' });
@@ -211,13 +224,14 @@ describe('room:rejoin', () => {
     await move(pilot, { type: 'ready' });
     await move(copilot, { type: 'ready' });
 
-    const offline = next(copilot, 'room:presence');
+    // By content: the presence sent with the co-pilot's own "ready" may still be arriving.
+    const offline = nextWhere(copilot, 'room:presence', (p) => p.pilot?.online === false);
     pilot.disconnect();
     expect((await offline).pilot).toMatchObject({ name: 'Ana', online: false });
 
     const returning: Client = await server.connect();
     const view = nextView(returning);
-    const online = next(copilot, 'room:presence');
+    const online = nextWhere(copilot, 'room:presence', (p) => p.pilot?.online === true);
     const result = await returning.emitWithAck('room:rejoin', {
       code: created.code,
       token: created.token,

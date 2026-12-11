@@ -25,6 +25,7 @@ import {
   rematch,
   startTestServer,
   takeOff,
+  viewWhere,
   type Client,
 } from './test-server';
 
@@ -336,7 +337,8 @@ describe('room:rematch', () => {
     expectOk(await rematch(clients.copilot));
     expect(room().game.phase).toBe('lost');
     expect(room().rematchOffer?.by).toBe('copilot');
-    const view = nextView(clients.copilot);
+    // The new match's view: the one with the co-pilot's own offer may still be arriving.
+    const view = viewWhere(clients.copilot, (v) => v.phase === 'setup');
     expectOk(await rematch(clients.pilot));
     expect(await view).toMatchObject({ phase: 'setup', round: 1, axis: 0, seat: 'copilot' });
     expect(room().rematchOffer).toBeUndefined();
@@ -633,8 +635,6 @@ describe('total trust', () => {
     );
     const pilot = await server.connect();
     const copilot = await server.connect();
-    const views: PlayerView[] = [];
-    copilot.on('match:view', ({ view: v }) => views.push(v));
     const { code } = joined(
       await pilot.emitWithAck('room:create', { name: 'Ana', game: 'sky-team' }),
     );
@@ -666,6 +666,10 @@ describe('total trust', () => {
         slot,
         coffeeDelta: 0,
       } as never);
+    // Waited for by content, armed before the round ends: the ack of the last die reaches the
+    // co-pilot before the views it caused, and the roll comes from the server's own timer.
+    const nextRound = viewWhere(copilot, (v) => v.round === 2);
+    const rolled = viewWhere(copilot, (v) => v.round === 2 && v.phase === 'placing');
     // A harmless round: level axis, speed 4, the plane stays on the Total Trust space.
     expectOk(await place('pilot', 1, 'axisPilot'));
     expectOk(await place('copilot', 1, 'axisCopilot'));
@@ -676,9 +680,8 @@ describe('total trust', () => {
     expectOk(await place('pilot', 4, 'radioPilot'));
     expectOk(await place('copilot', 4, 'radioCopilot1'));
 
-    expect(views.at(-1)).toMatchObject({ phase: 'strategy', round: 2, autoRoll: true });
-    await waitFor(() => views.at(-1)?.phase === 'placing', 'the automatic roll');
-    expect(views.at(-1)).toMatchObject({ round: 2 });
+    expect(await nextRound).toMatchObject({ phase: 'strategy', round: 2, autoRoll: true });
+    await rolled;
     expect(room().game.autoRollAt).toBeNull();
   });
 });

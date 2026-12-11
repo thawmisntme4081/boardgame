@@ -38,7 +38,10 @@ export interface RoleModule {
   cureHelp?: number;
   /** Where the holder's pawn starts, instead of `START_CITY` (Z-Force Team Member). */
   startCity?: CityId;
-  /** Whether `holder`, on their own turn, may give the card of `city` without both being in it (Researcher). */
+  /**
+   * Whether the card of `city` may leave `holder`'s hand in a Share Knowledge without both being in
+   * it: given by `holder` on their turn, or taken by another player on theirs (Researcher).
+   */
   canGive?(state: ActionState, holder: SeatId, city: CityId): boolean;
   /** May move other players' pawns as their own, and any pawn to a city with another (Dispatcher). */
   movesPawns?: boolean;
