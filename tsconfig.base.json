@@ -17,10 +17,13 @@
     "paths": {
       "@sky/rules": ["./games/sky-team/rules/src/index.ts"],
       "@pandemic/rules": ["./games/pandemic/rules/src/index.ts"],
+      "@factories/rules": ["./games/fantastic-factories/rules/src/index.ts"],
       "@sky/client": ["./games/sky-team/client/src/index.ts"],
       "@pandemic/client": ["./games/pandemic/client/src/index.ts"],
       "@pandemic/client/*": ["./games/pandemic/client/src/*"],
       "@sky/client/*": ["./games/sky-team/client/src/*"],
+      "@factories/client": ["./games/fantastic-factories/client/src/index.ts"],
+      "@factories/client/*": ["./games/fantastic-factories/client/src/*"],
       "@platform/engine": ["./packages/engine/src/index.ts"],
       "@platform/engine/testing": ["./packages/engine/src/testing.ts"],
       "@platform/protocol": ["./packages/protocol/src/index.ts"],

@@ -1,0 +1,61 @@
+/* Fantastic Factories' own tokens (the board design of Fantastic Factories 03). */
+@theme static {
+  --font-ff-text: 'Barlow', sans-serif;
+  --font-ff-title: 'Barlow Condensed', sans-serif;
+
+  --color-ff-ink: #17212e;
+  --color-ff-muted: #46525f;
+  --color-ff-line: #5c6876;
+
+  /* Card types: banner and picture tint. */
+  --color-ff-production: #2a5fa8;
+  --color-ff-production-tint: #dfe9f5;
+  --color-ff-utility: #f2b705;
+  --color-ff-utility-tint: #fbf0cb;
+  --color-ff-training: #b8322b;
+  --color-ff-training-tint: #f7e1df;
+  --color-ff-special: #6d4aa8;
+  --color-ff-special-tint: #e9e2f4;
+  --color-ff-monument: #5c6470;
+  --color-ff-monument-tint: #e4e7ea;
+
+  --color-ff-tool-blue: #1f6fd0;
+  --color-ff-tool-green: #1c7f46;
+  --color-ff-tool-orange: #c2570c;
+  --color-ff-tool-pink: #c9327c;
+
+  --color-ff-metal: #566273;
+  --color-ff-energy: #b87900;
+  --color-ff-goods: #b8400a;
+  --color-ff-blueprint: #2a5fa8;
+  --color-ff-prestige: #f2b705;
+
+  /* Dice: fill and edge. White dice are the extra ones. */
+  --color-ff-die-red: #cf3630;
+  --color-ff-die-red-edge: #8f1f1b;
+  --color-ff-die-blue: #2d6bd6;
+  --color-ff-die-blue-edge: #1a4796;
+  --color-ff-die-green: #1f8a52;
+  --color-ff-die-green-edge: #115a34;
+  --color-ff-die-purple: #7748c2;
+  --color-ff-die-purple-edge: #4d2b88;
+  --color-ff-die-yellow: #f0bf1a;
+  --color-ff-die-yellow-edge: #9a7500;
+  --color-ff-die-white: #ffffff;
+  --color-ff-die-white-edge: #5c6876;
+
+  /* The factory's turbine and chimney smoke; used with `motion-safe:` only. */
+  --animate-ff-spin: ff-spin 2.4s linear infinite;
+  --animate-ff-puff: ff-puff 5s ease-in-out infinite;
+
+  @keyframes ff-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes ff-puff {
+    50% {
+      transform: translate(8px, -3px);
+    }
+  }
+}

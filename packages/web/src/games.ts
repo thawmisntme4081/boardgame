@@ -3,6 +3,7 @@
 import type { GameClientModule, PlatformApi } from '@platform/ui/game';
 import { addLocales } from '@platform/ui/i18n';
 import { useEffect, useState } from 'react';
+import factoriesImage from './assets/thumbnails/fantastic-factories.svg';
 import pandemicImage from './assets/thumbnails/pandemic.webp';
 import skyTeamImage from './assets/thumbnails/sky-team.webp';
 
@@ -22,6 +23,11 @@ export const GAMES: readonly GameInfo[] = [
     id: 'pandemic',
     load: () => import('@pandemic/client') as Promise<{ default: GameClientModule }>,
     image: pandemicImage,
+  },
+  {
+    id: 'fantastic-factories',
+    load: () => import('@factories/client') as Promise<{ default: GameClientModule }>,
+    image: factoriesImage,
   },
 ];
 

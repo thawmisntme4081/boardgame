@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2f6b"/>
+      <stop offset="1" stop-color="#e2735a"/>
+    </linearGradient>
+    <g id="gear">
+      <circle r="22" fill="#f3c74b"/>
+      <g fill="#f3c74b">
+        <rect x="-6" y="-30" width="12" height="12" rx="2"/>
+        <rect x="-6" y="18" width="12" height="12" rx="2"/>
+        <rect x="-30" y="-6" width="12" height="12" rx="2"/>
+        <rect x="18" y="-6" width="12" height="12" rx="2"/>
+        <rect x="-6" y="-30" width="12" height="12" rx="2" transform="rotate(45)"/>
+        <rect x="-6" y="18" width="12" height="12" rx="2" transform="rotate(45)"/>
+        <rect x="-30" y="-6" width="12" height="12" rx="2" transform="rotate(45)"/>
+        <rect x="18" y="-6" width="12" height="12" rx="2" transform="rotate(45)"/>
+      </g>
+      <circle r="8" fill="#2b2f6b"/>
+    </g>
+  </defs>
+  <rect width="300" height="400" fill="url(#sky)"/>
+  <use href="#gear" transform="translate(222 92) scale(1.4)"/>
+  <use href="#gear" transform="translate(170 140) scale(0.8)"/>
+  <!-- The factory: chimneys, saw-tooth roof, windows. -->
+  <g fill="#1d1f3f">
+    <rect x="44" y="170" width="22" height="90"/>
+    <rect x="84" y="196" width="18" height="64"/>
+    <path d="M30 400 V250 L90 220 V250 L150 220 V250 L210 220 V250 L270 220 V400 Z"/>
+  </g>
+  <g fill="#f3c74b">
+    <rect x="52" y="280" width="26" height="22" rx="2"/>
+    <rect x="112" y="280" width="26" height="22" rx="2"/>
+    <rect x="172" y="280" width="26" height="22" rx="2"/>
+    <rect x="232" y="280" width="20" height="22" rx="2"/>
+  </g>
+  <g fill="#ffffff" opacity="0.5">
+    <circle cx="58" cy="150" r="12"/>
+    <circle cx="74" cy="128" r="16"/>
+    <circle cx="96" cy="104" r="20"/>
+  </g>
+  <!-- Two dice. -->
+  <g transform="translate(70 330) rotate(-10)">
+    <rect width="44" height="44" rx="8" fill="#ffffff"/>
+    <g fill="#1d1f3f">
+      <circle cx="12" cy="12" r="4"/><circle cx="32" cy="32" r="4"/><circle cx="22" cy="22" r="4"/>
+    </g>
+  </g>
+  <g transform="translate(180 326) rotate(12)">
+    <rect width="44" height="44" rx="8" fill="#ffffff"/>
+    <g fill="#1d1f3f">
+      <circle cx="12" cy="12" r="4"/><circle cx="32" cy="12" r="4"/>
+      <circle cx="12" cy="32" r="4"/><circle cx="32" cy="32" r="4"/>
+    </g>
+  </g>
+  <g font-family="system-ui, sans-serif" font-weight="800" fill="#ffffff" text-anchor="middle">
+    <text x="150" y="44" font-size="30">FANTASTIC</text>
+    <text x="150" y="78" font-size="30">FACTORIES</text>
+  </g>
+</svg>

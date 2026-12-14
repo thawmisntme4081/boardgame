@@ -555,15 +555,18 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
 
   /**
    * Who sits where, for the seats in play: those taken, and those the game would let someone
-   * join (a 3-player game has no 4th seat). Empty ones are `null`.
+   * join (a 3-player game has no 4th seat). Empty ones are `null`. A finished game waits for
+   * nobody, so a seat given up by then is left out and those still seated keep the board (and
+   * its "play again"), though the game still accepts someone joining with the code.
    */
   presence(room: Room<S, C>): Record<SeatId, SeatInfo | null> {
     const info = (seat: SeatId): SeatInfo | null => {
       const p = room.players[seat];
       return p ? { name: p.name, online: p.socketId !== null, creator: p.creator } : null;
     };
+    const over = this.entry(room).definition.outcome(room.game) !== null;
     const inPlay = this.seats(room).filter(
-      (seat) => room.players[seat] || this.joinable(room, seat),
+      (seat) => room.players[seat] || (!over && this.joinable(room, seat)),
     );
     return Object.fromEntries(inPlay.map((seat) => [seat, info(seat)]));
   }

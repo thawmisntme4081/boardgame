@@ -4,6 +4,7 @@ import { Button } from '@platform/ui/components/button';
 import { Card, CardContent, CardHeader } from '@platform/ui/components/card';
 import { seatInfo, type GameClientModule, type SeatPresence } from '@platform/ui/game';
 import { Share2 } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { leaveGame, shareInvite } from '../api';
 import { useGameModule } from '../games';
@@ -47,17 +48,52 @@ function SeatList({ presence }: { presence: SeatPresence }) {
   );
 }
 
+/**
+ * The game's heading for the waiting room, or the shell's own when the game shows none: a game's
+ * `WaitingInfo` speaks about the table before the game, so a seat left mid-game (`meta.leave:
+ * 'hold'`) would leave the heading blank. The wrapper is watched, as the game decides on its own.
+ */
+function WaitingHeading({
+  module,
+  presence,
+}: {
+  module: GameClientModule;
+  presence: SeatPresence | null;
+}) {
+  const { t } = useTranslation();
+  const view = usePlatform((s) => s.match?.view);
+  const [blank, setBlank] = useState(false);
+  const watch = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const update = () => setBlank(!node.hasChildNodes());
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(node, { childList: true });
+    return () => observer.disconnect();
+  }, []);
+  const { WaitingInfo } = module;
+  const open = seatsOf(presence).filter((seat) => seatInfo(presence, seat) === null).length;
+  return (
+    <>
+      <div ref={watch} className="flex flex-col gap-2 empty:hidden">
+        {view !== undefined && <WaitingInfo view={view} presence={presence} />}
+      </div>
+      {blank && open > 0 && (
+        <h2 className="text-xl font-semibold">{t('lobby.seatsOpen', { count: open })}</h2>
+      )}
+    </>
+  );
+}
+
 /** Waiting for an empty seat to be filled: after creating a room, or after a partner left. */
 function WaitingRoom({ module, code }: { module: GameClientModule; code: string }) {
   const { t } = useTranslation();
-  const view = usePlatform((s) => s.match?.view);
   const presence = usePlatform((s) => s.presence);
-  const { WaitingInfo } = module;
   return (
     <Page center>
       <Card>
         <CardHeader className="flex flex-col gap-2">
-          {view !== undefined && <WaitingInfo view={view} presence={presence} />}
+          <WaitingHeading module={module} presence={presence} />
           {presence && seatsOf(presence).length > 2 && <SeatList presence={presence} />}
           <p className="text-sm text-muted-foreground">{t('lobby.sendCode')}</p>
         </CardHeader>

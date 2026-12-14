@@ -11,13 +11,17 @@
       "@sky/rules": ["../../games/sky-team/rules/src/index.ts"],
       "@pandemic/rules": ["../../games/pandemic/rules/src/index.ts"],
       "@pandemic/rules/definition": ["../../games/pandemic/rules/src/definition.ts"],
+      "@factories/rules": ["../../games/fantastic-factories/rules/src/index.ts"],
+      "@factories/rules/definition": ["../../games/fantastic-factories/rules/src/definition.ts"],
       "@platform/engine": ["../engine/src/index.ts"],
       "@platform/protocol": ["../protocol/src/index.ts"],
       "@platform/ui/*": ["../ui/src/*"],
       "@sky/client": ["../../games/sky-team/client/src/index.ts"],
       "@sky/client/*": ["../../games/sky-team/client/src/*"],
       "@pandemic/client": ["../../games/pandemic/client/src/index.ts"],
-      "@pandemic/client/*": ["../../games/pandemic/client/src/*"]
+      "@pandemic/client/*": ["../../games/pandemic/client/src/*"],
+      "@factories/client": ["../../games/fantastic-factories/client/src/index.ts"],
+      "@factories/client/*": ["../../games/fantastic-factories/client/src/*"]
     }
   },
   "include": [
@@ -28,13 +32,21 @@
     "../protocol/src",
     "../ui/src",
     "../../games/sky-team/client/src",
-    "../../games/pandemic/client/src"
+    "../../games/pandemic/client/src",
+    "../../games/fantastic-factories/rules/src",
+    "../../games/fantastic-factories/client/src"
   ],
   "exclude": [
     "../../games/sky-team/rules/src/**/*.test.ts",
     "../../games/pandemic/rules/src/**/*.test.ts",
     "../../games/pandemic/rules/src/test-utils.ts",
     "../../games/pandemic/rules/src/random-play.ts",
+    "../../games/fantastic-factories/rules/src/**/*.test.ts",
+    "../../games/fantastic-factories/rules/src/test-utils.ts",
+    "../../games/fantastic-factories/rules/src/random-play.ts",
+    "../../games/fantastic-factories/client/src/i18next.d.ts",
+    "../../games/fantastic-factories/client/src/**/*.test.ts",
+    "../../games/fantastic-factories/client/src/**/*.test.tsx",
     "../../games/sky-team/client/src/i18next.d.ts",
     "../../games/pandemic/client/src/i18next.d.ts",
     "../../games/pandemic/client/src/**/*.test.ts",

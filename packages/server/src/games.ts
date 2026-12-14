@@ -1,6 +1,8 @@
 // The game registry: the only place the platform code learns which games it hosts. A room
 // names its game by id; the lobby's choices and the server's own settings make its config.
 import type { GameDefinition } from '@platform/engine';
+import type { FactoriesState } from '@factories/rules';
+import { factoriesLobbySchema, fantasticFactories } from '@factories/rules/definition';
 import { armAutoRoll, recordOf } from '@sky/rules';
 import type { PandemicState } from '@pandemic/rules';
 import { pandemic, pandemicLobbySchema } from '@pandemic/rules/definition';
@@ -86,6 +88,9 @@ const SKY_TEAM_KEEP_ENDED = { abandoned: DAY_MS, over: 30 * DAY_MS };
 /** Pandemic games are long and may pause: an empty room waits a day before it goes. */
 const PANDEMIC_IDLE_TTL_MS = DAY_MS;
 
+/** Fantastic Factories games are long too, and its seats are held: a day, as Pandemic. */
+const FACTORIES_IDLE_TTL_MS = DAY_MS;
+
 export type GameRegistry = ReadonlyMap<string, GameEntry>;
 
 /** Server settings per game id, e.g. `{ 'sky-team': { roundTimerMs: 5000 } }` in tests. */
@@ -120,6 +125,19 @@ export function createRegistry(settings: GameSettings = {}): GameRegistry {
         idleTtlMs: PANDEMIC_IDLE_TTL_MS,
         // A prepared position: the patch's fields replace the game's (test routes only).
         e2ePatch: (game, patch) => ({ ...game, ...patch }) as PandemicState,
+      }),
+    ],
+    [
+      fantasticFactories.id,
+      register({
+        definition: fantasticFactories,
+        lobby: factoriesLobbySchema,
+        settings: settings[fantasticFactories.id] ?? {},
+        // Kept like the other games' ended matches (no Flight Log for now).
+        keepEnded: SKY_TEAM_KEEP_ENDED,
+        idleTtlMs: FACTORIES_IDLE_TTL_MS,
+        // A prepared position: the patch's fields replace the game's (test routes only).
+        e2ePatch: (game, patch) => ({ ...game, ...patch }) as FactoriesState,
       }),
     ],
   ]);

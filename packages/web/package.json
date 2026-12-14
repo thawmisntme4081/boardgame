@@ -10,6 +10,8 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@factories/client": "workspace:*",
+    "@factories/rules": "workspace:*",
     "@platform/ui": "workspace:*",
     "@sentry/react": "^11.4.0",
     "@pandemic/client": "workspace:*",

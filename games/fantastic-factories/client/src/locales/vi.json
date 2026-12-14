@@ -1,0 +1,494 @@
+{
+  "lobby": {
+    "players": "Số người chơi",
+    "waitingForPlayers_other": "Đang chờ thêm {{count}} người chơi",
+    "playerCount_other": "Ván {{count}} người chơi"
+  },
+  "board": {
+    "title": "Fantastic Factories",
+    "round": "Vòng {{round}}",
+    "phase": {
+      "over": "Ván chơi kết thúc"
+    },
+    "firstPlayer": "Đi trước: {{name}}",
+    "marketTurn": "{{name}} đang chọn thẻ.",
+    "yourMarketTurn": "Đến lượt bạn: lấy một bản thiết kế hoặc thuê một nhà thầu.",
+    "workPhase": "Mọi người làm việc cùng lúc.",
+    "endTriggered": "Ván chơi kết thúc sau vòng {{last}}.",
+    "lastRound": "Đây là vòng cuối.",
+    "seat": "Ghế {{n}}",
+    "leave": "Rời đi",
+    "stillWorking": "Còn đang làm: {{names}}.",
+    "phases": "Giai đoạn",
+    "phaseName": {
+      "market": "Chợ",
+      "work": "Làm việc"
+    },
+    "endsAt": "Kết thúc khi đạt {{goods}} hàng hóa hoặc xây {{built}} thẻ"
+  },
+  "market": {
+    "title": "Chợ",
+    "blueprints": "Bản thiết kế",
+    "contractors": "Nhà thầu",
+    "empty": "Trống",
+    "deck": "Chồng bài {{count}},",
+    "discardCount": "bỏ {{count}}",
+    "discardedBlueprints": "Bản thiết kế đã bỏ ({{count}})",
+    "discardedContractors": "Nhà thầu đã bỏ ({{count}})",
+    "newRow": "Thay hàng, giá 1",
+    "newRowHint": "Bỏ cả hàng này và chia 4 thẻ mới. Trả bằng:",
+    "payMetal": "1 kim loại",
+    "payEnergy": "1 năng lượng",
+    "refresh": {
+      "blueprints-metal": "Thay hàng bản thiết kế (1 kim loại)",
+      "blueprints-energy": "Thay hàng bản thiết kế (1 năng lượng)",
+      "contractors-metal": "Thay hàng nhà thầu (1 kim loại)",
+      "contractors-energy": "Thay hàng nhà thầu (1 năng lượng)"
+    },
+    "take": "Lấy",
+    "hire": "Thuê",
+    "pass": "Bỏ lượt",
+    "choosing": "{{name}} đang chọn.",
+    "pickSomething": "Chọn một bản thiết kế để lấy hoặc một nhà thầu để thuê.",
+    "mustPass": "Không có gì để lấy hay thuê.",
+    "takeCard": "Lấy {{name}} lên tay, miễn phí.",
+    "pickPayment": "Thuê {{name}}: chọn một bản thiết kế công cụ {{tool}} trên tay để bỏ.",
+    "pickOpponent": "Bỏ {{card}}. Đối thủ nào được nhận phần?",
+    "ready": "Bỏ {{card}} để thuê {{name}}.",
+    "alsoPay_other": "Bạn còn phải trả {{count}} năng lượng.",
+    "opponent": "Đối thủ được nhận phần",
+    "contractorLabel": "{{name}}: {{text}} Thuê bằng một bản thiết kế công cụ {{tool}}.",
+    "extraCost": "+{{count}} năng lượng",
+    "copyTitle": "Chọn thẻ để sao chép",
+    "copy": "Chọn một thẻ để sao chép, giá {{energy}} năng lượng.",
+    "itsRecipe": "Công thức của nó"
+  },
+  "hand": {
+    "title": "Bài trên tay bạn ({{count}})",
+    "heading": "Bài trên tay",
+    "empty": "Trên tay không có bản thiết kế.",
+    "count": "{{count}}/{{limit}} thẻ.",
+    "dimmed": "Thẻ bị mờ chưa xây được lúc này.",
+    "onlyTool": "Chỉ thẻ công cụ {{tool}} mới trả được cho {{name}}.",
+    "pickActivateDiscard_other": "{{name}} bỏ {{count}} thẻ: hãy chọn.",
+    "pickDiscard": "Xây {{name}}: {{cost}}. Giờ chọn thêm một thẻ công cụ {{tool}} khác để bỏ.",
+    "cost": {
+      "both": "trả {{metal}} kim loại và {{energy}} năng lượng",
+      "metal": "trả {{metal}} kim loại",
+      "energy": "trả {{energy}} năng lượng",
+      "free": "không tốn gì"
+    },
+    "new": "Mới"
+  },
+  "hq": {
+    "title": "Trụ sở",
+    "banner": "Trụ sở của bạn",
+    "anyDie": "Mọi xúc xắc",
+    "match": "Trùng +{{count}}",
+    "place": "Đặt xúc xắc {{n}} ({{value}})"
+  },
+  "powers": {
+    "flip": "1 năng lượng → lật một xúc xắc sang mặt đối diện",
+    "down": "1 năng lượng → giảm một xúc xắc 1 điểm",
+    "up": "1 năng lượng → tăng một xúc xắc 1 điểm",
+    "reroll": "1 năng lượng → đổ lại bao nhiêu xúc xắc tùy ý",
+    "golem": "X năng lượng → một xúc xắc thêm có giá trị X",
+    "robot": "1 kim loại → đổ thêm một xúc xắc",
+    "mega-factory": "3 xúc xắc cùng số → 2 hàng hóa và một xúc xắc thêm giá trị tùy ý",
+    "black-market": "xúc xắc bất kỳ + bỏ một bản thiết kế → kim loại và năng lượng theo chi phí xây của nó, tối đa 4"
+  },
+  "triggers": {
+    "laboratory": "nhận hàng hóa → rút một bản thiết kế, mỗi vòng một lần",
+    "scrap-yard": "xây một thẻ → 1 kim loại, mỗi vòng một lần",
+    "solar-array": "xây một thẻ → 2 năng lượng, mỗi vòng một lần"
+  },
+  "replicator": {
+    "text": "1 năng lượng → dùng kích hoạt của một thẻ ngoài chợ",
+    "costs": "{{name}}: {{recipe}}, cộng {{energy}} năng lượng cho Replicator.",
+    "extra": "(+{{energy}} năng lượng cho Replicator)"
+  },
+  "blackMarket": {
+    "addDie": "{{name}}: đặt một xúc xắc lên.",
+    "pickCard": "{{name}}: chọn một thẻ trên tay để bỏ.",
+    "split": "{{card}} có chi phí {{cost}}: lấy {{count}} trên {{total}}.",
+    "all": "{{card}} có chi phí {{cost}}: lấy hết.",
+    "take": "Lấy {{count}}",
+    "metal": "Kim loại",
+    "energy": "Năng lượng",
+    "less": {
+      "metal": "Lấy bớt kim loại",
+      "energy": "Lấy bớt năng lượng"
+    },
+    "more": {
+      "metal": "Lấy thêm kim loại",
+      "energy": "Lấy thêm năng lượng"
+    }
+  },
+  "power": {
+    "pickDie": "{{name}}: chọn một xúc xắc.",
+    "pickDice": "{{name}}: chọn các xúc xắc để đổ lại.",
+    "flip": "{{name}}: lật {{from}} thành {{to}}, giá {{energy}} năng lượng",
+    "down": "{{name}}: giảm {{from}} còn {{to}}, giá {{energy}} năng lượng",
+    "up": "{{name}}: tăng {{from}} lên {{to}}, giá {{energy}} năng lượng",
+    "picked_other": "Đã chọn {{count}} xúc xắc",
+    "pickValue": "{{name}}: chọn giá trị cho xúc xắc thêm.",
+    "extraValue": "Xúc xắc thêm giá trị {{value}}.",
+    "golemPick": "{{name}}: chọn giá trị cho xúc xắc thêm. Bạn có {{energy}} năng lượng.",
+    "golemValue": "Xúc xắc thêm giá trị {{value}}, giá {{value}} năng lượng. Bạn có {{energy}}.",
+    "value": "Giá trị {{value}}",
+    "valueFor": "Giá trị {{value}}, giá {{value}} năng lượng",
+    "values": "Giá trị của xúc xắc thêm",
+    "newValue": "Giá trị mới: {{value}}",
+    "confirm": {
+      "flip": "Lật",
+      "down": "-1",
+      "up": "+1",
+      "reroll": "Đổ lại {{count}}, giá {{energy}} năng lượng",
+      "take": "Lấy xúc xắc"
+    },
+    "robot": "{{name}}: đổ thêm một xúc xắc, giá 1 kim loại."
+  },
+  "specialist": {
+    "waiting": "Specialist: một xúc xắc thêm, giá trị tùy ý.",
+    "take": "Lấy xúc xắc thêm"
+  },
+  "foreman": {
+    "title": "Foreman: chọn xúc xắc của bạn",
+    "status": "Foreman: {{set}} viên đã chọn số, {{rolled}} viên sẽ đổ.",
+    "die": "Xúc xắc {{n}}: {{value}}",
+    "rolled": "Xúc xắc {{n}}: sẽ đổ",
+    "lower": "Xúc xắc {{n}}: giảm giá trị",
+    "raise": "Xúc xắc {{n}}: tăng giá trị",
+    "confirm": "Đặt và đổ"
+  },
+  "dice": {
+    "title": "Xúc xắc của bạn",
+    "free": "Xúc xắc {{n}}: {{value}}",
+    "freeExtra": "Xúc xắc {{n}}: {{value}} (thêm)",
+    "option": "Xúc xắc {{n}} ({{value}})",
+    "none": "Bạn đã đặt hết xúc xắc."
+  },
+  "compound": {
+    "title": "Khu nhà máy của bạn",
+    "empty": "Chưa xây gì.",
+    "activate": "Kích hoạt",
+    "activated": "Đã kích hoạt trong vòng này",
+    "monument": "Tượng đài: không có công thức",
+    "recipe": "Công thức",
+    "built": "Đã xây {{count}}/{{limit}}",
+    "made": "Đã làm ra:",
+    "cancel": "Hủy",
+    "addDice_other": "Kích hoạt {{name}}: đặt thêm {{count}} xúc xắc lên.",
+    "pickDiscards_other": "Kích hoạt {{name}}: chọn {{count}} thẻ trên tay để bỏ.",
+    "chooseRecipe": "Kích hoạt {{name}}: chọn thứ nó làm ra.",
+    "ready": "Sẵn sàng kích hoạt {{name}}.",
+    "drewCard": "Đã rút 1 thẻ",
+    "triggered": "Đã thưởng trong vòng này",
+    "copying": "Sao chép {{name}}",
+    "copied": "Đã sao chép {{name}}"
+  },
+  "done": {
+    "button": "Xong",
+    "leave_other": "Xong, để lại {{count}} xúc xắc",
+    "waitingShort": "Đang chờ",
+    "title": "Bỏ bớt trước khi kết thúc",
+    "limits": "Bạn giữ tối đa {{resources}} kim loại và năng lượng cộng lại, và {{cards}} thẻ.",
+    "resources": "Kim loại và năng lượng cần bỏ: {{picked}}/{{owed}}",
+    "cards": "Thẻ cần bỏ: {{picked}}/{{owed}}",
+    "metal": "Kim loại cần bỏ",
+    "energy": "Năng lượng cần bỏ",
+    "less": {
+      "metal": "Bỏ ít kim loại hơn",
+      "energy": "Bỏ ít năng lượng hơn"
+    },
+    "more": {
+      "metal": "Bỏ thêm kim loại",
+      "energy": "Bỏ thêm năng lượng"
+    },
+    "confirm": "Bỏ và kết thúc"
+  },
+  "effect": {
+    "foreman": "Foreman: chọn xúc xắc ở lượt làm việc tới",
+    "foremanNow": "Foreman: đang chọn xúc xắc",
+    "hired-hands": "Hired Hands: +2 xúc xắc ở lượt làm việc tới",
+    "specialist": "Specialist: xúc xắc thêm ở lượt làm việc tới",
+    "specialistNow": "Specialist: có xúc xắc thêm để lấy"
+  },
+  "players": {
+    "title": "Người chơi",
+    "dice": "Xúc xắc",
+    "compound": "Khu nhà máy",
+    "hand": "thẻ trên tay",
+    "done": "Đã xong",
+    "working": "Đang làm",
+    "waiting": "Đang chờ",
+    "took": "Đã lấy thẻ",
+    "hired": "Đã thuê",
+    "passed": "Đã bỏ lượt"
+  },
+  "card": {
+    "line": "{{name}} · {{type}} · công cụ {{tool}} · chi phí {{metal}} kim loại, {{energy}} năng lượng · {{prestige}} danh tiếng",
+    "recipe": "Công thức: {{text}}"
+  },
+  "types": {
+    "production": "Sản xuất",
+    "utility": "Tiện ích",
+    "training": "Đào tạo",
+    "special": "Đặc biệt",
+    "monument": "Tượng đài"
+  },
+  "tools": {
+    "blue": "xanh dương",
+    "green": "xanh lá",
+    "orange": "cam",
+    "pink": "hồng"
+  },
+  "places": {
+    "research": "Nghiên cứu",
+    "generate": "Phát điện",
+    "mine": "Khai mỏ"
+  },
+  "recipe": {
+    "noDie": "không cần xúc xắc",
+    "anyDie": "1 xúc xắc",
+    "dieOf": "1 xúc xắc số {{values}}",
+    "same": "{{count}} xúc xắc cùng số",
+    "run": "3 xúc xắc liên tiếp",
+    "sum": "3 xúc xắc tổng từ {{min}} trở lên",
+    "energy": "{{amount}} năng lượng",
+    "metal": "{{amount}} kim loại",
+    "goods": "{{amount}} hàng hóa",
+    "discard": "bỏ {{amount}}",
+    "draw": "rút {{amount}}",
+    "line": "{{cost}} → {{gain}}"
+  },
+  "cards": {
+    "aluminum-factory": "Aluminum Factory",
+    "assembly-line": "Assembly Line",
+    "battery-factory": "Battery Factory",
+    "beacon": "Beacon",
+    "biolab": "Biolab",
+    "black-market": "Black Market",
+    "concrete-plant": "Concrete Plant",
+    "dojo": "Dojo",
+    "fitness-center": "Fitness Center",
+    "foundry": "Foundry",
+    "fulfillment-center": "Fulfillment Center",
+    "golem": "Golem",
+    "gymnasium": "Gymnasium",
+    "harvester": "Harvester",
+    "incinerator": "Incinerator",
+    "laboratory": "Laboratory",
+    "manufactory": "Manufactory",
+    "mega-factory": "Mega Factory",
+    "megalith": "Megalith",
+    "motherlode": "Motherlode",
+    "nuclear-plant": "Nuclear Plant",
+    "obelisk": "Obelisk",
+    "power-plant": "Power Plant",
+    "recycling-plant": "Recycling Plant",
+    "refinery": "Refinery",
+    "replicator": "Replicator",
+    "robot": "Robot",
+    "scrap-yard": "Scrap Yard",
+    "solar-array": "Solar Array",
+    "temp-agency": "Temp Agency",
+    "trash-compactor": "Trash Compactor",
+    "warehouse": "Warehouse"
+  },
+  "contractors": {
+    "architect": "Architect",
+    "electrician": "Electrician",
+    "engineer": "Engineer",
+    "foreman": "Foreman",
+    "hired-hands": "Hired Hands",
+    "investor": "Investor",
+    "miner": "Miner",
+    "specialist": "Specialist"
+  },
+  "engineer": {
+    "title": "{{name}} đã thuê Engineer",
+    "titleYou": "Bạn đã thuê Engineer",
+    "revealed": "Các thẻ đã lật",
+    "alreadyBuilt": "Đã xây rồi",
+    "built": "Xây miễn phí",
+    "nothingBuilt": "Không còn bản thiết kế nào để lật: không xây được gì.",
+    "gave": "{{card}} cho {{name}} {{gain}}.",
+    "gaveYou": "{{card}} cho bạn {{gain}}.",
+    "close": "Đóng"
+  },
+  "gameOver": {
+    "title": "Điểm chung cuộc",
+    "playAgain": "Chơi lại",
+    "offered": "{{name}} muốn chơi lại.",
+    "waitingFor": "Đang chờ {{names}}.",
+    "notNow": "Để sau",
+    "points_other": "{{count}} điểm",
+    "parts": "{{goods}} hàng hóa + {{prestige}} danh tiếng",
+    "tieBreak": {
+      "metal": "Phân định hòa bằng kim loại: {{metal}}",
+      "energy": "Phân định hòa bằng năng lượng: {{energy}}",
+      "cards": "Phân định hòa bằng số bản thiết kế trên tay: {{cards}}",
+      "shared": "Đồng hạng"
+    }
+  },
+  "errors": {
+    "already-activated": "Thẻ đó đã được kích hoạt trong vòng này.",
+    "already-built": "Bạn đã xây thẻ đó rồi.",
+    "already-done": "Bạn đã bấm Xong rồi.",
+    "already-refreshed": "Lượt này bạn đã thay một hàng rồi.",
+    "bad-copy": "Chỉ Replicator mới sao chép được thẻ.",
+    "bad-die": "Hãy chọn một trong các xúc xắc chưa đặt của bạn.",
+    "bad-discard": "Hãy bỏ đúng số được yêu cầu.",
+    "bad-floor": "Không có phòng đó.",
+    "bad-opponent": "Hãy chọn người chơi khác.",
+    "bad-option": "Hãy chọn một công thức của thẻ.",
+    "bad-position": "Không có ô chợ đó.",
+    "bad-seat": "Chỗ ngồi đó không tồn tại.",
+    "bad-split": "Cách chia đó không hợp lệ.",
+    "bad-value": "Hãy chọn một giá trị từ 1 đến 6.",
+    "bad-values": "Hãy nhập một giá trị hoặc \"?\" cho mỗi xúc xắc.",
+    "cannot-activate": "Không kích hoạt được thẻ đó.",
+    "cannot-copy": "Replicator không sao chép được thẻ đó.",
+    "cannot-lower": "Số 1 không giảm được nữa.",
+    "cannot-pay": "Bạn không đủ để trả.",
+    "cannot-raise": "Số 6 không tăng được nữa.",
+    "choose-dice-first": "Hãy chọn xúc xắc trước (Foreman).",
+    "copy-needed": "Hãy chọn thẻ ngoài chợ để sao chép.",
+    "die-placed": "Xúc xắc đó đã được đặt rồi.",
+    "empty-space": "Ô chợ đó đang trống.",
+    "floor-full": "Phòng đó đã đầy.",
+    "game-over": "Ván chơi đã kết thúc.",
+    "must-choose": "Bạn vẫn có thể lấy bản thiết kế hoặc thuê nhà thầu.",
+    "must-discard": "Bạn đang vượt giới hạn: hãy bỏ bớt trước.",
+    "no-foreman": "Vòng này bạn không thuê Foreman.",
+    "no-opponent": "Nhà thầu đó không cho người chơi khác gì cả.",
+    "no-specialist": "Bạn không có xúc xắc Specialist nào để lấy.",
+    "not-allowed": "Không được phép làm vậy.",
+    "not-available-yet": "Chưa dùng được thẻ đó.",
+    "not-built": "Thẻ đó không có trong khu nhà máy của bạn.",
+    "not-in-hand": "Bản thiết kế đó không có trên tay bạn.",
+    "not-seated": "Bạn không chơi trong ván này.",
+    "not-started": "Ván chơi chưa bắt đầu.",
+    "not-your-turn": "Chưa đến lượt bạn.",
+    "opponent-needed": "Hãy chọn người chơi được nhận phần.",
+    "room-full": "Bàn đã đủ người.",
+    "same-card": "Hãy bỏ một bản thiết kế khác với thẻ bạn đang xây.",
+    "split-needed": "Hãy chọn số kim loại và năng lượng muốn lấy.",
+    "too-many-chosen": "Chọn tối đa 4 giá trị; đổ các xúc xắc còn lại.",
+    "wrong-dice": "Các xúc xắc đó không khớp công thức.",
+    "wrong-phase": "Không làm được trong giai đoạn này.",
+    "wrong-tool": "Bản thiết kế phải có đúng công cụ.",
+    "wrong-value": "Xúc xắc đó không đặt được vào phòng đó."
+  },
+  "art": {
+    "metal": "kim loại",
+    "energy": "năng lượng",
+    "goods": "hàng hóa",
+    "blueprint": "bản thiết kế",
+    "prestige": "danh tiếng",
+    "contractor": "nhà thầu",
+    "tool": "công cụ {{tool}}",
+    "buildCost": "Chi phí xây",
+    "gives": "cho ra",
+    "discard": "bỏ",
+    "energyToPay": "năng lượng phải trả",
+    "dieSpace": "ô xúc xắc: {{condition}}",
+    "die": "Xúc xắc {{color}} mặt {{value}}",
+    "dieColors": {
+      "red": "đỏ",
+      "blue": "xanh dương",
+      "green": "xanh lá",
+      "purple": "tím",
+      "yellow": "vàng",
+      "white": "trắng"
+    },
+    "placeDie": "Đặt xúc xắc",
+    "used": "Đã dùng",
+    "words": {
+      "flip": "Lật xúc xắc",
+      "minusOne": "Xúc xắc -1",
+      "plusOne": "Xúc xắc +1",
+      "reroll": "Đổ lại",
+      "gainGood": "Nhận hàng hóa",
+      "copyCard": "Sao chép thẻ",
+      "buildCard": "Xây thẻ"
+    },
+    "notes": {
+      "extraDie": "Thêm 1 xúc xắc tùy ý",
+      "buildCostUpTo": "Chi phí xây của nó, tối đa 4",
+      "oppositeSide": "Sang mặt đối diện",
+      "anyNumber": "Bao nhiêu viên cũng được",
+      "extraDieRound": "Thêm xúc xắc trong vòng này",
+      "oncePerRound": "Mỗi vòng một lần",
+      "fromMarket": "Từ chợ",
+      "rollExtra": "Đổ thêm một xúc xắc",
+      "sum": "Tổng xúc xắc từ {{min}} trở lên",
+      "choice": "{{values}} được {{amount}}",
+      "beacon": "Đáng 2, rồi 3, 4, 5 cho mỗi thẻ bạn xây thêm",
+      "megalith": "Bớt 1 kim loại cho mỗi Tượng đài bạn có",
+      "multiple": "Được xây nhiều hơn một"
+    }
+  },
+  "contractorText": {
+    "architect": "Rút 3 bản thiết kế. Chọn một đối thủ được rút 1.",
+    "electrician": "Nhận 5 năng lượng. Chọn một đối thủ được nhận 2.",
+    "engineer": "Lật một bản thiết kế và xây nó miễn phí.",
+    "foreman": "Ở lượt làm việc tới, chọn giá trị cho tối đa 4 xúc xắc.",
+    "hired-hands": "Đổ thêm 2 xúc xắc ở lượt làm việc tới.",
+    "investor": "Lật một bản thiết kế. Nhận đúng chi phí xây của nó.",
+    "miner": "Nhận 3 kim loại. Chọn một đối thủ được nhận 1.",
+    "specialist": "Lấy thêm 1 xúc xắc giá trị tùy ý ở lượt làm việc tới."
+  },
+  "work": {
+    "panel": "Xúc xắc và tài nguyên của bạn",
+    "showMarket": "Hiện chợ",
+    "hideMarket": "Ẩn chợ",
+    "score": "Điểm {{score}}, gồm {{goods}} hàng hóa và {{prestige}} danh tiếng",
+    "gained": "Bạn nhận được {{list}}.",
+    "gain": {
+      "goods_other": "{{count}} hàng hóa",
+      "metal_other": "{{count}} kim loại",
+      "energy_other": "{{count}} năng lượng",
+      "cards_other": "{{count}} bản thiết kế"
+    },
+    "next": {
+      "place": "Chọn một xúc xắc, rồi chọn một phòng hoặc một thẻ đang sáng.",
+      "finish": "Xây, kích hoạt hoặc bấm Xong.",
+      "waiting": "Bạn đã xong. Đang chờ những người khác."
+    }
+  },
+  "resources": {
+    "title": "Tài nguyên của bạn",
+    "kept": "Giữ được {{count}}/{{limit}}",
+    "endReached": "đã đạt mốc kết thúc"
+  },
+  "rules": {
+    "button": "Luật",
+    "title": "Tóm tắt luật",
+    "goal": {
+      "title": "Mục tiêu",
+      "text": "Xây nhà máy trong khu của bạn và sản xuất hàng hóa. Điểm của bạn là số hàng hóa cộng danh tiếng trên các thẻ."
+    },
+    "market": {
+      "title": "1. Chợ",
+      "text": "Lần lượt, bắt đầu từ người đi trước: lấy miễn phí một bản thiết kế, hoặc thuê một nhà thầu bằng cách bỏ một bản thiết kế có công cụ ghi phía trên nhà thầu đó. Trước đó bạn có thể trả 1 kim loại hoặc 1 năng lượng để thay một hàng."
+    },
+    "work": {
+      "title": "2. Làm việc",
+      "text": "Mọi người đổ 4 xúc xắc và làm cùng lúc. Xây một thẻ bằng cách bỏ một bản thiết kế khác cùng công cụ rồi trả kim loại và năng lượng của nó. Mỗi thẻ trong khu của bạn kích hoạt tối đa một lần mỗi vòng."
+    },
+    "headquarters": {
+      "title": "Trụ sở",
+      "text": "Mỗi phòng tối đa ba xúc xắc. Nghiên cứu (xúc xắc bất kỳ) cho rút một bản thiết kế, Phát điện (1-3) cho năng lượng bằng số trên xúc xắc, Khai mỏ (4-6) cho 1 kim loại. Hai xúc xắc cùng số trong một phòng được thêm 1, ba viên được thêm 2."
+    },
+    "done": {
+      "title": "Kết thúc vòng",
+      "text": "Bấm Xong khi bạn làm xong; xúc xắc chưa đặt sẽ mất. Giữ tối đa {{resources}} kim loại và năng lượng cộng lại, và {{cards}} thẻ. Sau đó người đi trước đổi."
+    },
+    "end": {
+      "title": "Kết thúc ván",
+      "text": "Khi có người đạt {{goods}} hàng hóa hoặc xây được {{built}} thẻ, chơi hết vòng rồi thêm một vòng nữa. Điểm cao nhất thắng. Hòa: nhiều kim loại nhất, rồi năng lượng, rồi bản thiết kế trên tay; nếu vẫn hòa thì đồng hạng."
+    }
+  }
+}

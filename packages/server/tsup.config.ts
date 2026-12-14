@@ -8,5 +8,11 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   // Bundle the workspace packages; they ship as TypeScript source.
-  noExternal: ['@sky/rules', '@pandemic/rules', '@platform/engine', '@platform/protocol'],
+  noExternal: [
+    '@sky/rules',
+    '@pandemic/rules',
+    '@factories/rules',
+    '@platform/engine',
+    '@platform/protocol',
+  ],
 });

@@ -14,6 +14,10 @@
     "pandemic": {
       "name": "Pandemic",
       "blurb": "Hai đến bốn người, hợp tác: chữa cả bốn bệnh trước khi chúng lan khắp thế giới."
+    },
+    "fantastic-factories": {
+      "name": "Fantastic Factories",
+      "blurb": "Hai đến năm người, đối kháng: chọn bài, đổ xúc xắc và xây những nhà máy tốt nhất."
     }
   },
   "gate": {
@@ -58,6 +62,7 @@
     "connecting": "Đang kết nối…",
     "seatsTitle": "Người chơi ({{taken}}/{{total}})",
     "seatEmpty": "Đang chờ người chơi…",
+    "seatsOpen_other": "Đang chờ người chơi vào {{count}} ghế trống",
     "seatYou": "(bạn)",
     "seatOffline": "(ngoại tuyến)"
   },
@@ -66,6 +71,7 @@
     "inviteCopied": "Đã sao chép đường dẫn mời",
     "shareText": "Vào chơi cùng mình nhé",
     "partnerLeft": "{{name}} đã rời ván. Chia sẻ mã để mời người khác.",
+    "partnerLeftOver": "{{name}} đã rời ván.",
     "partnerJoined": "{{name}} đã tham gia.",
     "partnerOffline": "{{name}} mất kết nối. Chỗ của họ vẫn được giữ.",
     "partnerBack": "{{name}} đã quay lại."

@@ -27,6 +27,28 @@ export function seatInfo(presence: SeatPresence | null, seat: string): SeatInfo 
   return typeof info === 'string' ? undefined : info;
 }
 
+/**
+ * The names seen in this room, by seat: presence leaves out a player who left a finished game,
+ * while its board still shows their part. Kept in memory only (a reload forgets them).
+ */
+const seenNames = new Map<string, string>();
+
+export function rememberNames(presence: SeatPresence): void {
+  for (const seat of Object.keys(presence)) {
+    const info = seatInfo(presence, seat);
+    if (info) seenNames.set(seat, info.name);
+  }
+}
+
+export function forgetNames(): void {
+  seenNames.clear();
+}
+
+/** A seat's player by name, also after they left; `undefined` if nobody was seen there. */
+export function playerName(presence: SeatPresence | null, seat: string): string | undefined {
+  return seatInfo(presence, seat)?.name ?? seenNames.get(seat);
+}
+
 /** What the shell does for a game: every request goes through it (one socket, one protocol). */
 export interface PlatformApi<Move, Setup> {
   /** A move in the current match. Shows the error and resolves `false` if it is refused. */

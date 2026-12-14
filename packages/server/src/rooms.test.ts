@@ -135,6 +135,22 @@ describe('RoomManager', () => {
     expect(unwrap(rooms.join(room.code, 'Cat', 's3')).player.seat).toBe('pilot');
   });
 
+  it('still offers a seat of Sky Team left after a finished game', () => {
+    const rooms = new RoomManager();
+    const { room } = unwrap(rooms.create('Ana', 's1'));
+    unwrap(rooms.join(room.code, 'Ben', 's2'));
+    room.game = { ...room.game, phase: 'won' };
+    // While finished and full, both are listed.
+    expect(Object.keys(rooms.presence(room))).toEqual(['pilot', 'copilot']);
+    rooms.leave('s2');
+    // Leaving starts a new match, so the seat is on offer as before.
+    expect(room.game.phase).toBe('setup');
+    expect(rooms.presence(room)).toEqual({
+      pilot: { name: 'Ana', online: true, creator: true },
+      copilot: null,
+    });
+  });
+
   it('deletes the room when the last player leaves', () => {
     const rooms = new RoomManager();
     const { room } = unwrap(rooms.create('Ana', 's1'));

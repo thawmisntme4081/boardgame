@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 300" width="740" height="300" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13" role="img" aria-label="Fantastic Factories phases 01 to 07 make the base game, 01 to 07 are done; 08, solo mode, is on hold">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b7280"/></marker></defs>
+<path d="M160 35H198" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M350 35H388" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M540 35H578" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M160 135H198" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M350 135H388" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M540 135H578" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M655.0 60V85H85.0V108" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M655.0 170V185H85.0V208" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<rect x="10" y="10" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="85.0" y="39.5" text-anchor="middle" fill="#14532d">01 Rules core</text>
+<rect x="200" y="10" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="275.0" y="31.5" text-anchor="middle" fill="#14532d">02 Platform</text>
+<text x="275.0" y="47.5" text-anchor="middle" fill="#14532d">+ skeleton</text>
+<rect x="390" y="10" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="465.0" y="31.5" text-anchor="middle" fill="#14532d">03 Board</text>
+<text x="465.0" y="47.5" text-anchor="middle" fill="#14532d">and client</text>
+<rect x="580" y="10" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="655.0" y="31.5" text-anchor="middle" fill="#14532d">04 Training</text>
+<text x="655.0" y="47.5" text-anchor="middle" fill="#14532d">and extra dice</text>
+<rect x="10" y="110" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="85.0" y="131.5" text-anchor="middle" fill="#14532d">05 Special</text>
+<text x="85.0" y="147.5" text-anchor="middle" fill="#14532d">cards</text>
+<rect x="200" y="110" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="275.0" y="131.5" text-anchor="middle" fill="#14532d">06 Setup</text>
+<text x="275.0" y="147.5" text-anchor="middle" fill="#14532d">and variants</text>
+<rect x="390" y="110" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="465.0" y="139.5" text-anchor="middle" fill="#14532d">07 Translations</text>
+<rect x="580" y="110" width="150" height="60" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="655.0" y="128.5" text-anchor="middle" fill="#374151">Base game done:</text>
+<text x="655.0" y="144.5" text-anchor="middle" fill="#374151">2-5 players</text>
+<text x="655.0" y="160.5" text-anchor="middle" fill="#374151">finish on desktop</text>
+<rect x="10" y="210" width="150" height="50" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="85.0" y="231.5" text-anchor="middle" fill="#374151">08 Solo mode:</text>
+<text x="85.0" y="247.5" text-anchor="middle" fill="#374151">The Machine</text>
+<text x="10" y="292" fill="#6b7280" font-size="12">Dashed: solo mode (08) is optional and on hold for now.</text></svg>

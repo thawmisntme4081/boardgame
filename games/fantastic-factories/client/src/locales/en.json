@@ -1,0 +1,507 @@
+{
+  "lobby": {
+    "players": "Players",
+    "waitingForPlayers_one": "Waiting for 1 more player",
+    "waitingForPlayers_other": "Waiting for {{count}} more players",
+    "playerCount_one": "A game for {{count}} player",
+    "playerCount_other": "A game for {{count}} players"
+  },
+  "board": {
+    "title": "Fantastic Factories",
+    "round": "Round {{round}}",
+    "phase": {
+      "over": "Game over"
+    },
+    "firstPlayer": "First player: {{name}}",
+    "marketTurn": "{{name}} is choosing a card.",
+    "yourMarketTurn": "Your turn: take one blueprint or hire one contractor.",
+    "workPhase": "Everyone works at the same time.",
+    "endTriggered": "The game ends after round {{last}}.",
+    "lastRound": "This is the last round.",
+    "seat": "Seat {{n}}",
+    "leave": "Leave",
+    "stillWorking": "Still working: {{names}}.",
+    "phases": "Phases",
+    "phaseName": {
+      "market": "Market",
+      "work": "Work"
+    },
+    "endsAt": "Ends at {{goods}} goods or {{built}} built"
+  },
+  "market": {
+    "title": "Marketplace",
+    "blueprints": "Blueprints",
+    "contractors": "Contractors",
+    "empty": "Empty",
+    "deck": "Deck {{count}},",
+    "discardCount": "discard {{count}}",
+    "discardedBlueprints": "Discarded blueprints ({{count}})",
+    "discardedContractors": "Discarded contractors ({{count}})",
+    "newRow": "New row for 1",
+    "newRowHint": "Discard this row and deal 4 new cards. Pay with:",
+    "payMetal": "1 metal",
+    "payEnergy": "1 energy",
+    "refresh": {
+      "blueprints-metal": "Refresh blueprints (1 metal)",
+      "blueprints-energy": "Refresh blueprints (1 energy)",
+      "contractors-metal": "Refresh contractors (1 metal)",
+      "contractors-energy": "Refresh contractors (1 energy)"
+    },
+    "take": "Take",
+    "hire": "Hire",
+    "pass": "Pass",
+    "choosing": "{{name}} is choosing.",
+    "pickSomething": "Pick a blueprint to take or a contractor to hire.",
+    "mustPass": "There is nothing to take or hire.",
+    "takeCard": "Take {{name}} into your hand, free.",
+    "pickPayment": "Hire the {{name}}: pick a {{tool}} card in your hand to discard.",
+    "pickOpponent": "Discard {{card}}. Who gets the opponent's share?",
+    "ready": "Discard {{card}} to hire the {{name}}.",
+    "alsoPay_one": "You also pay {{count}} energy.",
+    "alsoPay_other": "You also pay {{count}} energy.",
+    "opponent": "Opponent who gets the share",
+    "contractorLabel": "{{name}}: {{text}} Hired with a {{tool}} blueprint.",
+    "extraCost": "+{{count}} energy",
+    "copyTitle": "Pick a card to copy",
+    "copy": "Pick a card to copy for {{energy}} energy.",
+    "itsRecipe": "Its recipe"
+  },
+  "hand": {
+    "title": "Your hand ({{count}})",
+    "heading": "Your hand",
+    "empty": "No blueprints in hand.",
+    "count": "{{count}} of {{limit}} cards.",
+    "dimmed": "Dimmed cards cannot be built now.",
+    "onlyTool": "Only {{tool}} cards can pay for the {{name}}.",
+    "pickActivateDiscard_one": "{{name}} discards {{count}} card: pick it.",
+    "pickActivateDiscard_other": "{{name}} discards {{count}} cards: pick them.",
+    "pickDiscard": "Build {{name}}: {{cost}}. Now pick another {{tool}} card to discard.",
+    "cost": {
+      "both": "pays {{metal}} metal and {{energy}} energy",
+      "metal": "pays {{metal}} metal",
+      "energy": "pays {{energy}} energy",
+      "free": "costs nothing"
+    },
+    "new": "New"
+  },
+  "hq": {
+    "title": "Headquarters",
+    "banner": "Your headquarters",
+    "anyDie": "Any die",
+    "match": "Match +{{count}}",
+    "place": "Place die {{n}} ({{value}})"
+  },
+  "powers": {
+    "flip": "1 energy → turn a die to its opposite side",
+    "down": "1 energy → lower a die by 1",
+    "up": "1 energy → raise a die by 1",
+    "reroll": "1 energy → reroll any number of dice",
+    "golem": "X energy → an extra die of value X",
+    "robot": "1 metal → roll an extra die",
+    "mega-factory": "3 matching dice → 2 goods and an extra die of any value",
+    "black-market": "any die + discard a blueprint → its build cost in metal and energy, at most 4"
+  },
+  "triggers": {
+    "laboratory": "gain a good → draw a blueprint, once per round",
+    "scrap-yard": "build a card → 1 metal, once per round",
+    "solar-array": "build a card → 2 energy, once per round"
+  },
+  "replicator": {
+    "text": "1 energy → use a marketplace card's activation",
+    "costs": "{{name}}: {{recipe}}, plus {{energy}} energy for Replicator.",
+    "extra": "(+{{energy}} energy for Replicator)"
+  },
+  "blackMarket": {
+    "addDie": "{{name}}: put a die on it.",
+    "pickCard": "{{name}}: pick a card in your hand to discard.",
+    "split": "{{card}} costs {{cost}}: take {{count}} of {{total}}.",
+    "all": "{{card}} costs {{cost}}: take it all.",
+    "take": "Take {{count}}",
+    "metal": "Metal",
+    "energy": "Energy",
+    "less": {
+      "metal": "Take less metal",
+      "energy": "Take less energy"
+    },
+    "more": {
+      "metal": "Take more metal",
+      "energy": "Take more energy"
+    }
+  },
+  "power": {
+    "pickDie": "{{name}}: pick a die.",
+    "pickDice": "{{name}}: pick the dice to reroll.",
+    "flip": "{{name}}: flip {{from}} to {{to}} for {{energy}} energy",
+    "down": "{{name}}: lower {{from}} to {{to}} for {{energy}} energy",
+    "up": "{{name}}: raise {{from}} to {{to}} for {{energy}} energy",
+    "picked_one": "{{count}} die picked",
+    "picked_other": "{{count}} dice picked",
+    "pickValue": "{{name}}: pick the extra die's value.",
+    "extraValue": "Extra die of value {{value}}.",
+    "golemPick": "{{name}}: pick the extra die's value. You have {{energy}} energy.",
+    "golemValue": "Extra die of value {{value}} for {{value}} energy. You have {{energy}}.",
+    "value": "Value {{value}}",
+    "valueFor": "Value {{value}} for {{value}} energy",
+    "values": "Value of the extra die",
+    "newValue": "New value: {{value}}",
+    "confirm": {
+      "flip": "Flip",
+      "down": "-1",
+      "up": "+1",
+      "reroll": "Reroll {{count}} for {{energy}} energy",
+      "take": "Take die"
+    },
+    "robot": "{{name}}: roll an extra die for 1 metal."
+  },
+  "specialist": {
+    "waiting": "Specialist: one extra die, any value.",
+    "take": "Take extra die"
+  },
+  "foreman": {
+    "title": "Foreman: choose your dice",
+    "status": "Foreman: {{set}} set, {{rolled}} will be rolled.",
+    "die": "Die {{n}}: {{value}}",
+    "rolled": "Die {{n}}: rolled",
+    "lower": "Die {{n}}: lower value",
+    "raise": "Die {{n}}: raise value",
+    "confirm": "Set and roll"
+  },
+  "dice": {
+    "title": "Your dice",
+    "free": "Die {{n}}: {{value}}",
+    "freeExtra": "Die {{n}}: {{value}} (extra)",
+    "option": "Die {{n}} ({{value}})",
+    "none": "All your dice are placed."
+  },
+  "compound": {
+    "title": "Your compound",
+    "empty": "Nothing built yet.",
+    "activate": "Activate",
+    "activated": "Activated this round",
+    "monument": "Monument: no recipe",
+    "recipe": "Recipe",
+    "built": "{{count}} of {{limit}} built",
+    "made": "Made:",
+    "cancel": "Cancel",
+    "addDice_one": "Activate {{name}}: put {{count}} more die on it.",
+    "addDice_other": "Activate {{name}}: put {{count}} more dice on it.",
+    "pickDiscards_one": "Activate {{name}}: pick {{count}} card in your hand to discard.",
+    "pickDiscards_other": "Activate {{name}}: pick {{count}} cards in your hand to discard.",
+    "chooseRecipe": "Activate {{name}}: choose what it makes.",
+    "ready": "Ready to activate {{name}}.",
+    "drewCard": "Drew a card",
+    "triggered": "Gave its bonus this round",
+    "copying": "Copying {{name}}",
+    "copied": "Copied {{name}}"
+  },
+  "done": {
+    "button": "Done",
+    "leave_one": "Done, leave {{count}} die",
+    "leave_other": "Done, leave {{count}} dice",
+    "waitingShort": "Waiting",
+    "title": "Discard before you finish",
+    "limits": "You keep at most {{resources}} metal and energy together, and {{cards}} cards.",
+    "resources": "Metal and energy to discard: {{picked}} of {{owed}}",
+    "cards": "Cards to discard: {{picked}} of {{owed}}",
+    "metal": "Metal to discard",
+    "energy": "Energy to discard",
+    "less": {
+      "metal": "Discard less metal",
+      "energy": "Discard less energy"
+    },
+    "more": {
+      "metal": "Discard more metal",
+      "energy": "Discard more energy"
+    },
+    "confirm": "Discard and finish"
+  },
+  "effect": {
+    "foreman": "Foreman: chooses dice next work",
+    "foremanNow": "Foreman: choosing dice",
+    "hired-hands": "Hired Hands: +2 dice next work",
+    "specialist": "Specialist: extra die next work",
+    "specialistNow": "Specialist: extra die to take"
+  },
+  "players": {
+    "title": "Players",
+    "dice": "Dice",
+    "compound": "Compound",
+    "hand": "cards in hand",
+    "done": "Done",
+    "working": "Working",
+    "waiting": "Waiting",
+    "took": "Took a card",
+    "hired": "Hired",
+    "passed": "Passed"
+  },
+  "card": {
+    "line": "{{name}} · {{type}} · {{tool}} · costs {{metal}} metal, {{energy}} energy · {{prestige}} prestige",
+    "recipe": "Recipe: {{text}}"
+  },
+  "types": {
+    "production": "Production",
+    "utility": "Utility",
+    "training": "Training",
+    "special": "Special",
+    "monument": "Monument"
+  },
+  "tools": {
+    "blue": "blue",
+    "green": "green",
+    "orange": "orange",
+    "pink": "pink"
+  },
+  "places": {
+    "research": "Research",
+    "generate": "Generate",
+    "mine": "Mine"
+  },
+  "recipe": {
+    "noDie": "no die",
+    "anyDie": "1 die",
+    "dieOf": "1 die of {{values}}",
+    "same": "{{count}} matching dice",
+    "run": "3 dice in a row",
+    "sum": "3 dice adding up to {{min}} or more",
+    "energy": "{{amount}} energy",
+    "metal": "{{amount}} metal",
+    "goods": "{{amount}} goods",
+    "discard": "discard {{amount}}",
+    "draw": "draw {{amount}}",
+    "line": "{{cost}} → {{gain}}"
+  },
+  "cards": {
+    "aluminum-factory": "Aluminum Factory",
+    "assembly-line": "Assembly Line",
+    "battery-factory": "Battery Factory",
+    "beacon": "Beacon",
+    "biolab": "Biolab",
+    "black-market": "Black Market",
+    "concrete-plant": "Concrete Plant",
+    "dojo": "Dojo",
+    "fitness-center": "Fitness Center",
+    "foundry": "Foundry",
+    "fulfillment-center": "Fulfillment Center",
+    "golem": "Golem",
+    "gymnasium": "Gymnasium",
+    "harvester": "Harvester",
+    "incinerator": "Incinerator",
+    "laboratory": "Laboratory",
+    "manufactory": "Manufactory",
+    "mega-factory": "Mega Factory",
+    "megalith": "Megalith",
+    "motherlode": "Motherlode",
+    "nuclear-plant": "Nuclear Plant",
+    "obelisk": "Obelisk",
+    "power-plant": "Power Plant",
+    "recycling-plant": "Recycling Plant",
+    "refinery": "Refinery",
+    "replicator": "Replicator",
+    "robot": "Robot",
+    "scrap-yard": "Scrap Yard",
+    "solar-array": "Solar Array",
+    "temp-agency": "Temp Agency",
+    "trash-compactor": "Trash Compactor",
+    "warehouse": "Warehouse"
+  },
+  "contractors": {
+    "architect": "Architect",
+    "electrician": "Electrician",
+    "engineer": "Engineer",
+    "foreman": "Foreman",
+    "hired-hands": "Hired Hands",
+    "investor": "Investor",
+    "miner": "Miner",
+    "specialist": "Specialist"
+  },
+  "engineer": {
+    "title": "{{name}} hired the Engineer",
+    "titleYou": "You hired the Engineer",
+    "revealed": "Revealed cards",
+    "alreadyBuilt": "Already built",
+    "built": "Built for free",
+    "nothingBuilt": "No blueprint left to reveal: nothing was built.",
+    "gave": "{{card}} gave {{name}} {{gain}}.",
+    "gaveYou": "{{card}} gave you {{gain}}.",
+    "close": "Close"
+  },
+  "gameOver": {
+    "title": "Final scores",
+    "playAgain": "Play again",
+    "offered": "{{name}} wants to play again.",
+    "waitingFor": "Waiting for {{names}}.",
+    "notNow": "Not now",
+    "points_one": "{{count}} point",
+    "points_other": "{{count}} points",
+    "parts": "{{goods}} goods + {{prestige}} prestige",
+    "tieBreak": {
+      "metal": "Tie broken by metal: {{metal}}",
+      "energy": "Tie broken by energy: {{energy}}",
+      "cards": "Tie broken by blueprints in hand: {{cards}}",
+      "shared": "Shared place"
+    }
+  },
+  "errors": {
+    "already-activated": "That card was already activated this round.",
+    "already-built": "You already built that card.",
+    "already-done": "You already pressed Done.",
+    "already-refreshed": "You already refreshed a row this turn.",
+    "bad-copy": "Only Replicator copies a card.",
+    "bad-die": "Choose one of your unplaced dice.",
+    "bad-discard": "Discard exactly what is asked.",
+    "bad-floor": "That floor does not exist.",
+    "bad-opponent": "Choose another player.",
+    "bad-option": "Choose one of the card's recipes.",
+    "bad-position": "That marketplace space does not exist.",
+    "bad-seat": "That seat does not exist.",
+    "bad-split": "That split is not allowed.",
+    "bad-value": "Choose a value from 1 to 6.",
+    "bad-values": "Give one value or \"?\" for each die.",
+    "cannot-activate": "That card cannot be activated.",
+    "cannot-copy": "Replicator cannot copy that card.",
+    "cannot-lower": "A 1 cannot go lower.",
+    "cannot-pay": "You cannot pay for that.",
+    "cannot-raise": "A 6 cannot go higher.",
+    "choose-dice-first": "Choose your dice first (Foreman).",
+    "copy-needed": "Pick the marketplace card to copy.",
+    "die-placed": "That die is already placed.",
+    "empty-space": "That marketplace space is empty.",
+    "floor-full": "That floor is full.",
+    "game-over": "The game is over.",
+    "must-choose": "You can still take a blueprint or hire a contractor.",
+    "must-discard": "You are over the limits: discard first.",
+    "no-foreman": "You did not hire the Foreman this round.",
+    "no-opponent": "That contractor gives nothing to another player.",
+    "no-specialist": "You have no Specialist die to take.",
+    "not-allowed": "That is not allowed.",
+    "not-available-yet": "That card cannot be used yet.",
+    "not-built": "That card is not in your compound.",
+    "not-in-hand": "That blueprint is not in your hand.",
+    "not-seated": "You are not playing in this game.",
+    "not-started": "The game has not started yet.",
+    "not-your-turn": "It is not your turn.",
+    "opponent-needed": "Choose the player who gets the share.",
+    "room-full": "The table is full.",
+    "same-card": "Discard another blueprint than the one you build.",
+    "split-needed": "Choose the metal and energy to take.",
+    "too-many-chosen": "Choose at most 4 values; roll the other dice.",
+    "wrong-dice": "Those dice do not fit the recipe.",
+    "wrong-phase": "Not in this phase.",
+    "wrong-tool": "The blueprint must have the right tool.",
+    "wrong-value": "That die cannot go on that floor."
+  },
+  "art": {
+    "metal": "metal",
+    "energy": "energy",
+    "goods": "goods",
+    "blueprint": "blueprint",
+    "prestige": "prestige",
+    "contractor": "contractor",
+    "tool": "{{tool}} tool",
+    "buildCost": "Build cost",
+    "gives": "gives",
+    "discard": "discard",
+    "energyToPay": "energy to pay",
+    "dieSpace": "die space: {{condition}}",
+    "die": "{{color}} die showing {{value}}",
+    "dieColors": {
+      "red": "Red",
+      "blue": "Blue",
+      "green": "Green",
+      "purple": "Purple",
+      "yellow": "Yellow",
+      "white": "White"
+    },
+    "placeDie": "Place die",
+    "used": "Used",
+    "words": {
+      "flip": "Flip a die",
+      "minusOne": "Die -1",
+      "plusOne": "Die +1",
+      "reroll": "Reroll dice",
+      "gainGood": "Gain a good",
+      "copyCard": "Copy a card",
+      "buildCard": "Build a card"
+    },
+    "notes": {
+      "extraDie": "Extra die, any value",
+      "buildCostUpTo": "Its build cost, up to 4",
+      "oppositeSide": "To its opposite side",
+      "anyNumber": "Any number of them",
+      "extraDieRound": "Extra die this round",
+      "oncePerRound": "Once per round",
+      "fromMarket": "From the marketplace",
+      "rollExtra": "Roll an extra die",
+      "sum": "Dice total {{min}} or more",
+      "choice": "{{values}} gives {{amount}}",
+      "beacon": "Worth 2, then 3, 4 and 5 for each one you build",
+      "megalith": "1 metal less for each Monument you have",
+      "multiple": "You may build more than one"
+    }
+  },
+  "contractorText": {
+    "architect": "Draw 3 blueprints. Pick an opponent to draw 1.",
+    "electrician": "Gain 5 energy. Pick an opponent to gain 2.",
+    "engineer": "Reveal a blueprint and build it for free.",
+    "foreman": "Next work phase, choose up to 4 dice values.",
+    "hired-hands": "Roll 2 extra dice next work phase.",
+    "investor": "Reveal a blueprint. Gain its build cost.",
+    "miner": "Gain 3 metal. Pick an opponent to gain 1.",
+    "specialist": "Take an extra die of any value next work phase."
+  },
+  "work": {
+    "panel": "Your dice and resources",
+    "showMarket": "Show marketplace",
+    "hideMarket": "Hide marketplace",
+    "score": "Score {{score}}, with {{goods}} goods and {{prestige}} prestige",
+    "gained": "You gained {{list}}.",
+    "gain": {
+      "goods_one": "{{count}} good",
+      "goods_other": "{{count}} goods",
+      "metal_one": "{{count}} metal",
+      "metal_other": "{{count}} metal",
+      "energy_one": "{{count}} energy",
+      "energy_other": "{{count}} energy",
+      "cards_one": "{{count}} blueprint",
+      "cards_other": "{{count}} blueprints"
+    },
+    "next": {
+      "place": "Pick a die, then a room or a lit card.",
+      "finish": "Build, activate or press Done.",
+      "waiting": "You are done. Waiting for the others."
+    }
+  },
+  "resources": {
+    "title": "Your resources",
+    "kept": "{{count}} of {{limit}} kept",
+    "endReached": "end triggered"
+  },
+  "rules": {
+    "button": "Rules",
+    "title": "Rules in short",
+    "goal": {
+      "title": "Goal",
+      "text": "Build a factory in your compound and manufacture goods. Your score is your goods plus the prestige of your cards."
+    },
+    "market": {
+      "title": "1. Market",
+      "text": "In turn, from the first player: take one blueprint for free, or hire one contractor by discarding a blueprint with the tool shown above it. Before that you may pay 1 metal or 1 energy to replace a row."
+    },
+    "work": {
+      "title": "2. Work",
+      "text": "Everyone rolls 4 dice and works at once. Build a card by discarding another blueprint with the same tool and paying its metal and energy. Activate each card of your compound at most once per round."
+    },
+    "headquarters": {
+      "title": "Headquarters",
+      "text": "Three dice per room. Research (any die) draws a blueprint, Generate (1-3) gives energy equal to the die, Mine (4-6) gives 1 metal. Two equal dice in a room give 1 extra, three give 2 extra."
+    },
+    "done": {
+      "title": "End of the round",
+      "text": "Press Done when you have finished; unplaced dice are lost. Keep at most {{resources}} metal and energy together and {{cards}} cards. The first player then changes."
+    },
+    "end": {
+      "title": "End of the game",
+      "text": "Once a player has {{goods}} goods or {{built}} cards built, finish the round and play one more. The highest score wins. Ties: most metal, then energy, then blueprints in hand; else the place is shared."
+    }
+  }
+}

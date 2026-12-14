@@ -1,0 +1,507 @@
+{
+  "lobby": {
+    "players": "Joueurs",
+    "waitingForPlayers_one": "En attente de 1 joueur de plus",
+    "waitingForPlayers_other": "En attente de {{count}} joueurs de plus",
+    "playerCount_one": "Une partie à {{count}} joueur",
+    "playerCount_other": "Une partie à {{count}} joueurs"
+  },
+  "board": {
+    "title": "Fantastic Factories",
+    "round": "Tour {{round}}",
+    "phase": {
+      "over": "Partie terminée"
+    },
+    "firstPlayer": "Premier joueur : {{name}}",
+    "marketTurn": "{{name}} choisit une carte.",
+    "yourMarketTurn": "À vous : prenez un plan ou engagez un prestataire.",
+    "workPhase": "Tout le monde travaille en même temps.",
+    "endTriggered": "La partie s’arrête après le tour {{last}}.",
+    "lastRound": "C’est le dernier tour.",
+    "seat": "Place {{n}}",
+    "leave": "Quitter",
+    "stillWorking": "Encore au travail : {{names}}.",
+    "phases": "Phases",
+    "phaseName": {
+      "market": "Marché",
+      "work": "Travail"
+    },
+    "endsAt": "Fin à {{goods}} marchandises ou {{built}} bâtiments"
+  },
+  "market": {
+    "title": "Marché",
+    "blueprints": "Plans",
+    "contractors": "Prestataires",
+    "empty": "Vide",
+    "deck": "Pioche {{count}},",
+    "discardCount": "défausse {{count}}",
+    "discardedBlueprints": "Plans défaussés ({{count}})",
+    "discardedContractors": "Prestataires défaussés ({{count}})",
+    "newRow": "Renouveler pour 1",
+    "newRowHint": "Défaussez cette rangée et révélez 4 nouvelles cartes. Payez avec :",
+    "payMetal": "1 métal",
+    "payEnergy": "1 énergie",
+    "refresh": {
+      "blueprints-metal": "Renouveler les plans (1 métal)",
+      "blueprints-energy": "Renouveler les plans (1 énergie)",
+      "contractors-metal": "Renouveler les prestataires (1 métal)",
+      "contractors-energy": "Renouveler les prestataires (1 énergie)"
+    },
+    "take": "Prendre",
+    "hire": "Engager",
+    "pass": "Passer",
+    "choosing": "{{name}} choisit.",
+    "pickSomething": "Choisissez un plan à prendre ou un prestataire à engager.",
+    "mustPass": "Il n’y a rien à prendre ni à engager.",
+    "takeCard": "Prenez {{name}} dans votre main, gratuitement.",
+    "pickPayment": "Engager {{name}} : choisissez dans votre main un plan {{tool}} à défausser.",
+    "pickOpponent": "Défaussez {{card}}. Quel adversaire reçoit sa part ?",
+    "ready": "Défaussez {{card}} pour engager {{name}}.",
+    "alsoPay_one": "Vous payez aussi {{count}} énergie.",
+    "alsoPay_other": "Vous payez aussi {{count}} énergies.",
+    "opponent": "Adversaire qui reçoit la part",
+    "contractorLabel": "{{name}} : {{text}} S’engage avec un plan {{tool}}.",
+    "extraCost": "+{{count}} énergie",
+    "copyTitle": "Choisissez une carte à copier",
+    "copy": "Choisissez une carte à copier, coût en énergie : {{energy}}.",
+    "itsRecipe": "Sa formule"
+  },
+  "hand": {
+    "title": "Votre main ({{count}})",
+    "heading": "Votre main",
+    "empty": "Aucun plan en main.",
+    "count": "{{count}} cartes sur {{limit}}.",
+    "dimmed": "Les cartes grisées ne peuvent pas être bâties pour le moment.",
+    "onlyTool": "Seul un plan {{tool}} peut payer {{name}}.",
+    "pickActivateDiscard_one": "{{name}} défausse {{count}} carte : choisissez-la.",
+    "pickActivateDiscard_other": "{{name}} défausse {{count}} cartes : choisissez-les.",
+    "pickDiscard": "Bâtir {{name}} : {{cost}}. Choisissez maintenant un autre plan {{tool}} à défausser.",
+    "cost": {
+      "both": "coûte {{metal}} métal et {{energy}} énergie(s)",
+      "metal": "coûte {{metal}} métal",
+      "energy": "coûte {{energy}} énergie(s)",
+      "free": "ne coûte rien"
+    },
+    "new": "Nouveau"
+  },
+  "hq": {
+    "title": "Siège Social",
+    "banner": "Siège Social",
+    "anyDie": "Tout dé",
+    "match": "Équipe +{{count}}",
+    "place": "Placer le dé {{n}} ({{value}})"
+  },
+  "powers": {
+    "flip": "1 énergie → retourner un dé sur sa face opposée",
+    "down": "1 énergie → diminuer un dé de 1",
+    "up": "1 énergie → augmenter un dé de 1",
+    "reroll": "1 énergie → relancer autant de dés que voulu",
+    "golem": "X énergies → un dé supplémentaire de valeur X",
+    "robot": "1 métal → lancer un dé supplémentaire",
+    "mega-factory": "3 dés identiques → 2 marchandises et un dé supplémentaire de valeur au choix",
+    "black-market": "un dé quelconque + défausser un plan → son coût de construction en métal et énergie, 4 au maximum"
+  },
+  "triggers": {
+    "laboratory": "gagner une marchandise → piocher un plan, une fois par tour",
+    "scrap-yard": "bâtir une carte → 1 métal, une fois par tour",
+    "solar-array": "bâtir une carte → 2 énergies, une fois par tour"
+  },
+  "replicator": {
+    "text": "1 énergie → activer une carte du marché",
+    "costs": "{{name}} : {{recipe}}, plus {{energy}} énergie pour Replicator.",
+    "extra": "(+{{energy}} énergie pour Replicator)"
+  },
+  "blackMarket": {
+    "addDie": "{{name}} : posez-y un dé.",
+    "pickCard": "{{name}} : choisissez dans votre main une carte à défausser.",
+    "split": "{{card}} coûte {{cost}} : prenez-en {{count}} sur {{total}}.",
+    "all": "{{card}} coûte {{cost}} : prenez tout.",
+    "take": "Prendre {{count}}",
+    "metal": "Métal",
+    "energy": "Énergie",
+    "less": {
+      "metal": "Prendre moins de métal",
+      "energy": "Prendre moins d’énergie"
+    },
+    "more": {
+      "metal": "Prendre plus de métal",
+      "energy": "Prendre plus d’énergie"
+    }
+  },
+  "power": {
+    "pickDie": "{{name}} : choisissez un dé.",
+    "pickDice": "{{name}} : choisissez les dés à relancer.",
+    "flip": "{{name}} : retourner {{from}} en {{to}}, coût en énergie : {{energy}}",
+    "down": "{{name}} : diminuer {{from}} à {{to}}, coût en énergie : {{energy}}",
+    "up": "{{name}} : augmenter {{from}} à {{to}}, coût en énergie : {{energy}}",
+    "picked_one": "{{count}} dé choisi",
+    "picked_other": "{{count}} dés choisis",
+    "pickValue": "{{name}} : choisissez la valeur du dé supplémentaire.",
+    "extraValue": "Dé supplémentaire de valeur {{value}}.",
+    "golemPick": "{{name}} : choisissez la valeur du dé supplémentaire. Énergie disponible : {{energy}}.",
+    "golemValue": "Dé supplémentaire de valeur {{value}}, coût en énergie : {{value}}. Énergie disponible : {{energy}}.",
+    "value": "Valeur {{value}}",
+    "valueFor": "Valeur {{value}}, coût en énergie : {{value}}",
+    "values": "Valeur du dé supplémentaire",
+    "newValue": "Nouvelle valeur : {{value}}",
+    "confirm": {
+      "flip": "Retourner",
+      "down": "-1",
+      "up": "+1",
+      "reroll": "Relancer {{count}}, coût en énergie : {{energy}}",
+      "take": "Prendre le dé"
+    },
+    "robot": "{{name}} : lancez un dé supplémentaire pour 1 métal."
+  },
+  "specialist": {
+    "waiting": "Specialist : un dé en plus au choix.",
+    "take": "Prendre le dé"
+  },
+  "foreman": {
+    "title": "Foreman : choisissez vos dés",
+    "status": "Foreman : dés réglés : {{set}}, dés à lancer : {{rolled}}.",
+    "die": "Dé {{n}} : {{value}}",
+    "rolled": "Dé {{n}} : sera lancé",
+    "lower": "Dé {{n}} : baisser la valeur",
+    "raise": "Dé {{n}} : monter la valeur",
+    "confirm": "Régler et lancer"
+  },
+  "dice": {
+    "title": "Vos dés",
+    "free": "Dé {{n}} : {{value}}",
+    "freeExtra": "Dé {{n}} : {{value}} (supplémentaire)",
+    "option": "Dé {{n}} ({{value}})",
+    "none": "Tous vos dés sont placés."
+  },
+  "compound": {
+    "title": "Votre enceinte",
+    "empty": "Rien de bâti pour le moment.",
+    "activate": "Activer",
+    "activated": "Activée ce tour",
+    "monument": "Monument : aucune formule",
+    "recipe": "Formule",
+    "built": "Bâtis : {{count}}/{{limit}}",
+    "made": "Gain :",
+    "cancel": "Annuler",
+    "addDice_one": "Activer {{name}} : posez-y encore {{count}} dé.",
+    "addDice_other": "Activer {{name}} : posez-y encore {{count}} dés.",
+    "pickDiscards_one": "Activer {{name}} : choisissez dans votre main {{count}} carte à défausser.",
+    "pickDiscards_other": "Activer {{name}} : choisissez dans votre main {{count}} cartes à défausser.",
+    "chooseRecipe": "Activer {{name}} : choisissez ce qu’elle produit.",
+    "ready": "Prêt à activer {{name}}.",
+    "drewCard": "A pioché une carte",
+    "triggered": "Bonus donné ce tour",
+    "copying": "Copie : {{name}}",
+    "copied": "Copié : {{name}}"
+  },
+  "done": {
+    "button": "Terminer",
+    "leave_one": "Terminer sans placer {{count}} dé",
+    "leave_other": "Terminer sans placer {{count}} dés",
+    "waitingShort": "En attente",
+    "title": "Défaussez avant de terminer",
+    "limits": "Vous gardez au plus {{resources}} ressources (métal et énergie confondus) et {{cards}} cartes.",
+    "resources": "Métal et énergie à défausser : {{picked}} sur {{owed}}",
+    "cards": "Cartes à défausser : {{picked}} sur {{owed}}",
+    "metal": "Métal à défausser",
+    "energy": "Énergie à défausser",
+    "less": {
+      "metal": "Défausser moins de métal",
+      "energy": "Défausser moins d’énergie"
+    },
+    "more": {
+      "metal": "Défausser plus de métal",
+      "energy": "Défausser plus d’énergie"
+    },
+    "confirm": "Défausser et terminer"
+  },
+  "effect": {
+    "foreman": "Foreman : dés au choix au prochain travail",
+    "foremanNow": "Foreman : choisit ses dés",
+    "hired-hands": "Hired Hands : +2 dés au prochain travail",
+    "specialist": "Specialist : dé en plus au prochain travail",
+    "specialistNow": "Specialist : dé à prendre"
+  },
+  "players": {
+    "title": "Joueurs",
+    "dice": "Dés",
+    "compound": "Enceinte",
+    "hand": "cartes en main",
+    "done": "Terminé",
+    "working": "Au travail",
+    "waiting": "En attente",
+    "took": "Carte prise",
+    "hired": "A engagé",
+    "passed": "A passé"
+  },
+  "card": {
+    "line": "{{name}} · {{type}} · outil {{tool}} · coût : métal {{metal}}, énergie {{energy}} · prestige {{prestige}}",
+    "recipe": "Formule : {{text}}"
+  },
+  "types": {
+    "production": "Production",
+    "utility": "Utilitaire",
+    "training": "Formation",
+    "special": "Spécial",
+    "monument": "Monument"
+  },
+  "tools": {
+    "blue": "bleu",
+    "green": "vert",
+    "orange": "orange",
+    "pink": "rose"
+  },
+  "places": {
+    "research": "Recherche",
+    "generate": "Générateur",
+    "mine": "Mine"
+  },
+  "recipe": {
+    "noDie": "aucun dé",
+    "anyDie": "1 dé",
+    "dieOf": "1 dé de valeur {{values}}",
+    "same": "{{count}} dés identiques",
+    "run": "3 dés qui se suivent",
+    "sum": "3 dés totalisant {{min}} ou plus",
+    "energy": "{{amount}} énergie(s)",
+    "metal": "{{amount}} métal",
+    "goods": "{{amount}} marchandise(s)",
+    "discard": "défausse {{amount}}",
+    "draw": "pioche {{amount}}",
+    "line": "{{cost}} → {{gain}}"
+  },
+  "cards": {
+    "aluminum-factory": "Aluminum Factory",
+    "assembly-line": "Assembly Line",
+    "battery-factory": "Battery Factory",
+    "beacon": "Beacon",
+    "biolab": "Biolab",
+    "black-market": "Black Market",
+    "concrete-plant": "Concrete Plant",
+    "dojo": "Dojo",
+    "fitness-center": "Fitness Center",
+    "foundry": "Foundry",
+    "fulfillment-center": "Fulfillment Center",
+    "golem": "Golem",
+    "gymnasium": "Gymnasium",
+    "harvester": "Harvester",
+    "incinerator": "Incinerator",
+    "laboratory": "Laboratory",
+    "manufactory": "Manufactory",
+    "mega-factory": "Mega Factory",
+    "megalith": "Megalith",
+    "motherlode": "Motherlode",
+    "nuclear-plant": "Nuclear Plant",
+    "obelisk": "Obelisk",
+    "power-plant": "Power Plant",
+    "recycling-plant": "Recycling Plant",
+    "refinery": "Refinery",
+    "replicator": "Replicator",
+    "robot": "Robot",
+    "scrap-yard": "Scrap Yard",
+    "solar-array": "Solar Array",
+    "temp-agency": "Temp Agency",
+    "trash-compactor": "Trash Compactor",
+    "warehouse": "Warehouse"
+  },
+  "contractors": {
+    "architect": "Architect",
+    "electrician": "Electrician",
+    "engineer": "Engineer",
+    "foreman": "Foreman",
+    "hired-hands": "Hired Hands",
+    "investor": "Investor",
+    "miner": "Miner",
+    "specialist": "Specialist"
+  },
+  "engineer": {
+    "title": "{{name}} a engagé le prestataire Engineer",
+    "titleYou": "Vous avez engagé le prestataire Engineer",
+    "revealed": "Cartes révélées",
+    "alreadyBuilt": "Déjà bâti",
+    "built": "Bâti gratuit",
+    "nothingBuilt": "Plus aucun plan à révéler : rien n’a été bâti.",
+    "gave": "{{card}} a donné à {{name}} : {{gain}}.",
+    "gaveYou": "{{card}} vous a donné : {{gain}}.",
+    "close": "Fermer"
+  },
+  "gameOver": {
+    "title": "Décompte final",
+    "playAgain": "Rejouer",
+    "offered": "{{name}} veut rejouer.",
+    "waitingFor": "En attente de {{names}}.",
+    "notNow": "Pas maintenant",
+    "points_one": "{{count}} point",
+    "points_other": "{{count}} points",
+    "parts": "Marchandises {{goods}} + prestige {{prestige}}",
+    "tieBreak": {
+      "metal": "Égalité départagée au métal : {{metal}}",
+      "energy": "Égalité départagée à l’énergie : {{energy}}",
+      "cards": "Égalité départagée aux plans en main : {{cards}}",
+      "shared": "Place partagée"
+    }
+  },
+  "errors": {
+    "already-activated": "Cette carte a déjà été activée ce tour.",
+    "already-built": "Vous avez déjà bâti cette carte.",
+    "already-done": "Vous avez déjà appuyé sur Terminer.",
+    "already-refreshed": "Vous avez déjà renouvelé une rangée ce tour.",
+    "bad-copy": "Seul Replicator peut copier une carte.",
+    "bad-die": "Choisissez l’un de vos dés non placés.",
+    "bad-discard": "Défaussez exactement ce qui est demandé.",
+    "bad-floor": "Cet étage n’existe pas.",
+    "bad-opponent": "Choisissez un autre joueur.",
+    "bad-option": "Choisissez l’une des formules de la carte.",
+    "bad-position": "Cet emplacement du marché n’existe pas.",
+    "bad-seat": "Cette place n’existe pas.",
+    "bad-split": "Ce partage n’est pas autorisé.",
+    "bad-value": "Choisissez une valeur de 1 à 6.",
+    "bad-values": "Donnez une valeur ou « ? » pour chaque dé.",
+    "cannot-activate": "Cette carte ne peut pas être activée.",
+    "cannot-copy": "Replicator ne peut pas copier cette carte.",
+    "cannot-lower": "Un 1 ne peut pas descendre.",
+    "cannot-pay": "Vous ne pouvez pas payer cela.",
+    "cannot-raise": "Un 6 ne peut pas monter.",
+    "choose-dice-first": "Choisissez d’abord vos dés (Foreman).",
+    "copy-needed": "Choisissez la carte du marché à copier.",
+    "die-placed": "Ce dé est déjà placé.",
+    "empty-space": "Cet emplacement du marché est vide.",
+    "floor-full": "Cet étage est complet.",
+    "game-over": "La partie est terminée.",
+    "must-choose": "Vous pouvez encore prendre un plan ou engager un prestataire.",
+    "must-discard": "Vous dépassez les limites : défaussez d’abord.",
+    "no-foreman": "Vous n’avez pas engagé Foreman ce tour.",
+    "no-opponent": "Ce prestataire ne donne rien à un autre joueur.",
+    "no-specialist": "Vous n’avez aucun dé Specialist à prendre.",
+    "not-allowed": "Cela n’est pas permis.",
+    "not-available-yet": "Cette carte ne peut pas encore être utilisée.",
+    "not-built": "Cette carte n’est pas dans votre enceinte.",
+    "not-in-hand": "Ce plan n’est pas dans votre main.",
+    "not-seated": "Vous ne jouez pas dans cette partie.",
+    "not-started": "La partie n’a pas commencé.",
+    "not-your-turn": "Ce n’est pas votre tour.",
+    "opponent-needed": "Choisissez le joueur qui reçoit la part.",
+    "room-full": "La table est complète.",
+    "same-card": "Défaussez un autre plan que celui que vous bâtissez.",
+    "split-needed": "Choisissez le métal et l’énergie à prendre.",
+    "too-many-chosen": "Choisissez au plus 4 valeurs ; lancez les autres dés.",
+    "wrong-dice": "Ces dés ne correspondent pas à la formule.",
+    "wrong-phase": "Impossible pendant cette phase.",
+    "wrong-tool": "Le plan doit porter le bon outil.",
+    "wrong-value": "Ce dé ne peut pas aller à cet étage."
+  },
+  "art": {
+    "metal": "métal",
+    "energy": "énergie",
+    "goods": "marchandises",
+    "blueprint": "plan",
+    "prestige": "prestige",
+    "contractor": "prestataire",
+    "tool": "outil {{tool}}",
+    "buildCost": "Coût pour bâtir",
+    "gives": "donne",
+    "discard": "défausser",
+    "energyToPay": "énergie à payer",
+    "dieSpace": "emplacement de dé : {{condition}}",
+    "die": "Dé {{color}} : {{value}}",
+    "dieColors": {
+      "red": "rouge",
+      "blue": "bleu",
+      "green": "vert",
+      "purple": "violet",
+      "yellow": "jaune",
+      "white": "blanc"
+    },
+    "placeDie": "Poser un dé",
+    "used": "Utilisée",
+    "words": {
+      "flip": "Retourner un dé",
+      "minusOne": "Dé -1",
+      "plusOne": "Dé +1",
+      "reroll": "Relancer",
+      "gainGood": "Marchandise gagnée",
+      "copyCard": "Copier une carte",
+      "buildCard": "Bâtir une carte"
+    },
+    "notes": {
+      "extraDie": "Dé en plus, valeur au choix",
+      "buildCostUpTo": "Son coût, 4 au plus",
+      "oppositeSide": "Sur sa face opposée",
+      "anyNumber": "Autant que voulu",
+      "extraDieRound": "Dé en plus ce tour",
+      "oncePerRound": "Une fois par tour",
+      "fromMarket": "Du marché",
+      "rollExtra": "Lancer un dé en plus",
+      "sum": "Total des dés : {{min}} ou plus",
+      "choice": "{{values}} donne {{amount}}",
+      "beacon": "Vaut 2, puis 3, 4 et 5 à chaque nouvel exemplaire",
+      "megalith": "1 métal de moins par Monument que vous avez",
+      "multiple": "Vous pouvez en bâtir plusieurs"
+    }
+  },
+  "contractorText": {
+    "architect": "Piochez 3 plans. Un adversaire au choix en pioche 1.",
+    "electrician": "Gagnez 5 énergies. Un adversaire au choix en gagne 2.",
+    "engineer": "Révélez un plan et bâtissez-le gratuitement.",
+    "foreman": "Au prochain travail, choisissez la valeur de 4 dés au maximum.",
+    "hired-hands": "Lancez 2 dés de plus au prochain travail.",
+    "investor": "Révélez un plan. Gagnez son coût de construction.",
+    "miner": "Gagnez 3 métaux. Un adversaire au choix en gagne 1.",
+    "specialist": "Au prochain travail, prenez un dé en plus de valeur au choix."
+  },
+  "work": {
+    "panel": "Vos dés et ressources",
+    "showMarket": "Voir le marché",
+    "hideMarket": "Masquer le marché",
+    "score": "Score : {{score}} (marchandises {{goods}}, prestige {{prestige}})",
+    "gained": "Vous avez gagné {{list}}.",
+    "gain": {
+      "goods_one": "{{count}} marchandise",
+      "goods_other": "{{count}} marchandises",
+      "metal_one": "{{count}} métal",
+      "metal_other": "{{count}} métaux",
+      "energy_one": "{{count}} énergie",
+      "energy_other": "{{count}} énergies",
+      "cards_one": "{{count}} plan",
+      "cards_other": "{{count}} plans"
+    },
+    "next": {
+      "place": "Choisissez un dé, puis un étage ou une carte éclairée.",
+      "finish": "Bâtissez, activez ou appuyez sur Terminer.",
+      "waiting": "Vous avez terminé. En attente des autres."
+    }
+  },
+  "resources": {
+    "title": "Vos ressources",
+    "kept": "Conservées : {{count}}/{{limit}}",
+    "endReached": "fin déclenchée"
+  },
+  "rules": {
+    "button": "Règles",
+    "title": "Les règles en bref",
+    "goal": {
+      "title": "But",
+      "text": "Bâtissez une fabrique dans votre enceinte et produisez des marchandises. Votre score est le nombre de vos marchandises plus le prestige de vos cartes."
+    },
+    "market": {
+      "title": "1. Marché",
+      "text": "À tour de rôle, en commençant par le premier joueur : prenez gratuitement un plan, ou engagez un prestataire en défaussant un plan qui porte l’outil indiqué au-dessus de lui. Avant cela, vous pouvez payer 1 métal ou 1 énergie pour renouveler une rangée."
+    },
+    "work": {
+      "title": "2. Travail",
+      "text": "Chacun lance 4 dés et tout le monde joue en même temps. Bâtissez une carte en défaussant un autre plan du même outil et en payant son métal et son énergie. Activez chaque carte de votre enceinte au plus une fois par tour."
+    },
+    "headquarters": {
+      "title": "Siège Social",
+      "text": "Trois dés par étage. Recherche (tout dé) fait piocher un plan, Générateur (1-3) donne autant d’énergie que la valeur du dé, Mine (4-6) donne 1 métal. Deux dés identiques à un étage donnent 1 de plus, trois en donnent 2 de plus."
+    },
+    "done": {
+      "title": "Fin du tour",
+      "text": "Appuyez sur Terminer quand vous avez fini ; les dés non placés sont perdus. Gardez au plus {{resources}} ressources (métal et énergie confondus) et {{cards}} cartes. Le premier joueur change ensuite."
+    },
+    "end": {
+      "title": "Fin de partie",
+      "text": "Dès qu’un joueur a {{goods}} marchandises ou {{built}} cartes bâties, on termine le tour et on en joue un de plus. Le score le plus élevé l’emporte. Égalité : le plus de métal, puis d’énergie, puis de plans en main ; sinon la place est partagée."
+    }
+  }
+}
