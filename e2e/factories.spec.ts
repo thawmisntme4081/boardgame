@@ -2,10 +2,12 @@
 // position, a whole basic game, the Training cards, extra dice and waiting contractors through to
 // the final scores, the cards that trigger on their own with Black Market, Replicator and the
 // Engineer, the end of a game with a seat taken over, and the board's fit on the two
-// desktop sizes of the design.
+// desktop sizes of the design, and every card's text inside its card in each language.
 import {
   BLUEPRINT_IDS,
+  BLUEPRINT_KINDS,
   blueprintOf,
+  CONTRACTOR_KINDS,
   contractorKindOf,
   kindOf,
   legalMoves,
@@ -17,6 +19,8 @@ import {
 } from '@factories/rules';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import en from '../games/fantastic-factories/client/src/locales/en.json' with { type: 'json' };
+import fr from '../games/fantastic-factories/client/src/locales/fr.json' with { type: 'json' };
+import vi from '../games/fantastic-factories/client/src/locales/vi.json' with { type: 'json' };
 import { deviceOptions, setGame } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'Fantastic Factories is desktop only');
@@ -1037,3 +1041,134 @@ test('the board of five players fits both desktop sizes without scrolling', asyn
   await expect(region(ana.page, 'Headquarters')).toBeVisible();
   await expectFits();
 });
+
+/**
+ * What is cut off on the page: anything of a drawn card outside its own part of the card (header,
+ * picture, text), a cut-off footer, an opponent's building box or the top bar's status line.
+ * Returns how many cards were measured too.
+ */
+const clipped = (page: Page) =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    const label = (element: Element) => (element.textContent ?? '').slice(0, 60);
+    const cards = document.querySelectorAll('[class*="h-[14.6em]"], [class*="h-[9.2em]"]');
+    for (const card of cards) {
+      for (const part of card.children) {
+        const box = part.getBoundingClientRect();
+        for (const element of part.querySelectorAll('span, p, div')) {
+          if (element.closest('.sr-only')) continue;
+          const rect = element.getBoundingClientRect();
+          const out = Math.max(
+            box.left - rect.left,
+            box.top - rect.top,
+            rect.right - box.right,
+            rect.bottom - box.bottom,
+          );
+          if (out > 1) found.push(`card ${label(card)}: "${label(element)}" by ${out}px`);
+        }
+      }
+    }
+    // The footer of a built card truncates; the players' boxes and the status line clip.
+    const boxes = document.querySelectorAll(
+      '[class*="h-[1.75em]"] > span, [role="status"], li button[class*="overflow-hidden"]',
+    );
+    for (const box of boxes) {
+      if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1) {
+        found.push(`box "${label(box)}"`);
+      }
+    }
+    return { cards: cards.length, found };
+  });
+
+for (const [language, texts] of [
+  ['en', en],
+  ['vi', vi],
+  ['fr', fr],
+] as const) {
+  test(`every card's text fits, and the page too, in ${language}`, async ({
+    browser,
+    request,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const { players, code } = await seat(browser, deviceOptions(testInfo.project.use), 5);
+    const ana = players[0]!;
+    await ana.page.evaluate((code) => localStorage.setItem('sky-team-language', code), language);
+    await ana.page.reload();
+    await expect(ana.page.locator('html')).toHaveAttribute('lang', language);
+    await expect(region(ana.page, texts.market.title)).toBeVisible();
+
+    const patch = async (data: Record<string, unknown>) => {
+      const before = ana.version;
+      await setGame(request, code, data);
+      await expect.poll(() => ana.version).toBeGreaterThan(before);
+    };
+    const expectNothingCut = async (step: string, atLeast: number) => {
+      for (const size of [
+        { width: 1440, height: 840 },
+        { width: 1280, height: 800 },
+      ]) {
+        await ana.page.setViewportSize(size);
+        await ana.page.evaluate(() => document.fonts.ready);
+        const message = `${step} at ${size.width}x${size.height}`;
+        await expect.poll(async () => (await clipped(ana.page)).found, { message }).toEqual([]);
+        expect((await clipped(ana.page)).cards, message).toBeGreaterThanOrEqual(atLeast);
+        expect(
+          await ana.page.evaluate(() => [
+            document.documentElement.scrollWidth - window.innerWidth,
+            document.documentElement.scrollHeight - window.innerHeight,
+          ]),
+          message,
+        ).toEqual([0, 0]);
+      }
+    };
+
+    const blueprints = BLUEPRINT_KINDS.map((kind) => `${kind}-1` as BlueprintId);
+    const contractors = CONTRACTOR_KINDS.map((kind) => `${kind}-1`);
+    const person = (compound: BlueprintId[], dice: number[] = []) => ({
+      metal: 5,
+      energy: 6,
+      goods: 3,
+      compound: compound.map((card) => ({ card, activated: false })),
+      dice: dice.map((value) => ({ value, place: null })),
+      done: false,
+    });
+    const table = (compound: BlueprintId[], dice?: number[]) => ({
+      p1: person(compound, dice),
+      p2: person(compound),
+      p3: person(compound),
+      p4: person(compound),
+      p5: person(compound),
+    });
+
+    // Market: all 32 blueprints pass through the hand, all 8 contractors through the row.
+    for (let i = 0; i < 4; i++) {
+      const from = Math.min(i * 10, blueprints.length - 10);
+      await patch({
+        phase: 'market',
+        round: 3,
+        market: { seat: 'p1', played: 0, refreshed: false },
+        marketplace: {
+          blueprints: blueprints.slice((from + 10) % 28, ((from + 10) % 28) + 4),
+          contractors: contractors.slice((i % 2) * 4, (i % 2) * 4 + 4),
+        },
+        hands: { p1: blueprints.slice(from, from + 10), p2: [], p3: [], p4: [], p5: [] },
+        players: table(blueprints.slice(from, from + 9)),
+      });
+      await expectNothingCut(`market, cards from ${from}`, 18);
+    }
+
+    // Work: the same cards built, with dice to put on them.
+    for (let i = 0; i < 4; i++) {
+      const from = Math.min(i * 9, blueprints.length - 9);
+      await patch({
+        phase: 'work',
+        market: null,
+        hands: { p1: blueprints.slice(0, 4), p2: [], p3: [], p4: [], p5: [] },
+        players: table(blueprints.slice(from, from + 9), [2, 3, 3, 5]),
+      });
+      await expect(region(ana.page, texts.compound.title)).toBeVisible();
+      await expectNothingCut(`work, cards from ${from}`, 9);
+    }
+    expect(ana.errors).toEqual([]);
+  });
+}

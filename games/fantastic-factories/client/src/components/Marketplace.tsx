@@ -111,12 +111,12 @@ function NewRow({ view, row }: { view: TableView; row: Row }) {
       </PopoverTrigger>
       <PopoverContent className="w-64 font-ff-text text-ff-ink" align="end">
         <p>{t('market.newRowHint')}</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {PAYS.map((pay) => (
             <button
               key={pay}
               type="button"
-              className={`inline-flex items-center gap-1 ${SMALL_BUTTON}`}
+              className={`inline-flex items-center gap-1 whitespace-nowrap ${SMALL_BUTTON}`}
               disabled={busy || !can(pay)}
               aria-label={t(`market.refresh.${row}-${pay}`)}
               onClick={() => {

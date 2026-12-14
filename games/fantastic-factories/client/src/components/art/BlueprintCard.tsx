@@ -117,7 +117,8 @@ export function BlueprintCard({ kind, state = 'idle', prestige }: BlueprintCardP
             ))}
           </span>
         </div>
-        <div className="flex flex-1 flex-col items-center justify-center gap-[0.35em] px-[0.4em] py-[0.3em]">
+        {/* Tight: a translated note may take two lines under two rows of symbols. */}
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[0.25em] px-[0.4em] py-[0.15em]">
           {outputs.length > 0 && (
             <>
               <div className="flex flex-wrap items-center justify-center gap-[0.3em]">
@@ -129,11 +130,13 @@ export function BlueprintCard({ kind, state = 'idle', prestige }: BlueprintCardP
               </div>
             </>
           )}
-          {notes.map((note, i) => (
-            <span key={i} className="text-[1.05em] leading-[1.15] font-medium text-ff-muted">
-              {t(`art.notes.${note.key}`, note.values ?? {})}
-            </span>
-          ))}
+          {notes.length > 0 && (
+            <div className="text-[1.05em] leading-[1.1] font-medium text-ff-muted">
+              {notes.map((note, i) => (
+                <p key={i}>{t(`art.notes.${note.key}`, note.values ?? {})}</p>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

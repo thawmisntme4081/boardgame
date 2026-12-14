@@ -113,7 +113,7 @@ function Opponent({
             {built ? (
               <button
                 type="button"
-                className={`flex h-full w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg px-0.5 font-ff-title text-[11px] leading-[1.05] font-semibold ${TYPE_BANNERS[blueprintOf(built.card).type]}`}
+                className={`flex h-full w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg font-ff-title text-[11px] leading-[1.05] font-semibold max-[1439px]:text-[10px] ${TYPE_BANNERS[blueprintOf(built.card).type]}`}
                 aria-label={cardLine(built.card)}
                 {...(shown === built.card && { 'aria-describedby': tooltip })}
                 onMouseEnter={() => setShown(built.card)}

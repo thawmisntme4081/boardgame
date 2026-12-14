@@ -1,6 +1,6 @@
 # Epic: Fantastic Factories
 
-[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (01 and 02 done; next 03)** · Effort: **high overall; every task low or medium**
+[← Master plan](../../PLAN.md) · **Status: ✅ Base game done (01–07); 08, solo mode, on hold** · Effort: **high overall; every task low or medium**
 
 ## Goal
 
@@ -32,7 +32,7 @@ The rules reference, written from the rulebook, is [`docs/reference/fantastic-fa
 | 04 | [Training and extra dice](phase-04-training-and-extra-dice.md): Dojo, Fitness Center, Gymnasium, Temp Agency, Golem, Robot, Mega Factory; Foreman, Hired Hands, Specialist | ✅ Done | Medium-high | 7 |
 | 05 | [Special cards and the last contractor](phase-05-special-cards.md): Scrap Yard, Solar Array, Laboratory, Black Market, Replicator; Engineer | ✅ Done | Medium-high | 8 |
 | 06 | [Setup and variants](phase-06-setup-and-variants.md): lobby, first player, rematch; the epic's check | ✅ Done | Medium | 4 |
-| 07 | [Translations](phase-07-translations.md): EN, VI, FR | ⏳ Not started | Medium | 5 |
+| 07 | [Translations](phase-07-translations.md): EN, VI, FR | ✅ Done | Medium | 5 |
 | 08 | [Solo mode: The Machine](phase-08-solo-mode.md) (optional, only if wanted) | ⏸ On hold | Medium-high | 8 |
 
 The rulebook is the spec (`docs/rulebooks/fantastic-factories.pdf`, 16 pages, kept out of git). Every unclear rule goes into the phase file's Open questions, marked "Assumption (to confirm)". The product questions are answered below.
