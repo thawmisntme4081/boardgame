@@ -1,6 +1,7 @@
 // Fantastic Factories on its board (desktop only): a round of three players from a prepared
-// position, a whole basic game, the end of a game with a seat taken over, and the board's fit
-// on the two desktop sizes of the design.
+// position, a whole basic game, the Training cards, extra dice and waiting contractors through to
+// the final scores, the end of a game with a seat taken over, and the board's fit on the two
+// desktop sizes of the design.
 import {
   BLUEPRINT_IDS,
   blueprintOf,
@@ -99,8 +100,15 @@ const compoundCard = (page: Page, card: BlueprintId) =>
   region(page, 'Your compound').getByRole('button', {
     name: new RegExp(`^${cardName(card)} · `),
   });
-const trayDie = (page: Page, view: TableView, die: number) =>
-  button(page, `Die ${die + 1}: ${view.players[view.you!]!.dice[die]!.value}`);
+const trayDie = (page: Page, view: TableView, die: number) => {
+  const { value, extra } = view.players[view.you!]!.dice[die]!;
+  return button(page, `Die ${die + 1}: ${value}${extra ? ' (extra)' : ''}`);
+};
+/** Picks an extra die's value in the panel and takes it. */
+const takeDie = async (page: Page, name: string) => {
+  await button(page, name).click();
+  await button(page, 'Take die').click();
+};
 const done = (page: Page) => page.getByRole('button', { name: /^Done/ });
 
 /** Makes `move` with the board's own controls. */
@@ -145,7 +153,53 @@ async function play(page: Page, view: TableView, move: FactoriesMove): Promise<v
       await handCard(page, view, move.card).click();
       await handCard(page, view, move.discard).click();
       return;
+    case 'choose-dice':
+      for (const [i, value] of move.values.entries()) {
+        // From "?", "+" steps through 1 to 6.
+        for (let n = 0; n < (value ?? 0); n++) {
+          await button(page, `Die ${i + 1}: raise value`).click();
+        }
+      }
+      await button(page, 'Set and roll').click();
+      return;
+    case 'take-extra-die':
+      await button(page, 'Take extra die').click();
+      await takeDie(page, `Value ${move.value}`);
+      return;
     case 'activate': {
+      const { power } = blueprintOf(move.card);
+      if (power === 'flip' || power === 'down' || power === 'up' || power === 'reroll') {
+        await compoundCard(page, move.card).click();
+        for (const die of move.dice) {
+          const target = trayDie(page, view, die);
+          if ((await target.getAttribute('aria-pressed')) !== 'true') await target.click();
+        }
+        const confirms = {
+          flip: 'Flip',
+          down: '-1',
+          up: '+1',
+          reroll: `Reroll ${move.dice.length} for 1 energy`,
+        };
+        await button(page, confirms[power]).click();
+        return;
+      }
+      if (power === 'golem') {
+        await compoundCard(page, move.card).click();
+        await takeDie(page, `Value ${move.value} for ${move.value} energy`);
+        return;
+      }
+      if (power === 'robot') {
+        await compoundCard(page, move.card).click();
+        return;
+      }
+      if (power === 'mega-factory') {
+        for (const die of move.dice) {
+          await trayDie(page, view, die).click();
+          await compoundCard(page, move.card).click();
+        }
+        await takeDie(page, `Value ${move.value}`);
+        return;
+      }
       const [first, ...more] = move.dice;
       if (first !== undefined) await trayDie(page, view, first).click();
       await compoundCard(page, move.card).click();
@@ -201,6 +255,8 @@ function choose(view: TableView, tried: Set<string>): FactoriesMove {
   const worthBuilding = (m: FactoriesMove) =>
     m.type === 'build' && blueprintOf(m.card).type === 'production';
   return (
+    first((m) => m.type === 'choose-dice') ??
+    first((m) => m.type === 'take-extra-die') ??
     first(makesGoods) ??
     first(worthBuilding) ??
     first((m) => m.type === 'build') ??
@@ -415,6 +471,206 @@ test('three players finish a basic game from the first turn', async ({ browser }
   await expectScores(players);
   await playAgain(players);
   for (const player of players) expect(player.errors).toEqual([]);
+});
+
+test('every Training and extra-die card and the three contractors, to the final scores', async ({
+  browser,
+  request,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const { players, code } = await seat(browser, deviceOptions(testInfo.project.use));
+  const [ana, ben, cleo] = players as [Player, Player, Player];
+  const move = async (player: Player, next: FactoriesMove) => {
+    const before = player.version;
+    await play(player.page, player.view!, next);
+    await synced(players, before + 1);
+  };
+  const me = (player: Player) => player.view!.players[player.view!.you!]!;
+  const values = (player: Player) => me(player).dice.map((die) => die.value);
+  const activate = (card: BlueprintId, dice: number[] = [], value?: number): FactoriesMove => ({
+    type: 'activate',
+    card,
+    dice,
+    ...(value !== undefined && { value }),
+  });
+  const opponent = (page: Page, name: string) =>
+    region(page, 'Players').getByRole('listitem', { name, exact: true });
+  /** No page scroll on either desktop size. */
+  const expectFits = async ({ page }: Player, step: string) => {
+    const usual = page.viewportSize()!;
+    for (const size of [
+      { width: 1440, height: 840 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.evaluate(() => document.fonts.ready);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => ({
+              x: document.documentElement.scrollWidth - window.innerWidth,
+              y: document.documentElement.scrollHeight - window.innerHeight,
+            })),
+          { message: `${step} at ${size.width}x${size.height}` },
+        )
+        .toEqual({ x: 0, y: 0 });
+    }
+    await page.setViewportSize(usual);
+  };
+
+  // Every card of the phase in a compound, the three contractors in the row, and Ana two goods
+  // short of the end.
+  const player = (goods: number, energy: number, compound: BlueprintId[]) => ({
+    metal: 2,
+    energy,
+    goods,
+    compound: compound.map((card) => ({ card, activated: false })),
+    dice: [],
+    done: false,
+  });
+  const hands: Record<'p1' | 'p2' | 'p3', BlueprintId[]> = {
+    p1: ['warehouse-1'],
+    p2: ['laboratory-1'],
+    p3: ['biolab-1'],
+  };
+  const compounds: Record<'p1' | 'p2', BlueprintId[]> = {
+    p1: [
+      'dojo-1',
+      'fitness-center-1',
+      'gymnasium-1',
+      'temp-agency-1',
+      'golem-1',
+      'robot-1',
+      'mega-factory-1',
+    ],
+    p2: ['temp-agency-2'],
+  };
+  const row: BlueprintId[] = ['obelisk-1', 'obelisk-2', 'beacon-1', 'beacon-2'];
+  const used = [...Object.values(hands), ...Object.values(compounds), row].flat();
+  const before = ana.version;
+  await setGame(request, code, {
+    phase: 'market',
+    round: 3,
+    firstPlayer: 'p1',
+    market: { seat: 'p1', played: 0, refreshed: false },
+    tools: ['blue', 'green', 'orange', 'pink'],
+    marketplace: {
+      blueprints: row,
+      contractors: ['foreman-1', 'hired-hands-1', 'specialist-1', 'miner-1'],
+    },
+    hands,
+    blueprintDeck: BLUEPRINT_IDS.filter((card) => !used.includes(card)),
+    blueprintDiscard: [],
+    contractorDeck: ['miner-2', 'architect-1', 'architect-2', 'investor-1'],
+    contractorDiscard: [],
+    players: {
+      p1: player(10, 14, compounds.p1),
+      p2: player(0, 6, compounds.p2),
+      p3: player(0, 2, []),
+    },
+  });
+  await synced(players, before + 1);
+
+  // Market: each hires one of the three; the waiting effect shows to everyone.
+  await move(ana, { type: 'hire', position: 0, discard: 'warehouse-1' });
+  const foreman = 'Foreman: chooses dice next work';
+  await expect(ana.page.getByText(foreman)).toBeVisible();
+  await expect(opponent(ben.page, 'Ana')).toContainText(foreman);
+  await move(ben, { type: 'hire', position: 1, discard: 'laboratory-1' });
+  await expect(opponent(ana.page, 'Ben')).toContainText('Hired Hands: +2 dice next work');
+  await move(cleo, { type: 'hire', position: 2, discard: 'biolab-1' });
+
+  // Work: Ana has no dice yet, Ben two white ones, Cleo a Specialist waiting.
+  for (const { page } of players) await expect(region(page, 'Headquarters')).toBeVisible();
+  expect(me(ana).dice).toEqual([]);
+  expect(me(ben).dice.map((die) => Boolean(die.extra))).toEqual([
+    false,
+    false,
+    false,
+    false,
+    true,
+    true,
+  ]);
+  await expect(ben.page.getByRole('button', { name: /\(extra\)$/ })).toHaveCount(2);
+  await expect(ana.page.getByText(/Hired Hands:/)).toBeHidden();
+  await expect(opponent(ben.page, 'Ana')).toContainText('Foreman: choosing dice');
+  await expect(opponent(ben.page, 'Cleo')).toContainText('Specialist: extra die to take');
+  await expectFits(ben, 'six dice in the tray');
+  await expectFits(ana, 'Foreman');
+
+  await expect(done(ana.page)).toBeHidden();
+  await move(ana, { type: 'choose-dice', values: [3, 3, 3, 2] });
+  expect(values(ana)).toEqual([3, 3, 3, 2]);
+  await expect(ana.page.getByText(/Foreman:/)).toBeHidden();
+
+  // Mega Factory: three matching dice, 2 goods (the end is triggered) and a die of any value.
+  await move(ana, activate('mega-factory-1', [0, 1, 2], 6));
+  expect(me(ana).goods).toBe(12);
+  expect(me(ana).dice[4]).toEqual({ value: 6, place: null, extra: true });
+  await expect(compoundCard(ana.page, 'mega-factory-1')).toBeDisabled();
+
+  // Dojo: the strip says what happens before it is confirmed, and can be canceled.
+  await compoundCard(ana.page, 'dojo-1').click();
+  await trayDie(ana.page, ana.view!, 3).click();
+  await expect(ana.page.getByText('Dojo: flip 2 to 5 for 1 energy')).toBeVisible();
+  await expectFits(ana, 'Dojo');
+  await button(ana.page, 'Cancel').click();
+  await expect(button(ana.page, 'Flip')).toBeHidden();
+  expect(values(ana)[3]).toBe(2);
+
+  await move(ana, activate('dojo-1', [3]));
+  expect(values(ana)[3]).toBe(5);
+  await expect(compoundCard(ana.page, 'dojo-1')).toBeDisabled();
+  await move(ana, activate('fitness-center-1', [3]));
+  expect(values(ana)[3]).toBe(4);
+  await move(ana, activate('gymnasium-1', [3]));
+  expect(values(ana)[3]).toBe(5);
+
+  await compoundCard(ana.page, 'golem-1').click();
+  await expect(button(ana.page, 'Value 6 for 6 energy')).toBeVisible();
+  await expectFits(ana, 'Golem');
+  await button(ana.page, 'Cancel').click();
+  await move(ana, activate('golem-1', [], 6));
+  expect(me(ana).dice[5]).toEqual({ value: 6, place: null, extra: true });
+  await move(ana, activate('robot-1'));
+  expect(me(ana).dice[6]).toMatchObject({ extra: true });
+  expect(me(ana).metal).toBe(1);
+
+  // Temp Agency rerolls a die of her own and a white one for 1 energy in all.
+  const energy = me(ana).energy;
+  await move(ana, activate('temp-agency-1', [3, 4]));
+  expect(me(ana).energy).toBe(energy - 1);
+  expect(me(ana).compound.every((card) => card.activated)).toBe(true);
+  await expectFits(ana, 'every card used');
+  await move(ana, { type: 'place-hq', die: 5, floor: 'mine' });
+
+  await move(ben, activate('temp-agency-2', [4, 5]));
+  await move(cleo, { type: 'take-extra-die', value: 4 });
+  expect(me(cleo).dice[4]).toEqual({ value: 4, place: null, extra: true });
+  await expect(cleo.page.getByText(/Specialist:/)).toBeHidden();
+  await move(cleo, { type: 'place-hq', die: 4, floor: 'mine' });
+
+  for (const who of players) await move(who, { type: 'done' });
+
+  // The extra round: white dice and waiting effects are gone.
+  for (const { page } of players) {
+    await expect(page.getByText('This is the last round.')).toBeVisible();
+  }
+  for (const seatId of ana.view!.seats) {
+    expect(ana.view!.players[seatId]!.dice).toEqual([]);
+    expect(ana.view!.players[seatId]!.waiting).toBeUndefined();
+  }
+  while (ana.view!.phase === 'market') {
+    await move(toMove(players), { type: 'take-blueprint', position: 0 });
+  }
+  for (const who of players) {
+    expect(me(who).dice).toHaveLength(4);
+    expect(me(who).dice.some((die) => die.extra)).toBe(false);
+  }
+  for (const who of players) await move(who, { type: 'done' });
+  expect(ana.view!.phase).toBe('over');
+  await expectScores(players);
+  for (const { errors } of players) expect(errors).toEqual([]);
 });
 
 test('the last round, with a seat taken over, ends in a shared place', async ({

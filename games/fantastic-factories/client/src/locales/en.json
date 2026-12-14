@@ -87,9 +87,56 @@
     "match": "Match +{{count}}",
     "place": "Place die {{n}} ({{value}})"
   },
+  "powers": {
+    "flip": "1 energy → turn a die to its opposite side",
+    "down": "1 energy → lower a die by 1",
+    "up": "1 energy → raise a die by 1",
+    "reroll": "1 energy → reroll any number of dice",
+    "golem": "X energy → an extra die of value X",
+    "robot": "1 metal → roll an extra die",
+    "mega-factory": "3 matching dice → 2 goods and an extra die of any value"
+  },
+  "power": {
+    "pickDie": "{{name}}: pick a die.",
+    "pickDice": "{{name}}: pick the dice to reroll.",
+    "flip": "{{name}}: flip {{from}} to {{to}} for {{energy}} energy",
+    "down": "{{name}}: lower {{from}} to {{to}} for {{energy}} energy",
+    "up": "{{name}}: raise {{from}} to {{to}} for {{energy}} energy",
+    "picked_one": "{{count}} die picked",
+    "picked_other": "{{count}} dice picked",
+    "pickValue": "{{name}}: pick the extra die's value.",
+    "extraValue": "Extra die of value {{value}}.",
+    "golemPick": "{{name}}: pick the extra die's value. You have {{energy}} energy.",
+    "golemValue": "Extra die of value {{value}} for {{value}} energy. You have {{energy}}.",
+    "value": "Value {{value}}",
+    "valueFor": "Value {{value}} for {{value}} energy",
+    "values": "Value of the extra die",
+    "newValue": "New value: {{value}}",
+    "confirm": {
+      "flip": "Flip",
+      "down": "-1",
+      "up": "+1",
+      "reroll": "Reroll {{count}} for {{energy}} energy",
+      "take": "Take die"
+    }
+  },
+  "specialist": {
+    "waiting": "Specialist: one extra die, any value.",
+    "take": "Take extra die"
+  },
+  "foreman": {
+    "title": "Foreman: choose your dice",
+    "status": "Foreman: {{set}} set, {{rolled}} will be rolled.",
+    "die": "Die {{n}}: {{value}}",
+    "rolled": "Die {{n}}: rolled",
+    "lower": "Die {{n}}: lower value",
+    "raise": "Die {{n}}: raise value",
+    "confirm": "Set and roll"
+  },
   "dice": {
     "title": "Your dice",
     "free": "Die {{n}}: {{value}}",
+    "freeExtra": "Die {{n}}: {{value}} (extra)",
     "option": "Die {{n}} ({{value}})",
     "none": "All your dice are placed."
   },
@@ -131,6 +178,13 @@
       "energy": "Discard more energy"
     },
     "confirm": "Discard and finish"
+  },
+  "effect": {
+    "foreman": "Foreman: chooses dice next work",
+    "foremanNow": "Foreman: choosing dice",
+    "hired-hands": "Hired Hands: +2 dice next work",
+    "specialist": "Specialist: extra die next work",
+    "specialistNow": "Specialist: extra die to take"
   },
   "players": {
     "title": "Players",
@@ -252,15 +306,22 @@
     "bad-option": "Choose one of the card's recipes.",
     "bad-position": "That marketplace space does not exist.",
     "bad-seat": "That seat does not exist.",
+    "bad-value": "Choose a value from 1 to 6.",
+    "bad-values": "Give one value or \"?\" for each die.",
     "cannot-activate": "A Monument has no recipe: it cannot be activated.",
+    "cannot-lower": "A 1 cannot go lower.",
     "cannot-pay": "You cannot pay for that.",
+    "cannot-raise": "A 6 cannot go higher.",
+    "choose-dice-first": "Choose your dice first (Foreman).",
     "die-placed": "That die is already placed.",
     "empty-space": "That marketplace space is empty.",
     "floor-full": "That floor is full.",
     "game-over": "The game is over.",
     "must-choose": "You can still take a blueprint or hire a contractor.",
     "must-discard": "You are over the limits: discard first.",
+    "no-foreman": "You did not hire the Foreman this round.",
     "no-opponent": "That contractor gives nothing to another player.",
+    "no-specialist": "You have no Specialist die to take.",
     "not-allowed": "That is not allowed.",
     "not-available-yet": "That card cannot be used yet.",
     "not-built": "That card is not in your compound.",
@@ -271,6 +332,7 @@
     "opponent-needed": "Choose the player who gets the share.",
     "room-full": "The table is full.",
     "same-card": "Discard another blueprint than the one you build.",
+    "too-many-chosen": "Choose at most 4 values; roll the other dice.",
     "wrong-dice": "Those dice do not fit the recipe.",
     "wrong-phase": "Not in this phase.",
     "wrong-tool": "The blueprint must have the right tool.",

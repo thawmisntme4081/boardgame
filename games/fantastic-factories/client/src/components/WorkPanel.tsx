@@ -1,30 +1,39 @@
 // The panel beside the Headquarters: resources and score, the unplaced dice (click one, then a
-// space), a message line, the button showing the marketplace and "Done".
-import { scoreOf, type PlayerState, type SeatId, type TableView } from '@factories/rules';
+// space), a message line, the button showing the marketplace and "Done". A card power or
+// Specialist's die is set up here (the value picker takes the tray's place, a strip the message
+// line's), and with Foreman the dice are chosen here before anything else.
+import {
+  canActInView,
+  scoreOf,
+  type PlayerState,
+  type SeatId,
+  type TableView,
+} from '@factories/rules';
 import { useTranslation } from 'react-i18next';
-import { dieColor } from '../lib/dieColor';
-import { pickedDie } from '../lib/picks';
+import { useForeman } from '../lib/foreman';
+import { asksValue, powerPick } from '../lib/picks';
 import { useFactories, type Gain } from '../store';
-import { Die } from './art/Die';
+import { DiceTray } from './DiceTray';
 import { DoneButton } from './DoneButton';
+import { ForemanPicker } from './Foreman';
+import { PowerStrip, SpecialistStrip, ValuePicker } from './Powers';
 import { Resources } from './Resources';
+import { WaitingLabel } from './WaitingLabel';
 
 const GAINS = ['goods', 'metal', 'energy', 'cards'] as const;
 
 export function WorkPanel({ view, you }: { view: TableView; you: SeatId }) {
   const { t } = useTranslation('fantastic-factories');
   const choices = useFactories((s) => s.choices);
-  const choose = useFactories((s) => s.choose);
   const lastGain = useFactories((s) => s.lastGain);
   const marketShown = useFactories((s) => s.marketShown);
   const toggleMarket = useFactories((s) => s.toggleMarket);
+  const busy = useFactories((s) => s.busy);
+  const send = useFactories((s) => s.send);
+  const foreman = useForeman(view, you);
   const player = view.players[you] as PlayerState;
-  const picked = pickedDie(view, you, choices);
-  // Dice already put on a card being activated sit on that card, not in the tray.
-  const onCard = choices['act:card'] ? (choices['act:dice'] ?? '').split(',') : [];
-  const free = player.dice.flatMap((die, i) =>
-    die.place || onCard.includes(String(i)) ? [] : [{ i, value: die.value }],
-  );
+  const power = powerPick(view, you, choices);
+  const specialist = canActInView(view, you, { type: 'take-extra-die', value: 1 });
   const score = scoreOf(view, you);
   const gained = (gain: Gain) =>
     t('work.gained', {
@@ -32,7 +41,23 @@ export function WorkPanel({ view, you }: { view: TableView; you: SeatId }) {
         .map((key) => t(`work.gain.${key}`, { count: gain[key] }))
         .join(', '),
     });
-  const next = player.done ? 'waiting' : free.length > 0 ? 'place' : 'finish';
+  const withGain = (text: string) => (lastGain ? `${gained(lastGain)} ${text}` : text);
+  const free = player.dice.some((die) => !die.place);
+  const next = player.done ? 'waiting' : free ? 'place' : 'finish';
+  const rolled = foreman.values.filter((value) => value === null).length;
+
+  const line = () => {
+    if (power) return <PowerStrip view={view} you={you} pick={power} />;
+    if (specialist) return <SpecialistStrip message={withGain(t('specialist.waiting'))} />;
+    return (
+      <p aria-live="polite" className="text-[15px]">
+        {foreman.choosing
+          ? t('foreman.status', { set: foreman.values.length - rolled, rolled })
+          : withGain(t(`work.next.${next}`))}
+      </p>
+    );
+  };
+
   return (
     <section
       aria-label={t('work.panel')}
@@ -40,37 +65,21 @@ export function WorkPanel({ view, you }: { view: TableView; you: SeatId }) {
     >
       <div className="flex flex-col gap-1.5">
         <Resources player={player} />
-        <p className="text-[15px] font-semibold">
-          {t('work.score', { score, goods: player.goods, prestige: score - player.goods })}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-[15px] font-semibold">
+            {t('work.score', { score, goods: player.goods, prestige: score - player.goods })}
+          </p>
+          <WaitingLabel view={view} seat={you} />
+        </div>
       </div>
-      {free.length === 0 ? (
-        <p className="text-[15px]">{t('dice.none')}</p>
+      {foreman.choosing ? (
+        <ForemanPicker view={view} you={you} />
+      ) : power && asksValue(power) ? (
+        <ValuePicker view={view} you={you} pick={power} />
       ) : (
-        <ul aria-label={t('dice.title')} className="flex min-h-[68px] flex-wrap items-center gap-2">
-          {free.map(({ i, value }) => (
-            <li key={i}>
-              <button
-                type="button"
-                className={`block cursor-pointer rounded-[15px] border-[3px] p-[3px] disabled:cursor-default ${picked === i ? 'border-ff-ink bg-[#f2b705]' : 'border-transparent'}`}
-                aria-pressed={picked === i}
-                aria-label={t('dice.free', { n: i + 1, value })}
-                disabled={player.done}
-                onClick={() => {
-                  choose('build:card', '');
-                  choose('die', String(i));
-                }}
-              >
-                <Die value={value} color={dieColor(you)} size={56} />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <DiceTray view={view} you={you} />
       )}
-      <p aria-live="polite" className="text-[15px]">
-        {lastGain && `${gained(lastGain)} `}
-        {t(`work.next.${next}`)}
-      </p>
+      {line()}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -80,7 +89,19 @@ export function WorkPanel({ view, you }: { view: TableView; you: SeatId }) {
         >
           {marketShown ? t('work.hideMarket') : t('work.showMarket')}
         </button>
-        <DoneButton view={view} you={you} />
+        {/* "Done" is not possible before Foreman's dice are chosen: their button takes its place. */}
+        {foreman.choosing ? (
+          <button
+            type="button"
+            className="h-10 cursor-pointer rounded-lg bg-ff-ink px-[18px] text-[15px] font-bold text-white disabled:cursor-default disabled:bg-[#d9dfe6] disabled:text-ff-muted"
+            disabled={busy || !canActInView(view, you, foreman.move)}
+            onClick={() => void send(foreman.move)}
+          >
+            {t('foreman.confirm')}
+          </button>
+        ) : (
+          <DoneButton view={view} you={you} />
+        )}
       </div>
     </section>
   );

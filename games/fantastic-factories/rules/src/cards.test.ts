@@ -9,6 +9,7 @@ import {
   BLUEPRINTS,
   CARD_TYPES,
   kindOf,
+  POWERS,
   RECIPES,
   TOOLS,
   type BlueprintKind,
@@ -132,6 +133,19 @@ describe('blueprint data', () => {
     expect(BLUEPRINT_TOTALS).toEqual({ cards: 74, byType, byTool });
   });
 
+  it('gives a power to the Training cards, Golem, Robot and Mega Factory only', () => {
+    expect(POWERS).toEqual({
+      dojo: 'flip',
+      'fitness-center': 'down',
+      gymnasium: 'up',
+      'temp-agency': 'reroll',
+      golem: 'golem',
+      robot: 'robot',
+      'mega-factory': 'mega-factory',
+    });
+    for (const kind of BLUEPRINT_KINDS) expect(BLUEPRINTS[kind].power).toBe(POWERS[kind]);
+  });
+
   it('marks only Beacon and Obelisk as buildable twice, and only Megalith as discounted', () => {
     expect(BLUEPRINT_KINDS.filter((kind) => BLUEPRINTS[kind].multiple)).toEqual([
       'beacon',
@@ -170,15 +184,18 @@ describe('contractor data', () => {
     expect(Boolean(CONTRACTORS[kind].opponent)).toBe(opponent);
   });
 
-  it('has 17 cards, 9 of them in the deck for now', () => {
+  it('has 17 cards, 16 of them in the deck for now (all but the Engineer)', () => {
     expect(CONTRACTOR_IDS).toHaveLength(17);
     expect([...CONTRACTORS_IN_PLAY].sort()).toEqual([
       'architect',
       'electrician',
+      'foreman',
+      'hired-hands',
       'investor',
       'miner',
+      'specialist',
     ]);
-    expect(contractorDeck()).toHaveLength(9);
-    expect(CONTRACTOR_TOTALS).toEqual({ cards: 17, inPlay: 9 });
+    expect(contractorDeck()).toHaveLength(16);
+    expect(CONTRACTOR_TOTALS).toEqual({ cards: 17, inPlay: 16 });
   });
 });

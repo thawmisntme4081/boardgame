@@ -1,6 +1,7 @@
 import type { Viewer } from '@platform/engine';
 import { checkGame } from '@platform/engine/testing';
 import { describe, expect, it } from 'vitest';
+import { blueprintOf } from './cards';
 import { fantasticFactories, factoriesLobbySchema } from './definition';
 import { agentMove } from './random-play';
 import { allBlueprints, EVERY_BLUEPRINT } from './test-utils';
@@ -49,6 +50,36 @@ describe('the engine test kit', () => {
       }
     });
   }
+
+  // The kit's random games reach the powers and the waiting contractors too.
+  it('plays every Training and extra-die card and the three waiting contractors', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const { moves, final } = checkGame(options(2 + (seed % 4), seed));
+      for (const { move } of moves) {
+        if (move.type === 'choose-dice' || move.type === 'take-extra-die') seen.add(move.type);
+        if (move.type === 'activate') {
+          const power = blueprintOf(move.card).power;
+          if (power) seen.add(power);
+        }
+      }
+      // Nothing waits once a game is over.
+      for (const player of Object.values((final as GameState).players)) {
+        expect(player.waiting).toBeUndefined();
+      }
+    }
+    expect([...seen].sort()).toEqual([
+      'choose-dice',
+      'down',
+      'flip',
+      'golem',
+      'mega-factory',
+      'reroll',
+      'robot',
+      'take-extra-die',
+      'up',
+    ]);
+  });
 });
 
 const system = { by: 'system', at: 0 } as const;
@@ -93,6 +124,9 @@ describe('the definition', () => {
       { type: 'place-hq', die: 0, floor: 'mine' },
       { type: 'build', card: 'beacon-1', discard: 'beacon-2' },
       { type: 'activate', card: 'harvester-1', dice: [0, 1], option: 1 },
+      { type: 'activate', card: 'golem-1', dice: [], value: 6 },
+      { type: 'choose-dice', values: [6, null, 1, null] },
+      { type: 'take-extra-die', value: 3 },
       { type: 'done', discard: { metal: 1, energy: 0, cards: ['dojo-1'] } },
     ]) {
       expect([move, ok(move)]).toEqual([move, true]);
@@ -105,6 +139,9 @@ describe('the definition', () => {
       { type: 'place-hq', die: 0, floor: 'roof' },
       { type: 'activate', card: 'harvester-1', dice: [0.5] },
       { type: 'done', discard: { metal: -1 } },
+      { type: 'activate', card: 'golem-1', dice: [], value: 7 },
+      { type: 'choose-dice', values: [0, null, null, null] },
+      { type: 'take-extra-die' },
       { type: 'table:join', seat: 'p1' },
       { type: 'nope' },
     ]) {

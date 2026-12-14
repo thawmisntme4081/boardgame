@@ -1,13 +1,22 @@
 // The moves a seat could make now (for random play, tests and the client's highlights). Every
 // move listed passes `checkMove`; equivalent ways of paying (which blueprints to discard) are
 // listed in full only where the hand is small enough to matter.
-import { blueprintOf, type BlueprintId } from './cards';
+import { blueprintOf, type BlueprintId, type CardPower } from './cards';
 import { contractorOf } from './contractors';
 import { discardOwed } from './endRound';
 import type { MarketMove } from './market';
 import { checkMove, type FactoriesMove } from './moves';
+import { MEGA_FACTORY_DICE } from './powers';
 import { diceNeeded } from './recipes';
-import { FLOORS, MARKET_SPACES, type Board, type PlayerState, type SeatId } from './types';
+import { FOREMAN_ROLL } from './waiting';
+import {
+  FLOORS,
+  FOREMAN_DICE,
+  MARKET_SPACES,
+  type Board,
+  type PlayerState,
+  type SeatId,
+} from './types';
 
 /** Every way to choose `size` items of `items`, in order. */
 export function combinations<T>(items: readonly T[], size: number): T[][] {
@@ -55,11 +64,68 @@ export function defaultDiscard(player: PlayerState, hand: readonly BlueprintId[]
   };
 }
 
+const DIE_VALUES = [1, 2, 3, 4, 5, 6] as const;
+
+/** Foreman's choices listed: roll every die, or choose them all of one value. */
+function foremanCandidates(): FactoriesMove[] {
+  const rolled = Array.from({ length: FOREMAN_ROLL }, () => null);
+  return [
+    { type: 'choose-dice', values: rolled },
+    ...DIE_VALUES.map((value): FactoriesMove => ({
+      type: 'choose-dice',
+      values: rolled.map((_, i) => (i < FOREMAN_DICE ? value : null)),
+    })),
+  ];
+}
+
+/**
+ * The activations of a card with a power. Temp Agency lists each die alone and all of them
+ * together (any other set is legal too); Mega Factory only triples of one value.
+ */
+function powerCandidates(
+  card: BlueprintId,
+  power: CardPower,
+  player: PlayerState,
+  free: readonly number[],
+): FactoriesMove[] {
+  const activate = (dice: number[], value?: number): FactoriesMove => ({
+    type: 'activate',
+    card,
+    dice,
+    ...(value !== undefined && { value }),
+  });
+  switch (power) {
+    case 'flip':
+    case 'down':
+    case 'up':
+      return free.map((die) => activate([die]));
+    case 'reroll':
+      return [
+        ...free.map((die) => activate([die])),
+        ...(free.length > 1 ? [activate([...free])] : []),
+      ];
+    case 'golem':
+      return DIE_VALUES.map((value) => activate([], value));
+    case 'robot':
+      return [activate([])];
+    case 'mega-factory': {
+      const triples = combinations(free, MEGA_FACTORY_DICE).filter((dice) =>
+        dice.every((die) => player.dice[die]?.value === player.dice[dice[0] as number]?.value),
+      );
+      return triples.flatMap((dice) => DIE_VALUES.map((value) => activate(dice, value)));
+    }
+  }
+}
+
 function workCandidates(board: Board, seat: SeatId): FactoriesMove[] {
   const player = board.players[seat] as PlayerState;
+  if (player.waiting === 'foreman') return foremanCandidates();
   const hand = board.hands[seat] ?? [];
   const moves: FactoriesMove[] = [];
   const free = player.dice.flatMap((die, i) => (die.place ? [] : [i]));
+  if (player.waiting === 'specialist') {
+    for (const value of DIE_VALUES) moves.push({ type: 'take-extra-die', value });
+  }
   for (const die of free) for (const floor of FLOORS) moves.push({ type: 'place-hq', die, floor });
   for (const card of hand) {
     for (const discard of hand) {
@@ -69,8 +135,13 @@ function workCandidates(board: Board, seat: SeatId): FactoriesMove[] {
     }
   }
   for (const built of player.compound) {
-    const recipe = blueprintOf(built.card).recipe;
-    if (built.activated || !recipe) continue;
+    const { recipe, power } = blueprintOf(built.card);
+    if (built.activated) continue;
+    if (power) {
+      moves.push(...powerCandidates(built.card, power, player, free));
+      continue;
+    }
+    if (!recipe) continue;
     recipe.forEach(({ dice, cost }, option) => {
       const discards = combinations(hand, cost.discard ?? 0);
       for (const chosen of combinations(free, diceNeeded(dice))) {

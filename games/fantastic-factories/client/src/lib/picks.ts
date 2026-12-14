@@ -3,17 +3,30 @@
 import {
   isMarketMove,
   legalMoves,
+  MEGA_FACTORY_DICE,
+  powerOf,
   type ActivateMove,
   type BlueprintId,
+  type CardPower,
+  type FactoriesMove,
   type MarketMove,
   type PlayerState,
   type SeatId,
   type TableView,
 } from '@factories/rules';
 
+/** The dice put on the card being activated: they leave the tray. Training's dice stay there. */
+export function diceOnCard(choices: Record<string, string>): number[] {
+  const card = choices['act:card'] as BlueprintId | undefined;
+  if (!card) return [];
+  const power = powerOf(card);
+  return !power || power === 'mega-factory' ? list(choices['act:dice']).map(Number) : [];
+}
+
 /**
  * The unplaced die a click on a space would use: the one clicked in the tray, else the first.
- * None while a card is being built, or once "Done".
+ * None while a card is being built, while the tray's dice or a value are picked for a power, or
+ * once "Done".
  */
 export function pickedDie(
   view: TableView,
@@ -21,8 +34,13 @@ export function pickedDie(
   choices: Record<string, string>,
 ): number | null {
   const player = view.players[you] as PlayerState;
-  if (view.phase !== 'work' || player.done || choices['build:card']) return null;
-  const onCard = choices['act:card'] ? list(choices['act:dice']).map(Number) : [];
+  if (view.phase !== 'work' || player.done || choices['build:card'] || choices['act:take']) {
+    return null;
+  }
+  const onCard = diceOnCard(choices);
+  const card = choices['act:card'] as BlueprintId | undefined;
+  const power = card && powerOf(card);
+  if (power && (power !== 'mega-factory' || onCard.length >= MEGA_FACTORY_DICE)) return null;
   const free = (i: number) => {
     const die = player.dice[i];
     return !!die && !die.place && !onCard.includes(i);
@@ -36,8 +54,18 @@ export function pickedDie(
 /** A comma-separated choice as a list. */
 const list = (value: string | undefined): string[] => (value ? value.split(',') : []);
 
-/** The choices of a card being activated (`act:card`, `act:dice`, `act:discard`, `act:option`). */
-export const ACT_FIELDS = ['act:card', 'act:dice', 'act:discard', 'act:option'] as const;
+/**
+ * The choices of a card being activated (`act:card`, `act:dice`, `act:discard`, `act:option`,
+ * `act:value`), and `act:take` while Specialist's die is being taken.
+ */
+export const ACT_FIELDS = [
+  'act:card',
+  'act:dice',
+  'act:discard',
+  'act:option',
+  'act:value',
+  'act:take',
+] as const;
 
 /** The player's legal activations now (none outside their work phase). */
 export const activateMoves = (view: TableView, you: SeatId): ActivateMove[] =>
@@ -133,6 +161,52 @@ export function activation(
       !discard.includes(added) && own.some((m) => fits(m, dice, [...discard, added], option)),
   };
 }
+
+/** A card power being set up, or Specialist's die being taken. */
+export interface PowerPick {
+  power: CardPower | 'specialist';
+  /** `null` for Specialist. */
+  card: BlueprintId | null;
+  /** The dice picked: Training's in the tray, Mega Factory's on the card. */
+  dice: number[];
+  /** The value picked for an extra die. */
+  value: number | null;
+}
+
+/** The move for a power with these dice and this value; it may not be legal (yet). */
+export function powerMove(
+  card: BlueprintId | null,
+  dice: number[],
+  value: number | null,
+): FactoriesMove {
+  if (!card) return { type: 'take-extra-die', value: value ?? 0 };
+  return { type: 'activate', card, dice, ...(value !== null && { value }) };
+}
+
+/** The power being set up, from the choices; `null` when none is. */
+export function powerPick(
+  view: TableView,
+  you: SeatId,
+  choices: Record<string, string>,
+): PowerPick | null {
+  if (view.phase !== 'work') return null;
+  const value = choices['act:value'] ? Number(choices['act:value']) : null;
+  if (choices['act:take']) {
+    return legalMoves(view, you).some((m) => m.type === 'take-extra-die')
+      ? { power: 'specialist', card: null, dice: [], value }
+      : null;
+  }
+  const card = choices['act:card'] as BlueprintId | undefined;
+  const power = card && powerOf(card);
+  if (!card || !power || !activateMoves(view, you).some((m) => m.card === card)) return null;
+  return { power, card, dice: list(choices['act:dice']).map(Number), value };
+}
+
+/** Whether the pick now asks for an extra die's value (Mega Factory once its dice are on it). */
+export const asksValue = (pick: PowerPick): boolean =>
+  pick.power === 'golem' ||
+  pick.power === 'specialist' ||
+  (pick.power === 'mega-factory' && pick.dice.length === MEGA_FACTORY_DICE);
 
 /** The player's market moves allowed now (none when it is not their market turn). */
 export const marketMoves = (view: TableView, you: SeatId | null): MarketMove[] =>

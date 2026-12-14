@@ -213,12 +213,10 @@ describe('hiring', () => {
     expect(why(state, 'p1', hire())).toBe('empty-space');
   });
 
-  it('refuses the contractors of later phases', () => {
+  it('refuses the contractor of a later phase (Engineer)', () => {
     const state = hiring('investor-1');
-    for (const card of ['engineer-1', 'foreman-1', 'hired-hands-1', 'specialist-1'] as const) {
-      state.marketplace.contractors[0] = card;
-      expect(why(state, 'p1', hire())).toBe('not-available-yet');
-    }
+    state.marketplace.contractors[0] = 'engineer-1';
+    expect(why(state, 'p1', hire())).toBe('not-available-yet');
   });
 });
 

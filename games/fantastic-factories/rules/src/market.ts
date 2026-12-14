@@ -22,6 +22,7 @@ import {
   type GameState,
   type PlayerState,
   type SeatId,
+  type WaitingEffect,
 } from './types';
 
 export type MarketMove =
@@ -176,6 +177,12 @@ function hireEffect(
       state.blueprintDiscard.push(card);
       return;
     }
+    // Their effect waits for this round's work phase (`startWork`, `waiting.ts`).
+    case 'foreman':
+    case 'hired-hands':
+    case 'specialist':
+      player.waiting = contractorKindOf(contractor) as WaitingEffect;
+      return;
     default:
       throw new Error(`${contractor} is not available yet`);
   }

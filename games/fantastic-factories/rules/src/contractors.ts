@@ -41,8 +41,11 @@ export const CONTRACTORS: Readonly<Record<ContractorKind, ContractorKindData>> =
 export const CONTRACTORS_IN_PLAY: readonly ContractorKind[] = [
   'architect',
   'electrician',
+  'foreman',
+  'hired-hands',
   'investor',
   'miner',
+  'specialist',
 ];
 
 /** One contractor card: its kind and its copy number, as `miner-2`. */
@@ -80,5 +83,5 @@ export function contractorKindOf(card: ContractorId): ContractorKind {
 export const contractorOf = (card: ContractorId): ContractorKindData =>
   CONTRACTORS[contractorKindOf(card)];
 
-/** The checks the contractor data must pass: 17 cards, 9 of them in play so far. */
-export const CONTRACTOR_TOTALS = { cards: 17, inPlay: 9 } as const;
+/** The checks the contractor data must pass: 17 cards, 16 of them in play so far. */
+export const CONTRACTOR_TOTALS = { cards: 17, inPlay: 16 } as const;

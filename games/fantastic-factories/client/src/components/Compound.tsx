@@ -8,6 +8,7 @@ import {
   CARD_TYPES,
   END_COMPOUND,
   kindOf,
+  powerOf,
   prestigeOf,
   type BlueprintId,
   type BuiltCard,
@@ -33,6 +34,7 @@ import { BuiltBlueprintCard, type CardState } from './art/BlueprintCard';
 import type { PlacedDie } from './art/RecipeTokens';
 import { SymbolIcon, type SymbolName } from './art/symbols';
 import { Resources } from './Resources';
+import { WaitingLabel } from './WaitingLabel';
 
 const MADE: readonly (readonly [keyof Made, SymbolName])[] = [
   ['goods', 'goods'],
@@ -134,8 +136,9 @@ export function Compound({ view, you }: { view: TableView; you: SeatId }) {
   const player = view.players[you] as PlayerState;
   const moves = activateMoves(view, you);
   const act = activation(moves, choices);
+  // A card with a power is set up in the work panel; only recipe cards use the strip here.
+  const filling = act && !powerOf(act.card) ? act : null;
   const picked = pickedDie(view, you, choices);
-  const color = dieColor(you);
   const prestige = prestigeOf(player.compound);
   const cards = player.compound
     .map((built, i) => ({ built, prestige: prestige[i] }))
@@ -145,19 +148,36 @@ export function Compound({ view, you }: { view: TableView; you: SeatId }) {
         CARD_TYPES.indexOf(blueprintOf(b.built.card).type),
     );
 
+  /** Forgets every other pick and starts filling `card` with `die` on it. */
+  const open = (card: BlueprintId, die: number | null) => {
+    ACT_FIELDS.forEach((field) => choose(field, ''));
+    choose('build:card', '');
+    choose('die', '');
+    choose('act:card', card);
+    choose('act:dice', die === null ? '' : String(die));
+  };
+
+  /** Training and Golem are set up in the work panel (Mega Factory takes its dice first). */
+  const inPanel = (card: BlueprintId) => {
+    const power = powerOf(card);
+    return !!power && power !== 'robot' && power !== 'mega-factory';
+  };
+
   const start = (card: BlueprintId) => {
+    if (inPanel(card)) {
+      // A die clicked in the tray before the card is taken along, when the card can change it.
+      const die = choices['die'] ? Number(choices['die']) : null;
+      const fits = die !== null && moves.some((m) => m.card === card && m.dice.includes(die));
+      open(card, fits ? die : null);
+      return;
+    }
     const now = immediateMove(moves, card, picked);
     if (now) {
       void send(now);
       return;
     }
     const needsDice = startMoves(moves, card, picked).some((m) => m.dice.length > 0);
-    choose('build:card', '');
-    choose('die', '');
-    choose('act:card', card);
-    choose('act:dice', needsDice && picked !== null ? String(picked) : '');
-    choose('act:discard', '');
-    choose('act:option', '');
+    open(card, needsDice ? picked : null);
   };
 
   const describe = (
@@ -166,12 +186,18 @@ export function Compound({ view, you }: { view: TableView; you: SeatId }) {
     const { card } = built;
     if (built.activated) {
       const dice = player.dice.flatMap((die) =>
-        die.place?.kind === 'card' && die.place.card === card ? [{ value: die.value, color }] : [],
+        die.place?.kind === 'card' && die.place.card === card
+          ? [{ value: die.value, color: dieColor(you, die.extra) }]
+          : [],
       );
       return { state: 'used', dice };
     }
     if (act?.card === card) {
-      const dice = act.dice.map((i) => ({ value: player.dice[i]?.value ?? 0, color }));
+      if (inPanel(card)) return { state: 'picked' };
+      const dice = act.dice.map((i) => ({
+        value: player.dice[i]?.value ?? 0,
+        color: dieColor(you, player.dice[i]?.extra),
+      }));
       if (picked === null || !act.canAddDie(picked)) return { state: 'picked', dice };
       return {
         state: 'legal',
@@ -182,9 +208,12 @@ export function Compound({ view, you }: { view: TableView; you: SeatId }) {
         },
       };
     }
-    const options = startMoves(moves, card, picked);
+    // A card set up in the panel lights up whatever die is picked: its die is chosen there.
+    const options = inPanel(card)
+      ? moves.filter((m) => m.card === card)
+      : startMoves(moves, card, picked);
     if (options.length === 0) return { state: 'idle' };
-    const needsDice = options.some((m) => m.dice.length > 0);
+    const needsDice = !inPanel(card) && options.some((m) => m.dice.length > 0);
     return {
       state: 'legal',
       ...(!needsDice && { action: t('compound.activate') }),
@@ -199,18 +228,19 @@ export function Compound({ view, you }: { view: TableView; you: SeatId }) {
     >
       {/* While a card is being activated, the strip takes the rest of the heading's row (and a
           little of its margins), so the board does not grow past the screen. */}
-      <div className={`flex gap-2.5 ${act ? '-mt-1.5 -mb-1 items-center' : 'items-baseline'}`}>
+      <div className={`flex gap-2.5 ${filling ? '-mt-1.5 -mb-1 items-center' : 'items-baseline'}`}>
         <h2 className="font-ff-title text-lg leading-none font-semibold whitespace-nowrap">
           {t('compound.title')}
         </h2>
-        {act ? (
-          <ActivationStrip view={view} you={you} act={act} />
+        {filling ? (
+          <ActivationStrip view={view} you={you} act={filling} />
         ) : (
           <span className="text-sm">
             {t('compound.built', { count: player.compound.length, limit: END_COMPOUND })}
           </span>
         )}
-        {/* In the work phase the panel beside the Headquarters shows them. */}
+        {/* In the work phase the panel beside the Headquarters shows them and the label. */}
+        {view.phase !== 'work' && <WaitingLabel view={view} seat={you} />}
         {view.phase !== 'work' && (
           <div className="ml-auto">
             <Resources player={player} />

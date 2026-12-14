@@ -71,7 +71,12 @@ export function DoneButton({ view, you }: { view: TableView; you: SeatId }) {
       <button
         type="button"
         className={PRIMARY}
-        disabled={player.done || busy || (!owes && !canActInView(view, you, move))}
+        // Over the limits, the prompt opens when "Done" with the default discard would be allowed.
+        disabled={
+          player.done ||
+          busy ||
+          !canActInView(view, you, owes ? { type: 'done', discard: fallback } : move)
+        }
         onClick={() => (owes ? setOpen(true) : void send(move))}
       >
         {label}

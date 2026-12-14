@@ -216,7 +216,7 @@ describe('activating', () => {
   it('says why a Monument or a card of a later phase cannot be activated', () => {
     for (const card of BLUEPRINT_IDS) {
       const data = BLUEPRINTS[card.replace(/-\d+$/, '') as BlueprintKind];
-      if (data.recipe) continue;
+      if (data.recipe || data.power) continue;
       const state = toWork(newGame());
       setCompound(state, 'p1', [card]);
       expect(why(state, 'p1', { type: 'activate', card, dice: [] })).toBe(

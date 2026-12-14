@@ -9,6 +9,8 @@ export * from './market';
 export * from './work';
 export * from './build';
 export * from './recipes';
+export * from './powers';
+export * from './waiting';
 export * from './endRound';
 export * from './outcome';
 export * from './moves';

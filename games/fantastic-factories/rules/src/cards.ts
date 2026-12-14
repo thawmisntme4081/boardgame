@@ -70,7 +70,32 @@ export interface BlueprintKindData {
   monumentDiscount?: boolean;
   /** The plain recipe, once written; absent for Monuments and for cards of later phases. */
   recipe?: Recipe;
+  /** What a card that is not a plain recipe does when activated (Training, extra dice). */
+  power?: CardPower;
 }
+
+/**
+ * What a card with a power does when activated (`powers.ts`); each once per round.
+ * - `flip` (Dojo), `down` (Fitness Center), `up` (Gymnasium): 1 energy, one unplaced die turned
+ *   to 7 minus its value, lowered by 1 (not a 1) or raised by 1 (not a 6); the die stays unplaced.
+ * - `reroll` (Temp Agency): 1 energy, one or more unplaced dice rolled again.
+ * - `golem`: X energy, an extra die of value X (chosen, 1 to 6).
+ * - `robot`: 1 metal, an extra die rolled.
+ * - `mega-factory`: three dice of the same value placed on the card, 2 goods and an extra die of
+ *   a chosen value.
+ */
+export type CardPower = 'flip' | 'down' | 'up' | 'reroll' | 'golem' | 'robot' | 'mega-factory';
+
+/** The cards with a power (the others with a recipe in `RECIPES`, or none yet). */
+export const POWERS: Partial<Record<BlueprintKind, CardPower>> = {
+  dojo: 'flip',
+  'fitness-center': 'down',
+  gymnasium: 'up',
+  'temp-agency': 'reroll',
+  golem: 'golem',
+  robot: 'robot',
+  'mega-factory': 'mega-factory',
+};
 
 export const BLUEPRINT_KINDS = [
   'aluminum-factory',
@@ -171,8 +196,9 @@ const recipe = (dice: DiceCondition, cost: RecipeCost, gain: RecipeGain): Recipe
 });
 
 /**
- * The plain recipes (Production and Utility cards). Training, Special cards, Mega Factory and
- * Black Market come in later phases; Monuments have none.
+ * The plain recipes (Production and Utility cards). Training cards, Golem, Robot and Mega Factory
+ * have a power (`POWERS`); the other Special cards and Black Market come in a later phase;
+ * Monuments have none.
  */
 export const RECIPES: Partial<Record<BlueprintKind, Recipe>> = {
   // Production.
@@ -204,7 +230,8 @@ export const RECIPES: Partial<Record<BlueprintKind, Recipe>> = {
 export const BLUEPRINTS: Readonly<Record<BlueprintKind, BlueprintKindData>> = Object.fromEntries(
   BLUEPRINT_KINDS.map((id) => {
     const recipe = RECIPES[id];
-    return [id, { id, ...ROWS[id], ...(recipe && { recipe }) }];
+    const power = POWERS[id];
+    return [id, { id, ...ROWS[id], ...(recipe && { recipe }), ...(power && { power }) }];
   }),
 ) as Record<BlueprintKind, BlueprintKindData>;
 

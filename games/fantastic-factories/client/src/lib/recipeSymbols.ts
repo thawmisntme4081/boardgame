@@ -1,6 +1,7 @@
 // What a card's picture shows of its recipe: the inputs, the outputs and a note. Display only.
-// A recipe in the card data is drawn from it; the cards whose effect the rules do not have yet
-// (Training, Special, Mega Factory, Black Market, Monuments) are drawn from `PRINTED`.
+// A recipe in the card data is drawn from it; the cards without a plain recipe (those with a
+// power: Training, Golem, Robot, Mega Factory; the other Special cards, Black Market and
+// Monuments) are drawn from `PRINTED`.
 import {
   BLUEPRINTS,
   type Amount,

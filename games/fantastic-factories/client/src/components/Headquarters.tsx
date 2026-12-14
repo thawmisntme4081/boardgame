@@ -7,6 +7,7 @@ import {
   floorDice,
   floorGain,
   FLOORS,
+  floorWorkers,
   type Floor,
   type PlayerState,
   type SeatId,
@@ -56,6 +57,7 @@ function Room({ view, you, floor }: { view: TableView; you: SeatId; floor: Floor
   const send = useFactories((s) => s.send);
   const player = view.players[you] as PlayerState;
   const workers = floorDice(player, floor);
+  const dice = floorWorkers(player, floor);
   const room = ROOMS[floor];
   const picked = pickedDie(view, you, choices);
   const value = picked === null ? null : (player.dice[picked]?.value ?? null);
@@ -82,11 +84,11 @@ function Room({ view, you, floor }: { view: TableView; you: SeatId; floor: Floor
       </div>
       <ul className="absolute top-2.75 left-36 flex gap-3">
         {Array.from({ length: FLOOR_SLOTS }, (_, i) => {
-          const worker = workers[i];
+          const worker = dice[i];
           return (
             <li key={i} className={SPACE}>
-              {worker !== undefined ? (
-                <Die value={worker} color={dieColor(you)} size={54} />
+              {worker ? (
+                <Die value={worker.value} color={dieColor(you, worker.extra)} size={54} />
               ) : next !== undefined && i === workers.length ? (
                 <button
                   type="button"

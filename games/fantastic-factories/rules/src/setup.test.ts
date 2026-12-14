@@ -33,7 +33,7 @@ describe('createGame', () => {
     expect(state.marketplace.contractors.filter(Boolean)).toHaveLength(4);
     expect([...state.tools].sort()).toEqual([...TOOLS].sort());
     expect(state.blueprintDeck).toHaveLength(74 - 4 * players - 4);
-    expect(state.contractorDeck).toHaveLength(9 - 4);
+    expect(state.contractorDeck).toHaveLength(16 - 4);
     expect(allBlueprints(state)).toEqual(EVERY_BLUEPRINT);
     expect(allContractors(state)).toEqual(EVERY_CONTRACTOR);
     expect(state.blueprintDiscard).toEqual([]);

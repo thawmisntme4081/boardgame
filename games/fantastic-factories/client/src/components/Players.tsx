@@ -21,6 +21,7 @@ import { TYPE_BANNERS } from '../lib/typeColor';
 import { BlueprintCard } from './art/BlueprintCard';
 import { Die } from './art/Die';
 import { SymbolIcon } from './art/symbols';
+import { WaitingLabel } from './WaitingLabel';
 
 function Opponent({
   view,
@@ -66,14 +67,25 @@ function Opponent({
           </span>
         )}
       </div>
-      {player.dice.length > 0 && (
-        <ul aria-label={t('players.dice')} className="flex flex-wrap gap-1">
-          {player.dice.map((die, i) => (
-            <li key={i}>
-              <Die value={die.value} color={dieColor(seat)} placed={!!die.place} size={18} />
-            </li>
-          ))}
-        </ul>
+      {/* One row for both: a player with Foreman has the label where their dice will be. */}
+      {(player.dice.length > 0 || player.waiting) && (
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          {player.dice.length > 0 && (
+            <ul aria-label={t('players.dice')} className="flex flex-wrap gap-1">
+              {player.dice.map((die, i) => (
+                <li key={i}>
+                  <Die
+                    value={die.value}
+                    color={dieColor(seat, die.extra)}
+                    placed={!!die.place}
+                    size={18}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          <WaitingLabel view={view} seat={seat} />
+        </div>
       )}
       <p className="flex items-center justify-between gap-1 text-[13px] font-semibold whitespace-nowrap">
         <span className="inline-flex items-center gap-0.5">

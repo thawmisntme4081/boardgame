@@ -4,10 +4,18 @@ import { checkDone, done, type DoneMove } from './endRound';
 import { checkMarketMove, isMarketMove, playMarketMove, type MarketMove } from './market';
 import { noteEndTrigger } from './outcome';
 import { activate, checkActivate, type ActivateMove } from './recipes';
+import {
+  checkChooseDice,
+  checkTakeExtraDie,
+  chooseDice,
+  takeExtraDie,
+  type WaitingMove,
+} from './waiting';
 import { checkPlaceHq, placeHq, type PlaceHqMove } from './work';
 import { fail, type Board, type Check, type GameState, type SeatId } from './types';
 
-export type FactoriesMove = MarketMove | PlaceHqMove | BuildMove | ActivateMove | DoneMove;
+export type FactoriesMove =
+  MarketMove | PlaceHqMove | BuildMove | ActivateMove | WaitingMove | DoneMove;
 
 /** Whether `seat` may make `move` now. Reads only the `Board`, so a view works as well. */
 export function checkMove(board: Board, seat: SeatId, move: FactoriesMove): Check {
@@ -21,6 +29,10 @@ export function checkMove(board: Board, seat: SeatId, move: FactoriesMove): Chec
       return checkBuild(board, seat, move);
     case 'activate':
       return checkActivate(board, seat, move);
+    case 'choose-dice':
+      return checkChooseDice(board, seat, move);
+    case 'take-extra-die':
+      return checkTakeExtraDie(board, seat, move);
     case 'done':
       return checkDone(board, seat, move);
   }
@@ -35,6 +47,8 @@ export function applyMove(game: GameState, seat: SeatId, move: FactoriesMove): G
   else if (move.type === 'place-hq') placeHq(state, seat, move);
   else if (move.type === 'build') build(state, seat, move);
   else if (move.type === 'activate') activate(state, seat, move);
+  else if (move.type === 'choose-dice') chooseDice(state, seat, move);
+  else if (move.type === 'take-extra-die') takeExtraDie(state, seat, move);
   else done(state, seat, move);
   noteEndTrigger(state);
   return state;

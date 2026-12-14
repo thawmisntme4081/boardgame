@@ -86,6 +86,7 @@ export const gainText = (option: RecipeOption): string => amounts(option.gain).j
 export function recipesText(card: BlueprintId): string {
   const data = blueprintOf(card);
   if (data.recipe) return data.recipe.map(recipeText).join(' / ');
+  if (data.power) return t(`powers.${data.power}`);
   return data.type === 'monument' ? t('compound.monument') : t('compound.notYet');
 }
 

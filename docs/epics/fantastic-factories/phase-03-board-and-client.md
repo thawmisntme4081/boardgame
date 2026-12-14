@@ -1,6 +1,6 @@
 # Fantastic Factories 03: Board and client
 
-[← Fantastic Factories epic](EPIC.md) · [Master plan](../../PLAN.md) · **Status: ⏳ Not started** · Effort: **high**
+[← Fantastic Factories epic](EPIC.md) · [Master plan](../../PLAN.md) · **Status: ✅ Done** · Effort: **high**
 
 Needs [Fantastic Factories 02](phase-02-walking-skeleton.md) and the epic's [product decisions](EPIC.md#product-decisions). Custom components (Tailwind + SVG) for the cards, dice and boards; shadcn only for dialogs, toasts, popovers.
 

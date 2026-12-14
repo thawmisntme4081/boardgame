@@ -1,7 +1,7 @@
 // The game's state and constants. State is plain JSON (it is saved and replayed), and the rules
 // in the other files are pure functions over it.
 import type { BlueprintId, Tool } from './cards';
-import type { ContractorId } from './contractors';
+import type { ContractorId, ContractorKind } from './contractors';
 
 export type SeatId = 'p1' | 'p2' | 'p3' | 'p4' | 'p5';
 
@@ -29,6 +29,13 @@ export const END_GOODS = 12;
 export const END_COMPOUND = 10;
 /** Workers per Headquarters floor. */
 export const FLOOR_SLOTS = 3;
+/** Dice whose values Foreman lets the player choose. */
+export const FOREMAN_DICE = 4;
+/** Extra dice Hired Hands rolls. */
+export const HIRED_HANDS_DICE = 2;
+/** The lowest and highest die values. */
+export const DIE_MIN = 1;
+export const DIE_MAX = 6;
 
 /** The Headquarters floors. */
 export const FLOORS = ['research', 'generate', 'mine'] as const;
@@ -41,7 +48,16 @@ export type DiePlace = { kind: 'hq'; floor: Floor } | { kind: 'card'; card: Blue
 export interface Die {
   value: number;
   place: DiePlace | null;
+  /** A white die from a card or contractor, not one of the player's own; gone at round end. */
+  extra?: true;
 }
+
+/**
+ * A hired contractor whose effect waits for the work phase: Hired Hands until the dice are
+ * rolled, Foreman until the player chose their dice (`choose-dice`), Specialist until its die is
+ * taken (`take-extra-die`) or the round ends.
+ */
+export type WaitingEffect = Extract<ContractorKind, 'foreman' | 'hired-hands' | 'specialist'>;
 
 /** A card in a compound, in build order. */
 export interface BuiltCard {
@@ -68,6 +84,8 @@ export interface PlayerState {
   done: boolean;
   /** What the player did on this round's market turn; absent until that turn was played. */
   drafted?: MarketAction;
+  /** A hired contractor's effect not used yet (absent when there is none). */
+  waiting?: WaitingEffect;
 }
 
 /** How a market turn ended. */
@@ -138,6 +156,10 @@ export type Check = { ok: true } | { ok: false; reason: string };
 
 export const ok: Check = { ok: true };
 export const fail = (reason: string): Check => ({ ok: false, reason });
+
+/** Whether `value` is a die value (1 to 6). */
+export const isDieValue = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= DIE_MIN && (value as number) <= DIE_MAX;
 
 /** The seat after `seat` in table order ("clockwise"). */
 export function nextSeat(seats: readonly SeatId[], seat: SeatId): SeatId {

@@ -68,6 +68,8 @@ export function checkDone(board: Board, seat: SeatId, move: DoneMove): Check {
 
 /** The work phase is over for everyone (on a draft): the next round, or the end of the game. */
 function endWorkPhase(state: GameState): void {
+  // A Specialist's die never taken is lost; extra dice go with the rest below.
+  for (const seat of state.seats) delete (state.players[seat] as PlayerState).waiting;
   if (isLastRound(state)) {
     state.phase = 'over';
     return;

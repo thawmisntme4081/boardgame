@@ -1,6 +1,7 @@
 // Activating a compound card (rulebook page 5): pay everything left of the arrow (dice on its
 // worker slots, resources, blueprints from the hand), gain everything right of it at once; each
-// card at most once per round. One engine for every plain recipe in the card data (`cards.ts`).
+// card at most once per round. One engine for every plain recipe in the card data (`cards.ts`);
+// the cards with a power (Training, Golem, Robot, Mega Factory) go to `powers.ts`.
 import {
   blueprintOf,
   type Amount,
@@ -9,6 +10,7 @@ import {
   type RecipeGain,
   type RecipeOption,
 } from './cards';
+import { checkPower, powerOf, usePower } from './powers';
 import { drawInto } from './setup';
 import { checkDie, checkWorking } from './work';
 import {
@@ -32,6 +34,8 @@ export type ActivateMove = {
   discard?: BlueprintId[];
   /** Which of the card's recipes (Harvester, Manufactory, Motherlode); 0 when it has one. */
   option?: number;
+  /** A chosen value: Golem's X, or the value of Mega Factory's extra die (`powers.ts`). */
+  value?: number;
 };
 
 /** The dice a condition needs. */
@@ -90,6 +94,9 @@ export function checkActivate(board: Board, seat: SeatId, move: ActivateMove): C
   const built = player.compound.find((entry) => entry.card === move.card);
   if (!built) return fail('not-built');
   if (built.activated) return fail('already-activated');
+  const power = powerOf(move.card);
+  if (power) return checkPower(player, move, power);
+  if (move.value !== undefined) return fail('bad-value');
   const option = recipeOption(move.card, move.option);
   if (!option.ok) return option;
   const { dice, cost } = option.recipe;
@@ -115,6 +122,11 @@ export function checkActivate(board: Board, seat: SeatId, move: ActivateMove): C
 
 /** Activates a card (it must be legal: see `checkActivate`) on a draft. */
 export function activate(state: GameState, seat: SeatId, move: ActivateMove): void {
+  const power = powerOf(move.card);
+  if (power) {
+    usePower(state, seat, move, power);
+    return;
+  }
   const player = state.players[seat] as PlayerState;
   const { recipe } = recipeOption(move.card, move.option) as { ok: true; recipe: RecipeOption };
   const values = move.dice.map((index) => (player.dice[index] as Die).value);

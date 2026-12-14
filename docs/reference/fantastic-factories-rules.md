@@ -8,14 +8,16 @@ Written from the rulebook `docs/rulebooks/fantastic-factories.pdf` (Metafactory 
 
 | File | Contents |
 | --- | --- |
-| `cards.ts` | The 32 blueprint kinds (`BLUEPRINTS`: name, type, tool, metal and energy cost, prestige, copies, `multiple` for Beacon and Obelisk, `monumentDiscount` for Megalith), `BEACON_PRESTIGE`, the plain recipes as data (`RECIPES`: dice condition, cost, gain; one entry per option), card ids (`beacon-3`: `BLUEPRINT_IDS`, `kindOf`, `blueprintOf`), `BLUEPRINT_TOTALS` |
+| `cards.ts` | The 32 blueprint kinds (`BLUEPRINTS`: name, type, tool, metal and energy cost, prestige, copies, `multiple` for Beacon and Obelisk, `monumentDiscount` for Megalith), `BEACON_PRESTIGE`, the plain recipes as data (`RECIPES`: dice condition, cost, gain; one entry per option), the powers (`POWERS`: Training cards, Golem, Robot, Mega Factory), card ids (`beacon-3`: `BLUEPRINT_IDS`, `kindOf`, `blueprintOf`), `BLUEPRINT_TOTALS` |
 | `contractors.ts` | The 8 contractor kinds (`CONTRACTORS`: copies, additional energy cost, `opponent`), `CONTRACTORS_IN_PLAY` (the ones written so far), `contractorDeck`, card ids (`miner-2`), `CONTRACTOR_TOTALS` |
 | `types.ts` | `SeatId` (`p1`–`p5`), the rulebook's numbers, `Floor`, `Die` and `DiePlace`, `BuiltCard`, `PlayerState`, `Marketplace`, `MarketTurn`; `Board` (what the move checks read: a state or a view), `GameState`, `WaitingState`, `Check`, `nextSeat` |
 | `setup.ts` | `createGame({ seats, seed, firstPlayer? })`, the seeded `shuffle` and `rollDie`, `drawBlueprint` / `drawContractor` (the discard pile reshuffled when a deck is empty; `null` when both are), `drawInto` |
-| `market.ts` | The market phase: `take-blueprint`, `refresh-row`, `hire` (Architect, Electrician, Miner, Investor), `pass`; `checkMarketMove`, `playMarketMove`, `hasMarketChoice` |
-| `work.ts` | The work phase's start (`startWork`: every die rolled), the Headquarters (`place-hq`, `FLOOR_VALUES`, `matchingBonus`), `checkDie`, `checkWorking` |
+| `market.ts` | The market phase: `take-blueprint`, `refresh-row`, `hire` (Architect, Electrician, Miner, Investor; Foreman, Hired Hands and Specialist set the player's `waiting` effect), `pass`; `checkMarketMove`, `playMarketMove`, `hasMarketChoice` |
+| `work.ts` | The work phase's start (`startWork`: every die rolled, Hired Hands' two extra dice, none yet with Foreman), the Headquarters (`place-hq`, `FLOOR_VALUES`, `matchingBonus`), `checkDie`, `checkWorking` (`choose-dice-first` while Foreman waits), `newDie` |
+| `powers.ts` | The cards with a power (`CardPower` in `cards.ts`), used through `activate`: Dojo, Fitness Center, Gymnasium, Temp Agency (unplaced dice changed, extra dice included), Golem, Robot, Mega Factory (an extra white die, `Die.extra`); `checkPower`, `usePower`, `changedValue` |
+| `waiting.ts` | The contractors whose effect waits for the work phase (`PlayerState.waiting`): Foreman's `choose-dice` (before any other work move), Specialist's `take-extra-die`; Hired Hands is rolled by `startWork` |
 | `build.ts` | `build`: tool, cost (`buildCost`, Megalith's discount), one per name (`checkBuildable`), `prestigeOf` (Beacon by build order) |
-| `recipes.ts` | The recipe engine: `activate` (`checkActivate`), `meetsCondition`, `diceNeeded`, `xOf`, `recipeOption` (`not-available-yet` for cards of later phases, `cannot-activate` for Monuments) |
+| `recipes.ts` | The recipe engine: `activate` (`checkActivate`), `meetsCondition`, `diceNeeded`, `xOf`, `recipeOption` (cards with a power go to `powers.ts`; `not-available-yet` for cards of later phases, `cannot-activate` for Monuments) |
 | `endRound.ts` | `done` with its discard to 12 resources and 10 cards (`checkDone`, `discardOwed`); the end of the work phase, the first player token, the next round |
 | `outcome.ts` | The end trigger (`noteEndTrigger`, `meetsEndTrigger`, `isLastRound`), `scoreOf`, `standingsOf` (the final lines with the tie break used), `outcome(state)` (ranking with tie breaks and shared places, scores) |
 | `moves.ts` | `FactoriesMove`, `checkMove` / `applyMove` (one entry for every move), `canActInView` (the client's copy of the checks, read from a view) |

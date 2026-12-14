@@ -33,8 +33,9 @@ const position = z
   .int()
   .min(0)
   .max(MARKET_SPACES - 1);
-/** A die by its index in the player's dice (extra dice come in phase 04). */
+/** A die by its index in the player's dice, extra dice after the player's own. */
 const die = z.number().int().min(0).max(19);
+const dieValue = z.number().int().min(1).max(6);
 const amount = z.number().int().min(0).max(999);
 
 /** Every move a player may send. */
@@ -57,10 +58,13 @@ export const factoriesMoveSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('activate'),
     card: blueprint,
-    dice: z.array(die).max(6),
+    dice: z.array(die).max(20),
     discard: z.array(blueprint).max(6).optional(),
     option: z.number().int().min(0).max(9).optional(),
+    value: dieValue.optional(),
   }),
+  z.object({ type: z.literal('choose-dice'), values: z.array(dieValue.nullable()).max(20) }),
+  z.object({ type: z.literal('take-extra-die'), value: dieValue }),
   z.object({
     type: z.literal('done'),
     discard: z
