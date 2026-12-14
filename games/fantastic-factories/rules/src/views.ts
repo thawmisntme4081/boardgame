@@ -3,6 +3,7 @@
 // (a count each), the order of both decks (a count each) and the seed.
 import type { Viewer } from '@platform/engine';
 import type { BlueprintId } from './cards';
+import { rankingOf } from './outcome';
 import type { Board, FactoriesState, GameState, PerSeat, SeatId } from './types';
 
 /** A game seen by one player: the `Board` (with only the viewer's hand) and the counts. */
@@ -63,3 +64,6 @@ export function viewFor(state: FactoriesState, viewer: Viewer): FactoriesView {
   }
   return gameViewFor(state, viewer);
 }
+
+/** The ranking a view shows at game over: the same order as the game's outcome. */
+export const rankingInView = (view: TableView): SeatId[][] => rankingOf(view, view.handCounts);

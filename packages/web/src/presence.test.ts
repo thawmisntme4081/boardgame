@@ -1,6 +1,6 @@
 import type { SeatPresence as Presence } from '@platform/ui/game';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPartnerNotifier, partnerChange } from './presence';
+import { createPartnerNotifier, partnerChange, partnerChanges } from './presence';
 
 const both = (copilotOnline = true): Presence => ({
   pilot: { name: 'Ana', online: true, creator: false },
@@ -65,5 +65,51 @@ describe('createPartnerNotifier', () => {
     vi.advanceTimersByTime(5000);
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledWith(expect.stringMatching(/^Ben left the game/));
+  });
+});
+
+describe('with five seats', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const seat = (name: string, online = true) => ({ name, online, creator: false });
+  const table: Presence = {
+    you: 'p1',
+    p1: seat('Ana'),
+    p2: seat('Ben'),
+    p3: seat('Cy'),
+    p4: null,
+    p5: seat('Eli', false),
+  };
+  const after: Presence = {
+    you: 'p1',
+    p1: seat('Ana', false),
+    p2: null,
+    p3: seat('Cy', false),
+    p4: seat('Di'),
+    p5: seat('Eli'),
+  };
+
+  it('lists every other seat that changed in one update', () => {
+    expect(partnerChanges(table, after, 'p1').map((c) => [c.seat, c.kind])).toEqual([
+      ['p2', 'left'],
+      ['p3', 'offline'],
+      ['p4', 'joined'],
+      ['p5', 'back'],
+    ]);
+    expect(partnerChanges(null, after, 'p1')).toEqual([]);
+    expect(partnerChanges(table, table, 'p1')).toEqual([]);
+  });
+
+  it('gives a toast for each of them', () => {
+    const notify = vi.fn();
+    createPartnerNotifier(notify, 3000)(table, after, 'p1');
+    expect(notify.mock.calls.map(([text]) => text)).toEqual([
+      expect.stringMatching(/^Ben left the game/),
+      'Di joined the game.',
+    ]);
+    vi.advanceTimersByTime(3000);
+    expect(notify).toHaveBeenCalledTimes(3);
+    expect(notify).toHaveBeenLastCalledWith(expect.stringMatching(/Cy lost connection/));
   });
 });

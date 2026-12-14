@@ -14,6 +14,10 @@
     "pandemic": {
       "name": "Pandemic",
       "blurb": "Deux à quatre joueurs, coopératif : guérissez les quatre maladies avant qu’elles ne submergent le monde."
+    },
+    "fantastic-factories": {
+      "name": "Fantastic Factories",
+      "blurb": "Deux à cinq joueurs, compétitif : choisissez des cartes, lancez vos dés et bâtissez les meilleures usines."
     }
   },
   "gate": {
@@ -58,6 +62,8 @@
     "connecting": "Connexion à votre partie…",
     "seatsTitle": "Joueurs ({{taken}} sur {{total}})",
     "seatEmpty": "En attente d’un joueur…",
+    "seatsOpen_one": "En attente d’un joueur pour la place libre",
+    "seatsOpen_other": "En attente de joueurs pour les {{count}} places libres",
     "seatYou": "(vous)",
     "seatOffline": "(hors ligne)"
   },

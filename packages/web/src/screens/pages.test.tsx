@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePlatform } from '../store';
-import { loadGame } from '../games';
+import { GAMES, loadGame } from '../games';
 import { renderAt, resetStore } from '../test/fixtures';
 
 vi.mock('../api', () => ({
@@ -15,8 +15,9 @@ vi.mock('../api', () => ({
 }));
 const api = await import('../api');
 
-// The game's module is a separate chunk: transformed once, up front (slow on a cold run).
-beforeAll(() => loadGame('sky-team'), 60_000);
+// Each game's module is a separate chunk: transformed once, up front (slow on a cold run). The
+// history page loads every game's, so none may still be loading when the file ends.
+beforeAll(() => Promise.all(GAMES.map((game) => loadGame(game.id))), 60_000);
 
 beforeEach(() => {
   resetStore();

@@ -1,0 +1,7 @@
+/* Fantastic Factories' own tokens. The plain board of phase 02 only needs the tool colors. */
+@theme static {
+  --color-tool-blue: oklch(0.6 0.15 245);
+  --color-tool-green: oklch(0.62 0.16 145);
+  --color-tool-orange: oklch(0.72 0.17 55);
+  --color-tool-pink: oklch(0.68 0.2 350);
+}

@@ -9,6 +9,7 @@ import {
   END_GOODS,
   type Board,
   type GameState,
+  type PerSeat,
   type PlayerState,
   type SeatId,
 } from './types';
@@ -39,9 +40,9 @@ export function scoreOf(board: Board, seat: SeatId): number {
 }
 
 /** What decides a place, in order: score, then the tie breaks (metal, energy, hand size). */
-function rankKey(state: GameState, seat: SeatId): number[] {
-  const player = state.players[seat] as PlayerState;
-  return [scoreOf(state, seat), player.metal, player.energy, (state.hands[seat] ?? []).length];
+function rankKey(board: Board, seat: SeatId, handSize: number): number[] {
+  const player = board.players[seat] as PlayerState;
+  return [scoreOf(board, seat), player.metal, player.energy, handSize];
 }
 
 const compareKeys = (a: number[], b: number[]): number => {
@@ -52,11 +53,13 @@ const compareKeys = (a: number[], b: number[]): number => {
   return 0;
 };
 
-/** The final ranking (first place first; equal players share a place) and the scores. */
-export function outcome(state: GameState): Outcome | null {
-  if (state.phase !== 'over') return null;
-  const keyed = state.seats
-    .map((seat) => ({ seat, key: rankKey(state, seat) }))
+/**
+ * The ranking (first place first; equal players share a place), given each seat's hand size: the
+ * state knows every hand, a view only their counts, so both rank the same way.
+ */
+export function rankingOf(board: Board, handSizes: PerSeat<number>): SeatId[][] {
+  const keyed = board.seats
+    .map((seat) => ({ seat, key: rankKey(board, seat, handSizes[seat] ?? 0) }))
     .sort((a, b) => compareKeys(a.key, b.key));
   const ranking: SeatId[][] = [];
   let previous: number[] | null = null;
@@ -65,6 +68,15 @@ export function outcome(state: GameState): Outcome | null {
     else ranking.push([seat]);
     previous = key;
   }
+  return ranking;
+}
+
+/** The final ranking (first place first; equal players share a place) and the scores. */
+export function outcome(state: GameState): Outcome | null {
+  if (state.phase !== 'over') return null;
+  const handSizes: PerSeat<number> = {};
+  for (const seat of state.seats) handSizes[seat] = (state.hands[seat] ?? []).length;
+  const ranking = rankingOf(state, handSizes);
   const scores: Record<string, number> = {};
   for (const seat of state.seats) scores[seat] = scoreOf(state, seat);
   return { kind: 'competitive', ranking, scores };

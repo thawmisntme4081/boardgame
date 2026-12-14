@@ -4,7 +4,8 @@ import { legalMoves } from './legal';
 import { agentMove } from './random-play';
 import { hand, newGame } from './test-utils';
 import { SEATS, type GameState, type SeatId } from './types';
-import { gameViewFor, viewFor } from './views';
+import { outcome } from './outcome';
+import { gameViewFor, rankingInView, viewFor } from './views';
 
 const cardIds = (value: unknown): string[] =>
   JSON.stringify(value).match(/(?<=")[a-z][a-z-]*-\d+(?=")/g) ?? [];
@@ -66,6 +67,31 @@ describe('views', () => {
       players: 3,
     });
     expect(viewFor(waiting, 'p2')).toMatchObject({ you: null });
+  });
+});
+
+describe('rankingInView', () => {
+  it('ranks as the outcome does, shared places included, from hand counts only', () => {
+    const state = newGame(4);
+    state.phase = 'over';
+    state.market = null;
+    const rows: [SeatId, number, number][] = [
+      ['p1', 8, 4],
+      ['p2', 12, 2],
+      ['p3', 12, 2],
+      // Level with p2 and p3 but for one card fewer in hand.
+      ['p4', 12, 1],
+    ];
+    for (const [seat, goods, cards] of rows) {
+      state.players[seat]!.goods = goods;
+      state.hands[seat] = hand(state, seat).slice(0, cards);
+    }
+    const result = outcome(state);
+    expect(result).toMatchObject({ ranking: [['p2', 'p3'], ['p4'], ['p1']] });
+    for (const seat of state.seats) {
+      const ranking = rankingInView(gameViewFor(state, seat));
+      expect(result?.kind === 'competitive' && result.ranking).toEqual(ranking);
+    }
   });
 });
 

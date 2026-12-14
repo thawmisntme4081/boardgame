@@ -24,7 +24,7 @@ This is a personal/learning project on a private, invite-only site: if it is eve
 | [Platform](epics/platform/EPIC.md) | A game-agnostic core: engine contract, moves, protocol, match log, client shell, accounts | 01–06 | ✅ Done | Sky Team |
 | [Scale-out](epics/scale-out/EPIC.md) | Several server instances, only when metrics or a public site ask for it (01); a fast monorepo with many games: Turborepo, per-game CSS, a `new-game` generator (02, around the third or fourth game) | 01–02 | ⏳ Only when needed | Platform 01–06 |
 | [Pandemic](epics/pandemic/EPIC.md) | Pandemic, 2–4 players co-op; the second game, proving the platform | 01–08 base game, 09–14 expansions | 🚧 Base game and 08 (drawn map and cards) done · expansions ⏸ on hold | Platform |
-| [Fantastic Factories](epics/fantastic-factories/EPIC.md) | Fantastic Factories, 2–5 players, competitive dice placement and engine building (solo mode against The Machine later) | 01–07 base game, 08 solo (on hold) | 🚧 Rules core done, next: platform changes and walking skeleton | Platform, Pandemic |
+| [Fantastic Factories](epics/fantastic-factories/EPIC.md) | Fantastic Factories, 2–5 players, competitive dice placement and engine building (solo mode against The Machine later) | 01–07 base game, 08 solo (on hold) | 🚧 Rules core and walking skeleton done, next: board and client | Platform, Pandemic |
 | [Isle of Skye](epics/isle-of-skye/EPIC.md) | Isle of Skye, 2–5 players | planned | ⏳ Not started | Platform, Pandemic |
 | [Twilight Struggle](epics/twilight-struggle/EPIC.md) | Twilight Struggle, 2 players, long games | planned | ⏳ Not started | Platform, Pandemic |
 
@@ -40,7 +40,7 @@ Fantastic Factories is next. The order of the other large games is open; each co
 
 **Current epic: [Fantastic Factories](epics/fantastic-factories/EPIC.md):**
 
-![Fantastic Factories phases 01 to 07 make the base game; 01 is done, 02 is next; 08, solo mode, is on hold](diagrams/fantastic-factories-phases.svg)
+![Fantastic Factories phases 01 to 07 make the base game; 01 and 02 are done, 03 is next; 08, solo mode, is on hold](diagrams/fantastic-factories-phases.svg)
 
 The diagrams are SVG pictures in `docs/diagrams/`. Update `fantastic-factories-phases.svg` when a phase changes status (change the box's fill, stroke and text colors to the `done` (green), `next` (yellow) or `todo` (gray) set), and replace it with the next epic's phases when the current one is done. Update `epics.svg` the same way when an epic changes status. Pandemic's phases, for reference: [`pandemic-phases.svg`](diagrams/pandemic-phases.svg).
 

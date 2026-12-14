@@ -10,31 +10,48 @@ export type PartnerChange = { seat: string; text: string } & (
 
 const seatsOf = (presence: SeatPresence) => Object.keys(presence).filter((k) => k !== 'you');
 
-/** How another player's presence changed between two updates, if at all. */
+/** How one seat's presence changed between two updates, if at all. */
+function seatChange(before: SeatPresence, after: SeatPresence, seat: string): PartnerChange | null {
+  const was = seatInfo(before, seat);
+  const now = seatInfo(after, seat);
+  if (was && !now) {
+    return { seat, kind: 'left', text: t('toast.partnerLeft', { name: was.name }) };
+  }
+  if (!was && now) {
+    return { seat, kind: 'joined', text: t('toast.partnerJoined', { name: now.name }) };
+  }
+  if (was && now && was.online && !now.online) {
+    return { seat, kind: 'offline', text: t('toast.partnerOffline', { name: now.name }) };
+  }
+  if (was && now && !was.online && now.online) {
+    return { seat, kind: 'back', text: t('toast.partnerBack', { name: now.name }) };
+  }
+  return null;
+}
+
+/**
+ * How the other players' presence changed between two updates, seat by seat (with up to five
+ * seats, one update may carry several changes, e.g. after the server restarted).
+ */
+export function partnerChanges(
+  before: SeatPresence | null,
+  after: SeatPresence,
+  mySeat: string,
+): PartnerChange[] {
+  if (!before) return [];
+  return seatsOf(after)
+    .filter((seat) => seat !== mySeat)
+    .map((seat) => seatChange(before, after, seat))
+    .filter((change) => change !== null);
+}
+
+/** The first of `partnerChanges`, if any. */
 export function partnerChange(
   before: SeatPresence | null,
   after: SeatPresence,
   mySeat: string,
 ): PartnerChange | null {
-  if (!before) return null;
-  for (const seat of seatsOf(after)) {
-    if (seat === mySeat) continue;
-    const was = seatInfo(before, seat);
-    const now = seatInfo(after, seat);
-    if (was && !now) {
-      return { seat, kind: 'left', text: t('toast.partnerLeft', { name: was.name }) };
-    }
-    if (!was && now) {
-      return { seat, kind: 'joined', text: t('toast.partnerJoined', { name: now.name }) };
-    }
-    if (was && now && was.online && !now.online) {
-      return { seat, kind: 'offline', text: t('toast.partnerOffline', { name: now.name }) };
-    }
-    if (was && now && !was.online && now.online) {
-      return { seat, kind: 'back', text: t('toast.partnerBack', { name: now.name }) };
-    }
-  }
-  return null;
+  return partnerChanges(before, after, mySeat)[0] ?? null;
 }
 
 /** A refresh drops and restores a connection within a second or two: not worth a message. */
@@ -54,31 +71,31 @@ export function createPartnerNotifier(notify: (text: string) => void, graceMs = 
   };
 
   return (before: SeatPresence | null, after: SeatPresence, mySeat: string): void => {
-    const change = partnerChange(before, after, mySeat);
-    if (!change) return;
-    const { seat } = change;
-    switch (change.kind) {
-      case 'offline':
-        cancel(seat);
-        pending.set(
-          seat,
-          setTimeout(() => {
-            pending.delete(seat);
-            announced.add(seat);
-            notify(change.text);
-          }, graceMs),
-        );
-        return;
-      case 'back':
-        cancel(seat);
-        if (announced.delete(seat)) notify(change.text);
-        return;
-      case 'left':
-      case 'joined':
-        cancel(seat);
-        announced.delete(seat);
-        notify(change.text);
-        return;
+    for (const change of partnerChanges(before, after, mySeat)) {
+      const { seat } = change;
+      switch (change.kind) {
+        case 'offline':
+          cancel(seat);
+          pending.set(
+            seat,
+            setTimeout(() => {
+              pending.delete(seat);
+              announced.add(seat);
+              notify(change.text);
+            }, graceMs),
+          );
+          break;
+        case 'back':
+          cancel(seat);
+          if (announced.delete(seat)) notify(change.text);
+          break;
+        case 'left':
+        case 'joined':
+          cancel(seat);
+          announced.delete(seat);
+          notify(change.text);
+          break;
+      }
     }
   };
 }

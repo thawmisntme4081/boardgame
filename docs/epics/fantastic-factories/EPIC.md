@@ -1,6 +1,6 @@
 # Epic: Fantastic Factories
 
-[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (01 rules core done; next 02)** · Effort: **high overall; every task low or medium**
+[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (01 and 02 done; next 03)** · Effort: **high overall; every task low or medium**
 
 ## Goal
 
@@ -27,7 +27,7 @@ The rules reference, written from the rulebook, is [`docs/reference/fantastic-fa
 | # | Phase | Status | Effort | Tasks |
 | --- | --- | --- | --- | --- |
 | 01 | [Rules core](phase-01-rules-core.md): card data, setup, market phase, Headquarters, building, the plain recipe cards and monuments, four contractors, end of round, game end, scoring, `GameDefinition`, engine kit | ✅ Done | High | 19 |
-| 02 | [Platform changes and walking skeleton](phase-02-walking-skeleton.md): 5 seats, the first competitive outcome, a simultaneous phase with many moves per seat, a plain client; 3 players finish a basic game | ⏳ Not started | Medium-high | 11 |
+| 02 | [Platform changes and walking skeleton](phase-02-walking-skeleton.md): 5 seats, the first competitive outcome, a simultaneous phase with many moves per seat, a plain client; 3 players finish a basic game | ✅ Done | Medium-high | 11 |
 | 03 | [Board and client](phase-03-board-and-client.md): drawn cards, dice tray, Headquarters, marketplace, hand, compound, opponents, end of round, game over | ⏳ Not started | High | 14 |
 | 04 | [Training and extra dice](phase-04-training-and-extra-dice.md): Dojo, Fitness Center, Gymnasium, Temp Agency, Golem, Robot, Mega Factory; Foreman, Hired Hands, Specialist | ⏳ Not started | Medium-high | 7 |
 | 05 | [Special cards and the last contractor](phase-05-special-cards.md): Scrap Yard, Solar Array, Laboratory, Black Market, Replicator; Engineer | ⏳ Not started | Medium-high | 8 |

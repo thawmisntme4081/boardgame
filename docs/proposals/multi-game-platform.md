@@ -277,6 +277,23 @@ Pandemic is the first game with a different state, 2–4 seats and play outside 
 
 - The waiting room shows who is seated, by name, and how many seats are open when a table has more than two seats (the game's own `WaitingInfo` still says the rest). Presence toasts follow each player on their own (one's lost connection no longer hides another's); they name the player. New texts are in English, Vietnamese and French.
 
+### 4.8 What the third game changed (Fantastic Factories 02)
+
+Fantastic Factories is the first competitive game: up to 5 seats, a work phase in which every seat makes many moves at once (each ending with its own "Done"), and a game that ends with a ranking. The contract of 4.1 and the changes of 4.7 held almost as they were; Sky Team and Pandemic play exactly as before.
+
+**What needed no change (checked)**
+
+- **The competitive outcome.** `{ kind: 'competitive', ranking, scores }` (ties share a place) goes through `rooms.ts`, the match log (`matches.outcome`, stored as JSON) and `endInLog` untouched: no platform code reads an outcome's kind. A game without `flightRecord` writes no Flight Log. The shell has no shared game-over screen: the game's board shows the ranking and the scores (settled with the user), and the platform only stores the outcome.
+- **Five seats.** Rooms, `room:presence` (one entry per seat in play), the waiting room's seat list, the N-player rematch and the protocol take any number of seats; `meta.seats` decides.
+- **Many moves at once.** A `simultaneous` actor with `committed` = "Done" is enough. Each socket event is handled to the end before the next (`rooms.play` keeps each seat's `seq`, so a resend is a no-op; `accept` applies and logs moves in arrival order; `broadcastRoom` sends every seat its view), so draws from a shared deck follow the server's order.
+- **The held seat.** `meta.leave: 'hold'` already gives what was wanted: a seat left in the work phase keeps its state (not done), the phase waits, and `rooms.join` gives the seat to the next player, who presses "Done" for it.
+
+**What changed**
+
+- **Registry (`games.ts`).** The third entry: lobby schema (`players` 2–5), `keepEnded` as the other games (abandoned 1 day, finished 30 days), `idleTtlMs` a day (as Pandemic), `e2ePatch` merging the patch into the state. The server's `tsup` bundles `@factories/rules` with the other workspace packages.
+- **Presence toasts (`packages/web/src/presence.ts`).** `partnerChanges` lists every seat that changed in one presence update (`partnerChange` returns the first); the notifier goes through all of them, so with five seats two changes in one update give two toasts.
+- **Client wiring.** `@factories/client` is a lazy `GameClientModule` (chunk `assets/fantastic-factories-*.js`) in `packages/web/src/games.ts`, with its stylesheet in `index.css`, its namespace in the shell's `i18next.d.ts`, and `games.fantastic-factories` in the platform's texts (English, Vietnamese, French). Its own texts are English only until Fantastic Factories 07 (Vietnamese and French fall back to English).
+
 ## 5. Scaling path
 
 Scale in stages, each triggered by a measurement rather than a guess.
