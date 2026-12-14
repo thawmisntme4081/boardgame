@@ -5,6 +5,7 @@ import type { NextMove } from '@platform/engine/testing';
 import { blueprintOf } from './cards';
 import { legalMoves } from './legal';
 import type { FactoriesMove } from './moves';
+import { sourceOf } from './recipes';
 import type { FactoriesState, GameState, PlayerState, SeatId } from './types';
 
 const pick = <T>(items: readonly T[], random: () => number): T =>
@@ -25,14 +26,14 @@ function marketMove(state: GameState, seat: SeatId, random: () => number): Facto
   return pick(moves, random);
 }
 
-/** Whether an activation manufactures goods (a Production card). */
-const makesGoods = (move: FactoriesMove) =>
-  move.type === 'activate' && blueprintOf(move.card).type === 'production';
+/** Whether an activation manufactures goods (a Production card, or Replicator copying one). */
+const makesGoods = (state: GameState, move: FactoriesMove) =>
+  move.type === 'activate' && blueprintOf(sourceOf(state, move)).type === 'production';
 
 /** A work-phase move for `seat`: goods first, then building, then workers, then "Done". */
 function workMove(state: GameState, seat: SeatId, random: () => number): FactoriesMove {
   const moves = legalMoves(state, seat);
-  const goods = moves.filter(makesGoods);
+  const goods = moves.filter((move) => makesGoods(state, move));
   if (goods.length > 0 && random() < 0.9) return pick(goods, random);
   const builds = ofType(moves, 'build');
   if (builds.length > 0 && random() < 0.85) return pick(builds, random);

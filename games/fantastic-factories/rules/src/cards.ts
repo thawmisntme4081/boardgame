@@ -68,10 +68,14 @@ export interface BlueprintKindData {
   multiple?: boolean;
   /** Costs 1 metal less per Monument already in the compound (Megalith). */
   monumentDiscount?: boolean;
-  /** The plain recipe, once written; absent for Monuments and for cards of later phases. */
+  /** The plain recipe; absent for Monuments and the cards below. */
   recipe?: Recipe;
   /** What a card that is not a plain recipe does when activated (Training, extra dice). */
   power?: CardPower;
+  /** What a card that is never activated gives on its own (Laboratory, Scrap Yard, Solar Array). */
+  trigger?: CardTrigger;
+  /** Uses a marketplace blueprint's activation (Replicator; `recipes.ts`). */
+  copier?: true;
 }
 
 /**
@@ -83,8 +87,11 @@ export interface BlueprintKindData {
  * - `robot`: 1 metal, an extra die rolled.
  * - `mega-factory`: three dice of the same value placed on the card, 2 goods and an extra die of
  *   a chosen value.
+ * - `black-market`: any die placed on the card and a blueprint discarded from the hand, its full
+ *   build cost gained in metal and energy, at most 4 (the player's split when it costs more).
  */
-export type CardPower = 'flip' | 'down' | 'up' | 'reroll' | 'golem' | 'robot' | 'mega-factory';
+export type CardPower =
+  'flip' | 'down' | 'up' | 'reroll' | 'golem' | 'robot' | 'mega-factory' | 'black-market';
 
 /** The cards with a power (the others with a recipe in `RECIPES`, or none yet). */
 export const POWERS: Partial<Record<BlueprintKind, CardPower>> = {
@@ -95,6 +102,23 @@ export const POWERS: Partial<Record<BlueprintKind, CardPower>> = {
   golem: 'golem',
   robot: 'robot',
   'mega-factory': 'mega-factory',
+  'black-market': 'black-market',
+};
+
+/**
+ * What a card gives on its own, once per round (`triggers.ts`): after the player builds another
+ * card (Scrap Yard, Solar Array), or after they gain goods (Laboratory draws blueprints).
+ */
+export interface CardTrigger {
+  on: 'build' | 'goods';
+  gain: { metal?: number; energy?: number; draw?: number };
+}
+
+/** The cards that trigger on their own. */
+export const TRIGGERS: Partial<Record<BlueprintKind, CardTrigger>> = {
+  laboratory: { on: 'goods', gain: { draw: 1 } },
+  'scrap-yard': { on: 'build', gain: { metal: 1 } },
+  'solar-array': { on: 'build', gain: { energy: 2 } },
 };
 
 export const BLUEPRINT_KINDS = [
@@ -196,9 +220,9 @@ const recipe = (dice: DiceCondition, cost: RecipeCost, gain: RecipeGain): Recipe
 });
 
 /**
- * The plain recipes (Production and Utility cards). Training cards, Golem, Robot and Mega Factory
- * have a power (`POWERS`); the other Special cards and Black Market come in a later phase;
- * Monuments have none.
+ * The plain recipes (Production and Utility cards). Training cards, Golem, Robot, Mega Factory
+ * and Black Market have a power (`POWERS`); Laboratory, Scrap Yard and Solar Array a trigger
+ * (`TRIGGERS`); Replicator copies another card; Monuments have nothing.
  */
 export const RECIPES: Partial<Record<BlueprintKind, Recipe>> = {
   // Production.
@@ -231,7 +255,18 @@ export const BLUEPRINTS: Readonly<Record<BlueprintKind, BlueprintKindData>> = Ob
   BLUEPRINT_KINDS.map((id) => {
     const recipe = RECIPES[id];
     const power = POWERS[id];
-    return [id, { id, ...ROWS[id], ...(recipe && { recipe }), ...(power && { power }) }];
+    const trigger = TRIGGERS[id];
+    return [
+      id,
+      {
+        id,
+        ...ROWS[id],
+        ...(recipe && { recipe }),
+        ...(power && { power }),
+        ...(trigger && { trigger }),
+        ...(id === 'replicator' && { copier: true as const }),
+      },
+    ];
   }),
 ) as Record<BlueprintKind, BlueprintKindData>;
 

@@ -10,6 +10,7 @@ export * from './work';
 export * from './build';
 export * from './recipes';
 export * from './powers';
+export * from './triggers';
 export * from './waiting';
 export * from './endRound';
 export * from './outcome';

@@ -62,10 +62,18 @@ export type WaitingEffect = Extract<ContractorKind, 'foreman' | 'hired-hands' | 
 /** A card in a compound, in build order. */
 export interface BuiltCard {
   card: BlueprintId;
-  /** Activated this round (each card at most once per round). */
+  /**
+   * Activated this round (each card at most once per round); for a card that triggers on its own
+   * (Laboratory, Scrap Yard, Solar Array), triggered this round.
+   */
   activated: boolean;
-  /** What its activation this round gave (X resolved), shown on the card; cleared each round. */
+  /**
+   * What its activation or trigger this round gave (X resolved), shown on the card; cleared each
+   * round.
+   */
   made?: Made;
+  /** Replicator: the marketplace blueprint it copied this round; cleared each round. */
+  copied?: BlueprintId;
 }
 
 /** What an activation gave: goods, metal, energy and blueprints drawn (only those above 0). */
@@ -86,6 +94,25 @@ export interface PlayerState {
   drafted?: MarketAction;
   /** A hired contractor's effect not used yet (absent when there is none). */
   waiting?: WaitingEffect;
+}
+
+/** What a card that triggered on its own gave (`triggers.ts`). */
+export interface Triggered {
+  card: BlueprintId;
+  made: Made;
+}
+
+/**
+ * Engineer's hire this round, open to every player: the blueprints revealed in order (the
+ * last one is the one built, unless none could be), and what the build triggered.
+ */
+export interface EngineerReveal {
+  seat: SeatId;
+  revealed: BlueprintId[];
+  /** The card built for free; `null` when the deck and the discard pile ran out first. */
+  built: BlueprintId | null;
+  /** What Scrap Yard and Solar Array gave after that build. */
+  triggers: Triggered[];
 }
 
 /** How a market turn ended. */
@@ -132,6 +159,8 @@ export interface Board {
    * round that follows it. `null` until then.
    */
   endTriggered: number | null;
+  /** Engineer's reveals, when it was hired this round (cleared at the end of the round). */
+  engineer?: EngineerReveal;
 }
 
 /** The whole game (only the server holds it). */
@@ -139,6 +168,11 @@ export interface GameState extends Board {
   blueprintDeck: BlueprintId[];
   contractorDeck: ContractorId[];
   rngState: number;
+  /**
+   * The blueprint each player's Laboratory drew this round, hidden from the others (a view gives
+   * only the viewer's); cleared at the end of the round.
+   */
+  laboratoryDraws?: PerSeat<BlueprintId>;
 }
 
 /** Before the game: players take their seats until the chosen number is seated. */

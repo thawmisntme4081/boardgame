@@ -36,6 +36,9 @@ export interface FactoriesStore {
   /** The marketplace is shown in the work phase (hidden unless asked for). */
   marketShown: boolean;
   toggleMarket: () => void;
+  /** The Engineer hire whose box this player closed. */
+  engineerClosed: string | null;
+  closeEngineer: (hire: string) => void;
   /** A move is on its way: the board sends nothing else until the server answered. */
   busy: boolean;
   /** Sends a move through the platform, one at a time. */
@@ -67,6 +70,8 @@ export const useFactories = create<FactoriesStore>((set, get) => ({
   lastGain: null,
   marketShown: false,
   toggleMarket: () => set((s) => ({ marketShown: !s.marketShown })),
+  engineerClosed: null,
+  closeEngineer: (hire) => set({ engineerClosed: hire }),
   busy: false,
   send: async (move) => {
     if (get().busy) return;
@@ -78,7 +83,10 @@ export const useFactories = create<FactoriesStore>((set, get) => ({
     }
   },
   onView: (view, before) => {
+    // No hire this round (also a new game): forget the closed one.
+    if (view.phase === 'waiting' || !view.engineer) set({ engineerClosed: null });
     if (ownKey(view) !== ownKey(before)) set({ choices: {}, lastGain: gainOf(before, view) });
   },
-  reset: () => set({ choices: {}, lastGain: null, marketShown: false, busy: false }),
+  reset: () =>
+    set({ choices: {}, lastGain: null, marketShown: false, engineerClosed: null, busy: false }),
 }));

@@ -2,6 +2,7 @@
 // refresh one marketplace row (1 metal or 1 energy, once per turn, before the choice), then
 // takes a blueprint or hires a contractor. A player who can do neither passes. After the last
 // market turn the work phase starts.
+import { engineerBuild } from './build';
 import { blueprintOf, type BlueprintId } from './cards';
 import {
   CONTRACTORS_IN_PLAY,
@@ -177,14 +178,16 @@ function hireEffect(
       state.blueprintDiscard.push(card);
       return;
     }
+    case 'engineer':
+      // Built at once, in the market phase; the reveals are shown to every player.
+      state.engineer = engineerBuild(state, seat);
+      return;
     // Their effect waits for this round's work phase (`startWork`, `waiting.ts`).
     case 'foreman':
     case 'hired-hands':
     case 'specialist':
       player.waiting = contractorKindOf(contractor) as WaitingEffect;
       return;
-    default:
-      throw new Error(`${contractor} is not available yet`);
   }
 }
 

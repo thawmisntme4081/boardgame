@@ -213,14 +213,15 @@ describe('activating', () => {
     expect(why(placed, 'p1', move)).toBe('die-placed');
   });
 
-  it('says why a Monument or a card of a later phase cannot be activated', () => {
+  it('refuses a Monument and a card that triggers on its own', () => {
     for (const card of BLUEPRINT_IDS) {
       const data = BLUEPRINTS[card.replace(/-\d+$/, '') as BlueprintKind];
       if (data.recipe || data.power) continue;
       const state = toWork(newGame());
       setCompound(state, 'p1', [card]);
+      // Replicator has no activation of its own: it needs a card to copy.
       expect(why(state, 'p1', { type: 'activate', card, dice: [] })).toBe(
-        data.type === 'monument' ? 'cannot-activate' : 'not-available-yet',
+        data.copier ? 'copy-needed' : 'cannot-activate',
       );
     }
   });

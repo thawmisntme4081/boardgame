@@ -1,6 +1,6 @@
 // The opponents column: one box per opponent with their state, dice, resources, goods, hand
 // size and the 10 compound spaces, live as each view arrives. Hovering, focusing or clicking a
-// building shows its full card to the left of the column.
+// building shows its full card to the left of the column, with what it gave this round.
 import {
   blueprintOf,
   END_COMPOUND,
@@ -21,6 +21,7 @@ import { TYPE_BANNERS } from '../lib/typeColor';
 import { BlueprintCard } from './art/BlueprintCard';
 import { Die } from './art/Die';
 import { SymbolIcon } from './art/symbols';
+import { MadeLine } from './Made';
 import { WaitingLabel } from './WaitingLabel';
 
 function Opponent({
@@ -140,6 +141,14 @@ function Opponent({
             kind={kindOf(shown)}
             {...(kindOf(shown) === 'beacon' && { prestige: prestige[at] })}
           />
+          {player.compound[at]?.activated && (
+            <p className="mt-1 flex flex-wrap items-center justify-center gap-x-1.5 rounded-[6px] bg-[#cdd5dd] px-2 py-1 text-center text-sm font-semibold">
+              {player.compound[at].copied && (
+                <span>{t('compound.copied', { name: cardName(player.compound[at].copied) })}</span>
+              )}
+              <MadeLine card={shown} made={player.compound[at].made} />
+            </p>
+          )}
         </div>
       )}
     </li>

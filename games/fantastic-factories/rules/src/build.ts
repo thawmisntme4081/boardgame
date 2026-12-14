@@ -1,6 +1,7 @@
 // Building (rulebook page 5): a card from the hand goes to the compound; the player discards
 // another blueprint of the same tool and pays the card's metal and energy. One card per name,
-// except Beacon and Obelisk; Megalith costs 1 metal less per Monument already built.
+// except Beacon and Obelisk; Megalith costs 1 metal less per Monument already built. Every build
+// (Engineer's free one too) triggers Scrap Yard and Solar Array (`triggers.ts`).
 import {
   BEACON_PRESTIGE,
   blueprintOf,
@@ -8,6 +9,8 @@ import {
   type BlueprintId,
   type BlueprintKind,
 } from './cards';
+import { drawBlueprint } from './setup';
+import { afterBuild } from './triggers';
 import { checkWorking } from './work';
 import {
   fail,
@@ -15,9 +18,11 @@ import {
   type Board,
   type BuiltCard,
   type Check,
+  type EngineerReveal,
   type GameState,
   type PlayerState,
   type SeatId,
+  type Triggered,
 } from './types';
 
 export type BuildMove = { type: 'build'; card: BlueprintId; discard: BlueprintId };
@@ -81,5 +86,33 @@ export function build(state: GameState, seat: SeatId, move: BuildMove): void {
   state.blueprintDiscard.push(move.discard);
   player.metal -= cost.metal;
   player.energy -= cost.energy;
-  player.compound.push({ card: move.card, activated: false });
+  addToCompound(state, seat, move.card);
+}
+
+/** A card put into `seat`'s compound, then the build triggers (on a draft); what they gave. */
+export function addToCompound(state: GameState, seat: SeatId, card: BlueprintId): Triggered[] {
+  (state.players[seat] as PlayerState).compound.push({ card, activated: false });
+  return afterBuild(state, seat, card);
+}
+
+/**
+ * Engineer (on a draft): blueprints revealed from the deck until one can be built, which is built
+ * for free (no cost, no tool discard). The ones that cannot be built go to the discard pile once
+ * the loop ends, so a deck made again from the discard pile never reveals them twice; with the
+ * deck and the discard pile both empty, nothing is built.
+ */
+export function engineerBuild(state: GameState, seat: SeatId): EngineerReveal {
+  const player = state.players[seat] as PlayerState;
+  const revealed: BlueprintId[] = [];
+  let built: BlueprintId | null = null;
+  for (let card = drawBlueprint(state); card; card = drawBlueprint(state)) {
+    revealed.push(card);
+    if (checkBuildable(player.compound, card).ok) {
+      built = card;
+      break;
+    }
+  }
+  state.blueprintDiscard.push(...revealed.filter((card) => card !== built));
+  const triggers = built ? addToCompound(state, seat, built) : [];
+  return { seat, revealed, built, triggers };
 }

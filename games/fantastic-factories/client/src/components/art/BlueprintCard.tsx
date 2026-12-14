@@ -148,8 +148,11 @@ export function BuiltBlueprintCard({
   dice,
   made,
   action,
+  recipeKind,
   fontSize = 10,
 }: BlueprintCardProps & {
+  /** The card whose recipe is drawn instead of its own (the one Replicator copies). */
+  recipeKind?: BlueprintKind;
   /** The dice lying on the card, in the order of its spaces. */
   dice?: PlacedDie[];
   /** Once used: what it made (the footer). */
@@ -162,7 +165,7 @@ export function BuiltBlueprintCard({
   const { t } = useTranslation('fantastic-factories');
   const data = BLUEPRINTS[kind];
   const style = TYPE_STYLES[data.type];
-  const { inputs, outputs } = recipeSymbols(kind);
+  const { inputs, outputs } = recipeSymbols(recipeKind ?? kind);
   const used = state === 'used';
   const footer = used
     ? (made ?? t('art.used'))

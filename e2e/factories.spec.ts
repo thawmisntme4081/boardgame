@@ -1,6 +1,7 @@
 // Fantastic Factories on its board (desktop only): a round of three players from a prepared
 // position, a whole basic game, the Training cards, extra dice and waiting contractors through to
-// the final scores, the end of a game with a seat taken over, and the board's fit on the two
+// the final scores, the cards that trigger on their own with Black Market, Replicator and the
+// Engineer, the end of a game with a seat taken over, and the board's fit on the two
 // desktop sizes of the design.
 import {
   BLUEPRINT_IDS,
@@ -167,9 +168,38 @@ async function play(page: Page, view: TableView, move: FactoriesMove): Promise<v
       await takeDie(page, `Value ${move.value}`);
       return;
     case 'activate': {
-      const { power } = blueprintOf(move.card);
-      if (power === 'flip' || power === 'down' || power === 'up' || power === 'reroll') {
+      // Replicator: pick the marketplace card first, then fill it as that card.
+      const copied = move.copy === undefined ? null : view.marketplace.blueprints[move.copy]!;
+      const { power } = blueprintOf(copied ?? move.card);
+      /** Opens the card (a copy is already open once its marketplace card is picked). */
+      const open = async () => {
+        if (!copied) await compoundCard(page, move.card).click();
+      };
+      if (copied) {
         await compoundCard(page, move.card).click();
+        await region(page, 'Pick a card to copy')
+          .getByRole('listitem')
+          .nth(move.copy!)
+          .getByRole('button')
+          .click();
+      }
+      if (power === 'black-market') {
+        await trayDie(page, view, move.dice[0]!).click();
+        await compoundCard(page, move.card).click();
+        await handCard(page, view, move.discard![0]!).click();
+        if (move.split) {
+          const metal = region(page, 'Your dice and resources').getByRole('group', {
+            name: 'Metal',
+          });
+          const less = button(page, 'Take less metal');
+          const picked = async () => Number(await metal.locator('[aria-live]').textContent());
+          while ((await picked()) > move.split.metal) await less.click();
+        }
+        await page.getByRole('button', { name: /^Take \d$/ }).click();
+        return;
+      }
+      if (power === 'flip' || power === 'down' || power === 'up' || power === 'reroll') {
+        await open();
         for (const die of move.dice) {
           const target = trayDie(page, view, die);
           if ((await target.getAttribute('aria-pressed')) !== 'true') await target.click();
@@ -184,12 +214,13 @@ async function play(page: Page, view: TableView, move: FactoriesMove): Promise<v
         return;
       }
       if (power === 'golem') {
-        await compoundCard(page, move.card).click();
+        await open();
         await takeDie(page, `Value ${move.value} for ${move.value} energy`);
         return;
       }
       if (power === 'robot') {
-        await compoundCard(page, move.card).click();
+        await open();
+        if (copied) await button(page, 'Activate').click();
         return;
       }
       if (power === 'mega-factory') {
@@ -202,7 +233,7 @@ async function play(page: Page, view: TableView, move: FactoriesMove): Promise<v
       }
       const [first, ...more] = move.dice;
       if (first !== undefined) await trayDie(page, view, first).click();
-      await compoundCard(page, move.card).click();
+      if (first !== undefined || !copied) await compoundCard(page, move.card).click();
       // A card with nothing else to pick runs at once; otherwise it is filled and confirmed.
       const confirm = button(page, `Activate ${cardName(move.card)}`);
       if (!(await confirm.isVisible())) return;
@@ -289,8 +320,42 @@ async function step(players: Player[], tried = new Set<string>()): Promise<Facto
   const before = player.version;
   await play(player.page, player.view!, move);
   await synced(players, before + 1);
+  if (move.type === 'hire' && player.view!.engineer) await closeEngineer(players);
   tried.add(move.type);
   return move;
+}
+
+const engineerBox = (page: Page) => page.getByRole('dialog', { name: /hired the Engineer$/ });
+
+/** Engineer's box opens for everyone, over the board: each player closes it. */
+async function closeEngineer(players: Player[]) {
+  for (const { page } of players) {
+    await engineerBox(page).getByRole('button', { name: 'Close' }).click();
+    await expect(engineerBox(page)).toBeHidden();
+  }
+}
+
+/** No page scroll on either desktop size. */
+async function expectFits({ page }: Player, step: string) {
+  const usual = page.viewportSize()!;
+  for (const size of [
+    { width: 1440, height: 840 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.evaluate(() => document.fonts.ready);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => ({
+            x: document.documentElement.scrollWidth - window.innerWidth,
+            y: document.documentElement.scrollHeight - window.innerHeight,
+          })),
+        { message: `${step} at ${size.width}x${size.height}` },
+      )
+      .toEqual({ x: 0, y: 0 });
+  }
+  await page.setViewportSize(usual);
 }
 
 async function expectScores(players: Player[]) {
@@ -299,7 +364,10 @@ async function expectScores(players: Player[]) {
     await expect(scores).toBeVisible();
     for (const [i, id] of view!.seats.entries()) {
       await expect(scores.getByRole('list')).toContainText(NAMES[i]!);
-      await expect(scores.getByRole('list')).toContainText(`${scoreOf(view!, id)} points`);
+      const score = scoreOf(view!, id);
+      await expect(scores.getByRole('list')).toContainText(
+        `${score} ${score === 1 ? 'point' : 'points'}`,
+      );
     }
   }
 }
@@ -495,29 +563,6 @@ test('every Training and extra-die card and the three contractors, to the final 
   });
   const opponent = (page: Page, name: string) =>
     region(page, 'Players').getByRole('listitem', { name, exact: true });
-  /** No page scroll on either desktop size. */
-  const expectFits = async ({ page }: Player, step: string) => {
-    const usual = page.viewportSize()!;
-    for (const size of [
-      { width: 1440, height: 840 },
-      { width: 1280, height: 800 },
-    ]) {
-      await page.setViewportSize(size);
-      await page.evaluate(() => document.fonts.ready);
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() => ({
-              x: document.documentElement.scrollWidth - window.innerWidth,
-              y: document.documentElement.scrollHeight - window.innerHeight,
-            })),
-          { message: `${step} at ${size.width}x${size.height}` },
-        )
-        .toEqual({ x: 0, y: 0 });
-    }
-    await page.setViewportSize(usual);
-  };
-
   // Every card of the phase in a compound, the three contractors in the row, and Ana two goods
   // short of the end.
   const player = (goods: number, energy: number, compound: BlueprintId[]) => ({
@@ -666,6 +711,162 @@ test('every Training and extra-die card and the three contractors, to the final 
   for (const who of players) {
     expect(me(who).dice).toHaveLength(4);
     expect(me(who).dice.some((die) => die.extra)).toBe(false);
+  }
+  for (const who of players) await move(who, { type: 'done' });
+  expect(ana.view!.phase).toBe('over');
+  await expectScores(players);
+  for (const { errors } of players) expect(errors).toEqual([]);
+});
+
+test('the Engineer, the triggers, Replicator and Black Market, to the final scores', async ({
+  browser,
+  request,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const { players, code } = await seat(browser, deviceOptions(testInfo.project.use));
+  const [ana, ben, cleo] = players as [Player, Player, Player];
+  const move = async (player: Player, next: FactoriesMove) => {
+    const before = player.version;
+    await play(player.page, player.view!, next);
+    await synced(players, before + 1);
+  };
+  const me = (player: Player) => player.view!.players[player.view!.you!]!;
+  const opponent = (page: Page, name: string) =>
+    region(page, 'Players').getByRole('listitem', { name, exact: true });
+
+  const player = (goods: number, energy: number, compound: BlueprintId[]) => ({
+    metal: 2,
+    energy,
+    goods,
+    compound: compound.map((card) => ({ card, activated: false })),
+    dice: [],
+    done: false,
+  });
+  const hands: Record<'p1' | 'p2' | 'p3', BlueprintId[]> = {
+    p1: ['warehouse-1', 'beacon-1'],
+    p2: ['biolab-1', 'dojo-1'],
+    p3: ['harvester-1'],
+  };
+  const compounds: Record<'p1' | 'p2', BlueprintId[]> = {
+    p1: ['foundry-1', 'replicator-1', 'black-market-1', 'laboratory-1', 'solar-array-1'],
+    p2: ['scrap-yard-1'],
+  };
+  const row: BlueprintId[] = ['biolab-2', 'obelisk-3', 'laboratory-2', 'harvester-2'];
+  // The Engineer reveals a second Foundry (already built), then an Obelisk.
+  const top: BlueprintId[] = ['foundry-2', 'obelisk-1'];
+  const used = [...Object.values(hands), ...Object.values(compounds), row, top].flat();
+  const before = ana.version;
+  await setGame(request, code, {
+    phase: 'market',
+    round: 3,
+    firstPlayer: 'p1',
+    market: { seat: 'p1', played: 0, refreshed: false },
+    tools: ['blue', 'green', 'orange', 'pink'],
+    marketplace: {
+      blueprints: row,
+      contractors: ['engineer-1', 'miner-1', 'investor-1', 'architect-1'],
+    },
+    hands,
+    blueprintDeck: [...top, ...BLUEPRINT_IDS.filter((card) => !used.includes(card))],
+    blueprintDiscard: [],
+    contractorDiscard: [],
+    players: {
+      p1: player(11, 8, compounds.p1),
+      p2: player(0, 6, compounds.p2),
+      p3: player(0, 2, []),
+    },
+  });
+  await synced(players, before + 1);
+
+  // The Engineer: the reveals are shown to everyone, and the build fires Solar Array.
+  await move(ana, { type: 'hire', position: 0, discard: 'warehouse-1' });
+  for (const { page } of players) {
+    const box = engineerBox(page);
+    await expect(box.getByRole('listitem')).toHaveCount(2);
+    await expect(box.getByRole('listitem').first()).toContainText('Already built');
+    await expect(box.getByRole('listitem').last()).toContainText('Built for free');
+  }
+  await expect(ana.page.getByText('Solar Array gave you 2 energy.')).toBeVisible();
+  await expect(ben.page.getByText('Solar Array gave Ana 2 energy.')).toBeVisible();
+  await closeEngineer(players);
+  expect(me(ana).compound.map((built) => built.card)).toContain('obelisk-1');
+  expect(me(ana).energy).toBe(6);
+  await expect(compoundCard(ana.page, 'solar-array-1')).toContainText('+2');
+
+  await move(ben, { type: 'take-blueprint', position: 1 });
+  await move(cleo, { type: 'take-blueprint', position: 1 });
+  for (const { page } of players) await expect(region(page, 'Headquarters')).toBeVisible();
+  const withDice = (who: Player, values: number[]) => ({
+    ...me(who),
+    dice: values.map((value) => ({ value, place: null })),
+  });
+  let version = ana.version;
+  await setGame(request, code, {
+    players: {
+      p1: withDice(ana, [1, 3, 5, 6]),
+      p2: withDice(ben, [2, 2, 4, 4]),
+      p3: withDice(cleo, [3, 3, 1, 1]),
+    },
+  });
+  await synced(players, version + 1);
+
+  // Replicator: what cannot be copied is dimmed; the pick can be canceled.
+  await compoundCard(ana.page, 'replicator-1').click();
+  const copyRow = region(ana.page, 'Pick a card to copy');
+  await expect(copyRow).toContainText('Pick a card to copy for 1 energy.');
+  await expect(copyRow.getByRole('listitem').nth(2).getByRole('button')).toBeDisabled();
+  await copyRow.getByRole('button', { name: 'Cancel' }).click();
+  await expect(copyRow).toBeHidden();
+
+  // A copied Biolab: a good (the end is triggered), and Laboratory draws.
+  const cards = ana.view!.hands.p1!.length;
+  await move(ana, { type: 'activate', card: 'replicator-1', dice: [0], copy: 0 });
+  expect(me(ana).goods).toBe(12);
+  expect(me(ana).energy).toBe(4);
+  expect(ana.view!.hands.p1).toHaveLength(cards + 1);
+  const drawn = ana.view!.laboratoryDraw!;
+  await expect(handCard(ana.page, ana.view!, drawn)).toHaveAccessibleName(/\. New$/);
+  await expect(compoundCard(ana.page, 'laboratory-1')).toContainText('Drew a card');
+  await expect(compoundCard(ana.page, 'replicator-1')).toHaveAccessibleName(/Copied Biolab\./);
+  await expect(compoundCard(ana.page, 'replicator-1')).toBeDisabled();
+  expect(ben.view!.laboratoryDraw).toBeUndefined();
+  expect(JSON.stringify(ben.view)).not.toContain(`"${drawn}"`);
+  // The others see what it copied on the building's full card.
+  await opponent(ben.page, 'Ana')
+    .getByRole('button', { name: /Replicator/ })
+    .hover();
+  await expect(opponent(ben.page, 'Ana')).toContainText('Copied Biolab');
+
+  // Black Market: a die and the Beacon, its 4 split by hand.
+  await trayDie(ana.page, ana.view!, 2).click();
+  await compoundCard(ana.page, 'black-market-1').click();
+  await handCard(ana.page, ana.view!, 'beacon-1').click();
+  await expect(ana.page.getByText(/^Beacon costs .*: take 4 of 6\./)).toBeVisible();
+  await expectFits(ana, 'Black Market split');
+  await button(ana.page, 'Take less metal').click();
+  version = ana.version;
+  await button(ana.page, 'Take 4').click();
+  await synced(players, version + 1);
+  expect([me(ana).metal, me(ana).energy]).toEqual([3, 7]);
+  expect(ana.view!.blueprintDiscard).toContain('beacon-1');
+  await expect(compoundCard(ana.page, 'black-market-1')).toBeDisabled();
+
+  // Ben builds: Scrap Yard gives 1 metal.
+  const metal = me(ben).metal;
+  await move(ben, { type: 'build', card: 'biolab-1', discard: 'dojo-1' });
+  expect(me(ben).metal).toBe(metal - 1 + 1);
+  await expect(compoundCard(ben.page, 'scrap-yard-1')).toContainText('+1');
+
+  // The round ends, the triggers are fresh again, and the last round leads to the scores.
+  for (const who of players) await move(who, { type: 'done' });
+  for (const { page } of players) {
+    await expect(page.getByText('This is the last round.')).toBeVisible();
+  }
+  expect(me(ben).compound.every((card) => !card.activated)).toBe(true);
+  expect(ana.view!.engineer).toBeUndefined();
+  expect(ana.view!.laboratoryDraw).toBeUndefined();
+  while (ana.view!.phase === 'market') {
+    await move(toMove(players), { type: 'take-blueprint', position: 0 });
   }
   for (const who of players) await move(who, { type: 'done' });
   expect(ana.view!.phase).toBe('over');

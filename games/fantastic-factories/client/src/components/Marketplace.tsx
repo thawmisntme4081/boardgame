@@ -1,6 +1,7 @@
 // The marketplace. In the market phase: both rows with their deck and discard counts and "New
 // row for 1", then the action strip to take a blueprint or hire a contractor (the hand pays,
-// see `Hand`). In the work phase: the same eight cards, read only.
+// see `Hand`). In the work phase: the same eight cards, read only; and the four blueprints to pick
+// from when Replicator is used.
 import {
   canActInView,
   contractorKindOf,
@@ -10,6 +11,8 @@ import {
   type BlueprintId,
   type ContractorId,
   type MarketMove,
+  REPLICATOR_ENERGY,
+  type SeatId,
   type TableView,
   type Tool,
 } from '@factories/rules';
@@ -18,7 +21,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@platform/ui/components
 import type { SeatPresence } from '@platform/ui/game';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { marketMoves, marketPick, type MarketPick } from '../lib/picks';
+import {
+  ACT_FIELDS,
+  activateMoves,
+  copyOf,
+  marketMoves,
+  marketPick,
+  type MarketPick,
+} from '../lib/picks';
 import { cardLine, cardName, contractorLabel, contractorName, seatName } from '../lib/text';
 import { useFactories } from '../store';
 import { BlueprintCard } from './art/BlueprintCard';
@@ -124,8 +134,12 @@ function NewRow({ view, row }: { view: TableView; row: Row }) {
   );
 }
 
-function BlueprintSpace({ card }: { card: BlueprintId | null }) {
-  return card ? <BlueprintCard kind={kindOf(card)} /> : <EmptySpace />;
+function BlueprintSpace({ card, picked }: { card: BlueprintId | null; picked: boolean }) {
+  return card ? (
+    <BlueprintCard kind={kindOf(card)} state={picked ? 'picked' : 'idle'} />
+  ) : (
+    <EmptySpace />
+  );
 }
 
 /** A row's heading: its name, deck and discard counts, "New row for 1". */
@@ -351,9 +365,70 @@ export function Marketplace({
   );
 }
 
+/**
+ * Replicator's pick: the marketplace blueprints, those it cannot copy (or cannot use now) dimmed.
+ * The die taken along is kept when the picked card can use it.
+ */
+export function CopyRow({ view, you, card }: { view: TableView; you: SeatId; card: BlueprintId }) {
+  const { t } = useTranslation('fantastic-factories');
+  const choices = useFactories((s) => s.choices);
+  const choose = useFactories((s) => s.choose);
+  const moves = activateMoves(view, you).filter((m) => m.card === card);
+  const pick = (position: number) => {
+    const die = choices['act:dice'] ? Number(choices['act:dice']) : null;
+    const fits = die !== null && moves.some((m) => m.copy === position && m.dice.includes(die));
+    choose('act:dice', fits ? String(die) : '');
+    choose('act:copy', String(position));
+  };
+  return (
+    <section
+      aria-label={t('market.copyTitle')}
+      className="flex items-center gap-3 rounded-[10px] bg-[#eef2f5] p-3 font-ff-text text-ff-ink"
+    >
+      <ul className="flex gap-1.5 min-[1440px]:gap-2">
+        {SPACES.map((position) => {
+          const source = view.marketplace.blueprints[position] ?? null;
+          const can = moves.some((m) => m.copy === position);
+          return (
+            <li key={position} className={CARD_WIDTH}>
+              {source ? (
+                <button
+                  type="button"
+                  className="block w-full cursor-pointer rounded-md disabled:cursor-default"
+                  aria-label={cardLine(source)}
+                  disabled={!can}
+                  onClick={() => pick(position)}
+                >
+                  <BlueprintCard kind={kindOf(source)} state={can ? 'legal' : 'off'} />
+                </button>
+              ) : (
+                <EmptySpace />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 rounded-lg bg-white py-2 pr-2 pl-3.5">
+        <p aria-live="polite" className="min-w-0 flex-1 text-[15px] leading-tight">
+          {t('market.copy', { energy: REPLICATOR_ENERGY })}
+        </p>
+        <button
+          type="button"
+          className={`${SMALL_BUTTON} h-9!`}
+          onClick={() => ACT_FIELDS.forEach((field) => choose(field, ''))}
+        >
+          {t('compound.cancel')}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /** The work phase's read-only row of the eight cards. */
 export function MarketplaceRow({ view }: { view: TableView }) {
   const { t } = useTranslation('fantastic-factories');
+  // The card Replicator is copying.
+  const copy = useFactories((s) => copyOf(s.choices));
   return (
     <section
       aria-label={t('market.title')}
@@ -361,8 +436,16 @@ export function MarketplaceRow({ view }: { view: TableView }) {
     >
       <ul className="flex gap-1.5 min-[1440px]:gap-2">
         {SPACES.map((position) => (
-          <li key={`blueprint-${position}`} className={CARD_WIDTH}>
-            <BlueprintSpace card={view.marketplace.blueprints[position] ?? null} />
+          <li key={`blueprint-${position}`} className={`relative ${CARD_WIDTH}`}>
+            <BlueprintSpace
+              card={view.marketplace.blueprints[position] ?? null}
+              picked={copy === position}
+            />
+            {copy === position && (
+              <span className="pointer-events-none absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-lg bg-ff-ink px-2 text-xs leading-4 font-bold whitespace-nowrap text-white">
+                {t('market.itsRecipe')}
+              </span>
+            )}
           </li>
         ))}
         {SPACES.map((position) => {

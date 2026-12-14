@@ -35,7 +35,7 @@ export function DiceTray({ view, you }: { view: TableView; you: SeatId }) {
       ? power.power
       : null;
   const training = changes || power?.power === 'reroll' ? power : null;
-  const onCard = diceOnCard(choices);
+  const onCard = diceOnCard(view, choices);
   const free = player.dice.flatMap((die, i) =>
     die.place || onCard.includes(i) ? [] : [{ die, i }],
   );
@@ -44,7 +44,7 @@ export function DiceTray({ view, you }: { view: TableView; you: SeatId }) {
   const previewed =
     changes &&
     training &&
-    canActInView(view, you, powerMove(training.card, training.dice, null)) &&
+    canActInView(view, you, powerMove(training, training.dice, null)) &&
     free.some(({ i }) => i === training.dice[0])
       ? training.dice[0]
       : null;
@@ -69,11 +69,7 @@ export function DiceTray({ view, you }: { view: TableView; you: SeatId }) {
         const allowed =
           !training ||
           selected ||
-          canActInView(
-            view,
-            you,
-            powerMove(training.card, changes ? [i] : [...training.dice, i], null),
-          );
+          canActInView(view, you, powerMove(training, changes ? [i] : [...training.dice, i], null));
         const color = dieColor(you, die.extra);
         return (
           <Fragment key={i}>

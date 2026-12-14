@@ -62,6 +62,8 @@ export const factoriesMoveSchema = z.discriminatedUnion('type', [
     discard: z.array(blueprint).max(6).optional(),
     option: z.number().int().min(0).max(9).optional(),
     value: dieValue.optional(),
+    split: z.object({ metal: amount, energy: amount }).optional(),
+    copy: position.optional(),
   }),
   z.object({ type: z.literal('choose-dice'), values: z.array(dieValue.nullable()).max(20) }),
   z.object({ type: z.literal('take-extra-die'), value: dieValue }),

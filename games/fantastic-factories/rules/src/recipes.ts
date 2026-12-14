@@ -1,7 +1,10 @@
 // Activating a compound card (rulebook page 5): pay everything left of the arrow (dice on its
 // worker slots, resources, blueprints from the hand), gain everything right of it at once; each
 // card at most once per round. One engine for every plain recipe in the card data (`cards.ts`);
-// the cards with a power (Training, Golem, Robot, Mega Factory) go to `powers.ts`.
+// the cards with a power (Training, Golem, Robot, Mega Factory, Black Market) go to `powers.ts`.
+// Replicator pays 1 energy to use a marketplace blueprint's activation as if it were built: the
+// copied card's dice (placed on Replicator), costs and choices, as one activation of Replicator.
+// Gaining goods triggers Laboratory (`triggers.ts`).
 import {
   blueprintOf,
   type Amount,
@@ -10,13 +13,16 @@ import {
   type RecipeGain,
   type RecipeOption,
 } from './cards';
-import { checkPower, powerOf, usePower } from './powers';
+import { checkPower, powerOf, usePower, type Split } from './powers';
 import { drawInto } from './setup';
+import { afterGoods } from './triggers';
 import { checkDie, checkWorking } from './work';
 import {
+  MARKET_SPACES,
   fail,
   ok,
   type Board,
+  type BuiltCard,
   type Check,
   type Die,
   type GameState,
@@ -36,7 +42,37 @@ export type ActivateMove = {
   option?: number;
   /** A chosen value: Golem's X, or the value of Mega Factory's extra die (`powers.ts`). */
   value?: number;
+  /** Black Market: the metal and energy taken when the discarded card costs more than 4. */
+  split?: Split;
+  /** Replicator: the marketplace position (0 to 3) of the blueprint it copies. */
+  copy?: number;
 };
+
+/** What Replicator costs, in energy, on top of the copied card's own costs. */
+export const REPLICATOR_ENERGY = 1;
+
+/**
+ * Whether Replicator may copy `card`: a blueprint with an activation (a recipe or a power). Not
+ * Monuments, nor the cards that trigger on their own, nor Replicator itself. A kind the player
+ * already built may be copied.
+ */
+export function canBeCopied(card: BlueprintId): boolean {
+  const data = blueprintOf(card);
+  return data.recipe !== undefined || data.power !== undefined;
+}
+
+/** The marketplace blueprint Replicator would copy at `position`, or why it cannot. */
+export function copiedCard(
+  board: Board,
+  position: number,
+): { ok: true; card: BlueprintId } | { ok: false; reason: string } {
+  if (!Number.isInteger(position) || position < 0 || position >= MARKET_SPACES) {
+    return { ok: false, reason: 'bad-position' };
+  }
+  const card = board.marketplace.blueprints[position];
+  if (!card) return { ok: false, reason: 'empty-space' };
+  return canBeCopied(card) ? { ok: true, card } : { ok: false, reason: 'cannot-copy' };
+}
 
 /** The dice a condition needs. */
 export function diceNeeded(condition: DiceCondition): number {
@@ -75,12 +111,8 @@ export function recipeOption(
   option: number | undefined,
 ): { ok: true; recipe: RecipeOption } | { ok: false; reason: string } {
   const data = blueprintOf(card);
-  if (!data.recipe) {
-    return {
-      ok: false,
-      reason: data.type === 'monument' ? 'cannot-activate' : 'not-available-yet',
-    };
-  }
+  // Monuments and the cards that trigger on their own have nothing to activate.
+  if (!data.recipe) return { ok: false, reason: 'cannot-activate' };
   const index = option ?? 0;
   const recipe = Number.isInteger(index) ? data.recipe[index] : undefined;
   if (!recipe) return { ok: false, reason: 'bad-option' };
@@ -94,10 +126,31 @@ export function checkActivate(board: Board, seat: SeatId, move: ActivateMove): C
   const built = player.compound.find((entry) => entry.card === move.card);
   if (!built) return fail('not-built');
   if (built.activated) return fail('already-activated');
-  const power = powerOf(move.card);
-  if (power) return checkPower(player, move, power);
+  const hand = board.hands[seat] ?? [];
+  if (!blueprintOf(move.card).copier) {
+    return move.copy === undefined ? checkEffect(player, hand, move.card, move) : fail('bad-copy');
+  }
+  if (move.copy === undefined) return fail('copy-needed');
+  const copied = copiedCard(board, move.copy);
+  if (!copied.ok) return copied;
+  if (player.energy < REPLICATOR_ENERGY) return fail('cannot-pay');
+  // The copied card's costs are paid after Replicator's energy.
+  const left = { ...player, energy: player.energy - REPLICATOR_ENERGY };
+  return checkEffect(left, hand, copied.card, move);
+}
+
+/** Whether `player` may use `source`'s activation (its own card, or the one Replicator copies). */
+function checkEffect(
+  player: PlayerState,
+  hand: readonly BlueprintId[],
+  source: BlueprintId,
+  move: ActivateMove,
+): Check {
+  const power = powerOf(source);
+  if (power) return checkPower(player, hand, move, power);
   if (move.value !== undefined) return fail('bad-value');
-  const option = recipeOption(move.card, move.option);
+  if (move.split !== undefined) return fail('bad-split');
+  const option = recipeOption(source, move.option);
   if (!option.ok) return option;
   const { dice, cost } = option.recipe;
 
@@ -116,19 +169,36 @@ export function checkActivate(board: Board, seat: SeatId, move: ActivateMove): C
   const discard = move.discard ?? [];
   if (discard.length !== (cost.discard ?? 0)) return fail('bad-discard');
   if (new Set(discard).size !== discard.length) return fail('bad-discard');
-  const hand = board.hands[seat] ?? [];
   return discard.every((card) => hand.includes(card)) ? ok : fail('not-in-hand');
+}
+
+/** The card whose activation a move uses: the one Replicator copies, or the card itself. */
+export function sourceOf(board: Board, move: ActivateMove): BlueprintId {
+  return blueprintOf(move.card).copier && move.copy !== undefined
+    ? (board.marketplace.blueprints[move.copy] as BlueprintId)
+    : move.card;
 }
 
 /** Activates a card (it must be legal: see `checkActivate`) on a draft. */
 export function activate(state: GameState, seat: SeatId, move: ActivateMove): void {
-  const power = powerOf(move.card);
-  if (power) {
-    usePower(state, seat, move, power);
-    return;
-  }
   const player = state.players[seat] as PlayerState;
-  const { recipe } = recipeOption(move.card, move.option) as { ok: true; recipe: RecipeOption };
+  const built = player.compound.find((entry) => entry.card === move.card) as BuiltCard;
+  const source = sourceOf(state, move);
+  if (source !== move.card) {
+    player.energy -= REPLICATOR_ENERGY;
+    built.copied = source;
+  }
+  const power = powerOf(source);
+  const made = power ? usePower(state, seat, move, power) : useRecipe(state, seat, move, source);
+  built.activated = true;
+  if (made) built.made = made;
+  if ((made?.goods ?? 0) > 0) afterGoods(state, seat);
+}
+
+/** Uses `source`'s plain recipe (on a draft): its dice go on `move.card`. What it gave. */
+function useRecipe(state: GameState, seat: SeatId, move: ActivateMove, source: BlueprintId): Made {
+  const player = state.players[seat] as PlayerState;
+  const { recipe } = recipeOption(source, move.option) as { ok: true; recipe: RecipeOption };
   const values = move.dice.map((index) => (player.dice[index] as Die).value);
   const x = xOf(recipe.dice, values);
   for (const index of move.dice) {
@@ -146,11 +216,7 @@ export function activate(state: GameState, seat: SeatId, move: ActivateMove): vo
   player.metal += made.metal ?? 0;
   player.energy += made.energy ?? 0;
   drawInto(state, seat, made.draw ?? 0);
-  const built = player.compound.find((entry) => entry.card === move.card);
-  if (built) {
-    built.activated = true;
-    built.made = made;
-  }
+  return made;
 }
 
 /** A recipe's gain with X resolved, keeping only what is above 0. */

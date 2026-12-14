@@ -61,7 +61,10 @@
     "alsoPay_other": "You also pay {{count}} energy.",
     "opponent": "Opponent who gets the share",
     "contractorLabel": "{{name}}: {{text}} Hired with a {{tool}} blueprint.",
-    "extraCost": "+{{count}} energy"
+    "extraCost": "+{{count}} energy",
+    "copyTitle": "Pick a card to copy",
+    "copy": "Pick a card to copy for {{energy}} energy.",
+    "itsRecipe": "Its recipe"
   },
   "hand": {
     "title": "Your hand ({{count}})",
@@ -78,7 +81,8 @@
       "metal": "pays {{metal}} metal",
       "energy": "pays {{energy}} energy",
       "free": "costs nothing"
-    }
+    },
+    "new": "New"
   },
   "hq": {
     "title": "Headquarters",
@@ -94,7 +98,35 @@
     "reroll": "1 energy → reroll any number of dice",
     "golem": "X energy → an extra die of value X",
     "robot": "1 metal → roll an extra die",
-    "mega-factory": "3 matching dice → 2 goods and an extra die of any value"
+    "mega-factory": "3 matching dice → 2 goods and an extra die of any value",
+    "black-market": "any die + discard a blueprint → its build cost in metal and energy, at most 4"
+  },
+  "triggers": {
+    "laboratory": "gain a good → draw a blueprint, once per round",
+    "scrap-yard": "build a card → 1 metal, once per round",
+    "solar-array": "build a card → 2 energy, once per round"
+  },
+  "replicator": {
+    "text": "1 energy → use a marketplace card's activation",
+    "costs": "{{name}}: {{recipe}}, plus {{energy}} energy for Replicator.",
+    "extra": "(+{{energy}} energy for Replicator)"
+  },
+  "blackMarket": {
+    "addDie": "{{name}}: put a die on it.",
+    "pickCard": "{{name}}: pick a card in your hand to discard.",
+    "split": "{{card}} costs {{cost}}: take {{count}} of {{total}}.",
+    "all": "{{card}} costs {{cost}}: take it all.",
+    "take": "Take {{count}}",
+    "metal": "Metal",
+    "energy": "Energy",
+    "less": {
+      "metal": "Take less metal",
+      "energy": "Take less energy"
+    },
+    "more": {
+      "metal": "Take more metal",
+      "energy": "Take more energy"
+    }
   },
   "power": {
     "pickDie": "{{name}}: pick a die.",
@@ -118,7 +150,8 @@
       "up": "+1",
       "reroll": "Reroll {{count}} for {{energy}} energy",
       "take": "Take die"
-    }
+    },
+    "robot": "{{name}}: roll an extra die for 1 metal."
   },
   "specialist": {
     "waiting": "Specialist: one extra die, any value.",
@@ -146,7 +179,6 @@
     "activate": "Activate",
     "activated": "Activated this round",
     "monument": "Monument: no recipe",
-    "notYet": "Cannot be activated yet",
     "recipe": "Recipe",
     "built": "{{count}} of {{limit}} built",
     "made": "Made:",
@@ -156,7 +188,11 @@
     "pickDiscards_one": "Activate {{name}}: pick {{count}} card in your hand to discard.",
     "pickDiscards_other": "Activate {{name}}: pick {{count}} cards in your hand to discard.",
     "chooseRecipe": "Activate {{name}}: choose what it makes.",
-    "ready": "Ready to activate {{name}}."
+    "ready": "Ready to activate {{name}}.",
+    "drewCard": "Drew a card",
+    "triggered": "Gave its bonus this round",
+    "copying": "Copying {{name}}",
+    "copied": "Copied {{name}}"
   },
   "done": {
     "button": "Done",
@@ -278,6 +314,17 @@
     "miner": "Miner",
     "specialist": "Specialist"
   },
+  "engineer": {
+    "title": "{{name}} hired the Engineer",
+    "titleYou": "You hired the Engineer",
+    "revealed": "Revealed cards",
+    "alreadyBuilt": "Already built",
+    "built": "Built for free",
+    "nothingBuilt": "No blueprint left to reveal: nothing was built.",
+    "gave": "{{card}} gave {{name}} {{gain}}.",
+    "gaveYou": "{{card}} gave you {{gain}}.",
+    "close": "Close"
+  },
   "gameOver": {
     "title": "Final scores",
     "playAgain": "Play again",
@@ -299,6 +346,7 @@
     "already-built": "You already built that card.",
     "already-done": "You already pressed Done.",
     "already-refreshed": "You already refreshed a row this turn.",
+    "bad-copy": "Only Replicator copies a card.",
     "bad-die": "Choose one of your unplaced dice.",
     "bad-discard": "Discard exactly what is asked.",
     "bad-floor": "That floor does not exist.",
@@ -306,13 +354,16 @@
     "bad-option": "Choose one of the card's recipes.",
     "bad-position": "That marketplace space does not exist.",
     "bad-seat": "That seat does not exist.",
+    "bad-split": "That split is not allowed.",
     "bad-value": "Choose a value from 1 to 6.",
     "bad-values": "Give one value or \"?\" for each die.",
-    "cannot-activate": "A Monument has no recipe: it cannot be activated.",
+    "cannot-activate": "That card cannot be activated.",
+    "cannot-copy": "Replicator cannot copy that card.",
     "cannot-lower": "A 1 cannot go lower.",
     "cannot-pay": "You cannot pay for that.",
     "cannot-raise": "A 6 cannot go higher.",
     "choose-dice-first": "Choose your dice first (Foreman).",
+    "copy-needed": "Pick the marketplace card to copy.",
     "die-placed": "That die is already placed.",
     "empty-space": "That marketplace space is empty.",
     "floor-full": "That floor is full.",
@@ -332,6 +383,7 @@
     "opponent-needed": "Choose the player who gets the share.",
     "room-full": "The table is full.",
     "same-card": "Discard another blueprint than the one you build.",
+    "split-needed": "Choose the metal and energy to take.",
     "too-many-chosen": "Choose at most 4 values; roll the other dice.",
     "wrong-dice": "Those dice do not fit the recipe.",
     "wrong-phase": "Not in this phase.",

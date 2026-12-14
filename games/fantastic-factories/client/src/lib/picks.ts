@@ -1,6 +1,9 @@
 // What the player has picked on the board, read from the store's choices; a pick that no longer
 // fits is ignored. Display only: what may be done comes from the rules.
 import {
+  blackMarketSplits,
+  blueprintOf,
+  copiedCard,
   isMarketMove,
   legalMoves,
   MEGA_FACTORY_DICE,
@@ -12,15 +15,41 @@ import {
   type MarketMove,
   type PlayerState,
   type SeatId,
+  type Split,
   type TableView,
 } from '@factories/rules';
 
-/** The dice put on the card being activated: they leave the tray. Training's dice stay there. */
-export function diceOnCard(choices: Record<string, string>): number[] {
+/** A comma-separated choice as a list. */
+const list = (value: string | undefined): string[] => (value ? value.split(',') : []);
+
+/** The marketplace position picked for Replicator. */
+export const copyOf = (choices: Record<string, string>): number | null =>
+  choices['act:copy'] ? Number(choices['act:copy']) : null;
+
+/**
+ * The card whose activation is being set up: the card itself, or the one Replicator copies.
+ * `null` when no card is open, or Replicator has no card to copy yet.
+ */
+export function actSource(view: TableView, choices: Record<string, string>): BlueprintId | null {
   const card = choices['act:card'] as BlueprintId | undefined;
-  if (!card) return [];
-  const power = powerOf(card);
-  return !power || power === 'mega-factory' ? list(choices['act:dice']).map(Number) : [];
+  if (!card) return null;
+  if (!blueprintOf(card).copier) return card;
+  const copy = copyOf(choices);
+  if (copy === null) return null;
+  const copied = copiedCard(view, copy);
+  return copied.ok ? copied.card : null;
+}
+
+/** The die spaces a power fills on the card itself (the others take their dice in the tray). */
+export const slotsOnCard = (power: CardPower): number =>
+  power === 'mega-factory' ? MEGA_FACTORY_DICE : power === 'black-market' ? 1 : 0;
+
+/** The dice put on the card being activated: they leave the tray. Training's dice stay there. */
+export function diceOnCard(view: TableView, choices: Record<string, string>): number[] {
+  const source = actSource(view, choices);
+  if (!source) return [];
+  const power = powerOf(source);
+  return !power || slotsOnCard(power) > 0 ? list(choices['act:dice']).map(Number) : [];
 }
 
 /**
@@ -37,10 +66,10 @@ export function pickedDie(
   if (view.phase !== 'work' || player.done || choices['build:card'] || choices['act:take']) {
     return null;
   }
-  const onCard = diceOnCard(choices);
-  const card = choices['act:card'] as BlueprintId | undefined;
-  const power = card && powerOf(card);
-  if (power && (power !== 'mega-factory' || onCard.length >= MEGA_FACTORY_DICE)) return null;
+  const onCard = diceOnCard(view, choices);
+  const source = actSource(view, choices);
+  const power = source && powerOf(source);
+  if (power && onCard.length >= slotsOnCard(power)) return null;
   const free = (i: number) => {
     const die = player.dice[i];
     return !!die && !die.place && !onCard.includes(i);
@@ -51,12 +80,10 @@ export function pickedDie(
   return first < 0 ? null : first;
 }
 
-/** A comma-separated choice as a list. */
-const list = (value: string | undefined): string[] => (value ? value.split(',') : []);
-
 /**
  * The choices of a card being activated (`act:card`, `act:dice`, `act:discard`, `act:option`,
- * `act:value`), and `act:take` while Specialist's die is being taken.
+ * `act:value`, Replicator's `act:copy`, Black Market's `act:metal`), and `act:take` while
+ * Specialist's die is being taken.
  */
 export const ACT_FIELDS = [
   'act:card',
@@ -64,6 +91,8 @@ export const ACT_FIELDS = [
   'act:discard',
   'act:option',
   'act:value',
+  'act:copy',
+  'act:metal',
   'act:take',
 ] as const;
 
@@ -112,8 +141,21 @@ export function immediateMove(
   return only && only.dice.length <= 1 && !only.discard?.length ? only : null;
 }
 
+/** Replicator while its marketplace card is still to be picked; `null` otherwise. */
+export function choosingCopy(
+  view: TableView,
+  you: SeatId,
+  choices: Record<string, string>,
+): BlueprintId | null {
+  const card = choices['act:card'] as BlueprintId | undefined;
+  if (!card || !blueprintOf(card).copier || copyOf(choices) !== null) return null;
+  return activateMoves(view, you).some((m) => m.card === card) ? card : null;
+}
+
 export interface Activation {
   card: BlueprintId;
+  /** Replicator: the marketplace position it copies. */
+  copy: number | null;
   /** The dice put on the card so far (indexes into the player's dice). */
   dice: number[];
   discard: BlueprintId[];
@@ -134,7 +176,8 @@ export function activation(
   choices: Record<string, string>,
 ): Activation | null {
   const card = choices['act:card'] as BlueprintId | undefined;
-  const own = moves.filter((m) => m.card === card);
+  const copy = copyOf(choices);
+  const own = moves.filter((m) => m.card === card && (m.copy ?? null) === copy);
   if (!card || own.length === 0) return null;
   const dice = list(choices['act:dice']).map(Number);
   const discard = list(choices['act:discard']) as BlueprintId[];
@@ -148,6 +191,7 @@ export function activation(
   );
   return {
     card,
+    copy,
     dice,
     discard,
     option,
@@ -167,20 +211,37 @@ export interface PowerPick {
   power: CardPower | 'specialist';
   /** `null` for Specialist. */
   card: BlueprintId | null;
-  /** The dice picked: Training's in the tray, Mega Factory's on the card. */
+  /** The card whose power it is: `card`, or the one Replicator copies. */
+  source: BlueprintId | null;
+  /** Replicator: the marketplace position it copies. */
+  copy: number | null;
+  /** The dice picked: Training's in the tray, Mega Factory's and Black Market's on the card. */
   dice: number[];
+  /** Black Market's card from the hand. */
+  discard: BlueprintId[];
+  /** Black Market: the metal and energy taken, when the discarded card asks for a split. */
+  split: Split | null;
   /** The value picked for an extra die. */
   value: number | null;
 }
 
-/** The move for a power with these dice and this value; it may not be legal (yet). */
+/** The move for a power, with other dice or another value if given; it may not be legal (yet). */
 export function powerMove(
-  card: BlueprintId | null,
-  dice: number[],
-  value: number | null,
+  pick: PowerPick,
+  dice: number[] = pick.dice,
+  value: number | null = pick.value,
 ): FactoriesMove {
+  const { card, discard, split, copy } = pick;
   if (!card) return { type: 'take-extra-die', value: value ?? 0 };
-  return { type: 'activate', card, dice, ...(value !== null && { value }) };
+  return {
+    type: 'activate',
+    card,
+    dice,
+    ...(discard.length > 0 && { discard }),
+    ...(value !== null && { value }),
+    ...(split && { split }),
+    ...(copy !== null && { copy }),
+  };
 }
 
 /** The power being set up, from the choices; `null` when none is. */
@@ -193,13 +254,40 @@ export function powerPick(
   const value = choices['act:value'] ? Number(choices['act:value']) : null;
   if (choices['act:take']) {
     return legalMoves(view, you).some((m) => m.type === 'take-extra-die')
-      ? { power: 'specialist', card: null, dice: [], value }
+      ? {
+          power: 'specialist',
+          card: null,
+          source: null,
+          copy: null,
+          dice: [],
+          discard: [],
+          split: null,
+          value,
+        }
       : null;
   }
   const card = choices['act:card'] as BlueprintId | undefined;
-  const power = card && powerOf(card);
-  if (!card || !power || !activateMoves(view, you).some((m) => m.card === card)) return null;
-  return { power, card, dice: list(choices['act:dice']).map(Number), value };
+  const copy = copyOf(choices);
+  const source = actSource(view, choices);
+  const power = source && powerOf(source);
+  if (!card || !power) return null;
+  // Robot on its own card runs at once; only a copy of it is confirmed.
+  if (!activateMoves(view, you).some((m) => m.card === card && (m.copy ?? null) === copy)) {
+    return null;
+  }
+  const discard = list(choices['act:discard']) as BlueprintId[];
+  const splits = power === 'black-market' && discard[0] ? blackMarketSplits(discard[0]) : [];
+  const split = splits.find((s) => String(s.metal) === choices['act:metal']) ?? splits[0] ?? null;
+  return {
+    power,
+    card,
+    source,
+    copy,
+    dice: list(choices['act:dice']).map(Number),
+    discard,
+    split,
+    value,
+  };
 }
 
 /** Whether the pick now asks for an extra die's value (Mega Factory once its dice are on it). */
@@ -207,6 +295,10 @@ export const asksValue = (pick: PowerPick): boolean =>
   pick.power === 'golem' ||
   pick.power === 'specialist' ||
   (pick.power === 'mega-factory' && pick.dice.length === MEGA_FACTORY_DICE);
+
+/** Whether the pick now asks for Black Market's split (its die and card are picked). */
+export const asksSplit = (pick: PowerPick): boolean =>
+  pick.split !== null && pick.dice.length === 1;
 
 /** The player's market moves allowed now (none when it is not their market turn). */
 export const marketMoves = (view: TableView, you: SeatId | null): MarketMove[] =>

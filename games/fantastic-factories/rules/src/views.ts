@@ -1,6 +1,7 @@
 // What a player may see. Open: every compound, die, resource and good (others' moves are shown
-// live), the marketplace, the tool order and both discard piles in full. Hidden: the other hands
-// (a count each), the order of both decks (a count each) and the seed.
+// live), the marketplace, the tool order, both discard piles in full and Engineer's reveals.
+// Hidden: the other hands (a count each) and the card each one's Laboratory drew, the order of
+// both decks (a count each) and the seed.
 import type { Viewer } from '@platform/engine';
 import type { BlueprintId } from './cards';
 import { rankingOf, standingsOf, type Standing } from './outcome';
@@ -14,6 +15,8 @@ export interface TableView extends Board {
   handCounts: PerSeat<number>;
   blueprintDeckSize: number;
   contractorDeckSize: number;
+  /** The card the viewer's Laboratory drew this round (marked "New" in the hand), if any. */
+  laboratoryDraw?: BlueprintId;
 }
 
 /** Before the game: who is seated, and how many players the game waits for. */
@@ -36,6 +39,9 @@ export function gameViewFor(state: GameState, viewer: Viewer): TableView {
   if (you) hands[you] = [...(state.hands[you] ?? [])];
   const handCounts: PerSeat<number> = {};
   for (const seat of state.seats) handCounts[seat] = (state.hands[seat] ?? []).length;
+  // Only while the card is still in hand: once discarded it may be anywhere, the deck included.
+  const drawn = you ? state.laboratoryDraws?.[you] : undefined;
+  const laboratoryDraw = drawn && hands[you!]!.includes(drawn) ? drawn : undefined;
   return structuredClone({
     you,
     phase: state.phase,
@@ -51,6 +57,8 @@ export function gameViewFor(state: GameState, viewer: Viewer): TableView {
     blueprintDiscard: state.blueprintDiscard,
     contractorDiscard: state.contractorDiscard,
     endTriggered: state.endTriggered,
+    ...(state.engineer && { engineer: state.engineer }),
+    ...(laboratoryDraw && { laboratoryDraw }),
     blueprintDeckSize: state.blueprintDeck.length,
     contractorDeckSize: state.contractorDeck.length,
   });

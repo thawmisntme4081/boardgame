@@ -87,7 +87,9 @@ export function recipesText(card: BlueprintId): string {
   const data = blueprintOf(card);
   if (data.recipe) return data.recipe.map(recipeText).join(' / ');
   if (data.power) return t(`powers.${data.power}`);
-  return data.type === 'monument' ? t('compound.monument') : t('compound.notYet');
+  if (data.copier) return t('replicator.text');
+  if (data.trigger) return t(`triggers.${kindOf(card) as 'laboratory'}`);
+  return t('compound.monument');
 }
 
 /** A seat's player by name, or "Seat 3" while it is empty (held for whoever takes it). */

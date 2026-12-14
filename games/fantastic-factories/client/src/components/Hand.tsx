@@ -137,18 +137,28 @@ export function Hand({ view, you }: { view: TableView; you: SeatId }) {
       <ul className="flex min-h-[161px] gap-2">
         {hand.map((card) => {
           const { state, picked, onClick } = describe(card);
+          // The card Laboratory drew this round.
+          const drawn = view.laboratoryDraw === card;
           return (
-            <li key={card} className="min-w-0 flex-[0_1_114px]">
+            <li key={card} className="relative min-w-0 flex-[0_1_114px]">
               <button
                 type="button"
-                className="block w-full cursor-pointer rounded-md disabled:cursor-default"
-                aria-label={cardLine(card)}
+                className={`block w-full cursor-pointer rounded-md disabled:cursor-default ${drawn ? 'outline-3 outline-[#f2b705]' : ''}`}
+                aria-label={drawn ? `${cardLine(card)}. ${t('hand.new')}` : cardLine(card)}
                 aria-pressed={!!picked}
                 disabled={busy || !onClick}
                 onClick={onClick}
               >
                 <BlueprintCard kind={kindOf(card)} state={state} />
               </button>
+              {drawn && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-lg bg-[#f2b705] px-2 text-xs leading-4 font-bold whitespace-nowrap"
+                >
+                  {t('hand.new')}
+                </span>
+              )}
             </li>
           );
         })}

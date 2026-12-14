@@ -11,12 +11,12 @@ import {
 } from '@factories/rules';
 import { useTranslation } from 'react-i18next';
 import { useForeman } from '../lib/foreman';
-import { asksValue, powerPick } from '../lib/picks';
+import { asksSplit, asksValue, powerPick } from '../lib/picks';
 import { useFactories, type Gain } from '../store';
 import { DiceTray } from './DiceTray';
 import { DoneButton } from './DoneButton';
 import { ForemanPicker } from './Foreman';
-import { PowerStrip, SpecialistStrip, ValuePicker } from './Powers';
+import { PowerStrip, SpecialistStrip, SplitPicker, ValuePicker } from './Powers';
 import { Resources } from './Resources';
 import { WaitingLabel } from './WaitingLabel';
 
@@ -76,6 +76,8 @@ export function WorkPanel({ view, you }: { view: TableView; you: SeatId }) {
         <ForemanPicker view={view} you={you} />
       ) : power && asksValue(power) ? (
         <ValuePicker view={view} you={you} pick={power} />
+      ) : power && asksSplit(power) ? (
+        <SplitPicker view={view} you={you} pick={power} />
       ) : (
         <DiceTray view={view} you={you} />
       )}

@@ -8,21 +8,22 @@ Written from the rulebook `docs/rulebooks/fantastic-factories.pdf` (Metafactory 
 
 | File | Contents |
 | --- | --- |
-| `cards.ts` | The 32 blueprint kinds (`BLUEPRINTS`: name, type, tool, metal and energy cost, prestige, copies, `multiple` for Beacon and Obelisk, `monumentDiscount` for Megalith), `BEACON_PRESTIGE`, the plain recipes as data (`RECIPES`: dice condition, cost, gain; one entry per option), the powers (`POWERS`: Training cards, Golem, Robot, Mega Factory), card ids (`beacon-3`: `BLUEPRINT_IDS`, `kindOf`, `blueprintOf`), `BLUEPRINT_TOTALS` |
-| `contractors.ts` | The 8 contractor kinds (`CONTRACTORS`: copies, additional energy cost, `opponent`), `CONTRACTORS_IN_PLAY` (the ones written so far), `contractorDeck`, card ids (`miner-2`), `CONTRACTOR_TOTALS` |
-| `types.ts` | `SeatId` (`p1`–`p5`), the rulebook's numbers, `Floor`, `Die` and `DiePlace`, `BuiltCard`, `PlayerState`, `Marketplace`, `MarketTurn`; `Board` (what the move checks read: a state or a view), `GameState`, `WaitingState`, `Check`, `nextSeat` |
+| `cards.ts` | The 32 blueprint kinds (`BLUEPRINTS`: name, type, tool, metal and energy cost, prestige, copies, `multiple` for Beacon and Obelisk, `monumentDiscount` for Megalith), `BEACON_PRESTIGE`, the plain recipes as data (`RECIPES`: dice condition, cost, gain; one entry per option), the powers (`POWERS`: Training cards, Golem, Robot, Mega Factory, Black Market), the cards that trigger on their own (`TRIGGERS`: Laboratory, Scrap Yard, Solar Array), `copier` for Replicator, card ids (`beacon-3`: `BLUEPRINT_IDS`, `kindOf`, `blueprintOf`), `BLUEPRINT_TOTALS` |
+| `contractors.ts` | The 8 contractor kinds (`CONTRACTORS`: copies, additional energy cost, `opponent`), `CONTRACTORS_IN_PLAY` (all 8 since phase 05), `contractorDeck`, card ids (`miner-2`), `CONTRACTOR_TOTALS` |
+| `types.ts` | `SeatId` (`p1`–`p5`), the rulebook's numbers, `Floor`, `Die` and `DiePlace`, `BuiltCard`, `PlayerState`, `Marketplace`, `MarketTurn`, `EngineerReveal` (`Board.engineer`, open to all), `Triggered`; `Board` (what the move checks read: a state or a view), `GameState` (with `laboratoryDraws`, hidden), `WaitingState`, `Check`, `nextSeat` |
 | `setup.ts` | `createGame({ seats, seed, firstPlayer? })`, the seeded `shuffle` and `rollDie`, `drawBlueprint` / `drawContractor` (the discard pile reshuffled when a deck is empty; `null` when both are), `drawInto` |
-| `market.ts` | The market phase: `take-blueprint`, `refresh-row`, `hire` (Architect, Electrician, Miner, Investor; Foreman, Hired Hands and Specialist set the player's `waiting` effect), `pass`; `checkMarketMove`, `playMarketMove`, `hasMarketChoice` |
+| `market.ts` | The market phase: `take-blueprint`, `refresh-row`, `hire` (Architect, Electrician, Miner, Investor, Engineer; Foreman, Hired Hands and Specialist set the player's `waiting` effect), `pass`; `checkMarketMove`, `playMarketMove`, `hasMarketChoice` |
 | `work.ts` | The work phase's start (`startWork`: every die rolled, Hired Hands' two extra dice, none yet with Foreman), the Headquarters (`place-hq`, `FLOOR_VALUES`, `matchingBonus`), `checkDie`, `checkWorking` (`choose-dice-first` while Foreman waits), `newDie` |
-| `powers.ts` | The cards with a power (`CardPower` in `cards.ts`), used through `activate`: Dojo, Fitness Center, Gymnasium, Temp Agency (unplaced dice changed, extra dice included), Golem, Robot, Mega Factory (an extra white die, `Die.extra`); `checkPower`, `usePower`, `changedValue` |
+| `powers.ts` | The cards with a power (`CardPower` in `cards.ts`), used through `activate`: Dojo, Fitness Center, Gymnasium, Temp Agency (unplaced dice changed, extra dice included), Golem, Robot, Mega Factory (an extra white die, `Die.extra`), Black Market (`blackMarketValue`, `blackMarketSplits`, the move's `split`); `checkPower`, `usePower`, `changedValue` |
+| `triggers.ts` | The cards that trigger on their own, with no move, once per round (marked `activated`, what they gave in `made`): `afterBuild` (Scrap Yard, Solar Array; never on their own build), `afterGoods` (Laboratory; its card in `laboratoryDraws`) |
 | `waiting.ts` | The contractors whose effect waits for the work phase (`PlayerState.waiting`): Foreman's `choose-dice` (before any other work move), Specialist's `take-extra-die`; Hired Hands is rolled by `startWork` |
-| `build.ts` | `build`: tool, cost (`buildCost`, Megalith's discount), one per name (`checkBuildable`), `prestigeOf` (Beacon by build order) |
-| `recipes.ts` | The recipe engine: `activate` (`checkActivate`), `meetsCondition`, `diceNeeded`, `xOf`, `recipeOption` (cards with a power go to `powers.ts`; `not-available-yet` for cards of later phases, `cannot-activate` for Monuments) |
+| `build.ts` | `build`: tool, cost (`buildCost`, Megalith's discount), one per name (`checkBuildable`), `prestigeOf` (Beacon by build order), `addToCompound` (with the build triggers), `engineerBuild` (Engineer's reveal-and-build loop) |
+| `recipes.ts` | The recipe engine: `activate` (`checkActivate`), `meetsCondition`, `diceNeeded`, `xOf`, `recipeOption` (cards with a power go to `powers.ts`; `cannot-activate` for Monuments and the cards that trigger on their own); Replicator (`copy` in the move, `REPLICATOR_ENERGY`, `canBeCopied`, `copiedCard`, `sourceOf`, `BuiltCard.copied`) |
 | `endRound.ts` | `done` with its discard to 12 resources and 10 cards (`checkDone`, `discardOwed`); the end of the work phase, the first player token, the next round |
 | `outcome.ts` | The end trigger (`noteEndTrigger`, `meetsEndTrigger`, `isLastRound`), `scoreOf`, `standingsOf` (the final lines with the tie break used), `outcome(state)` (ranking with tie breaks and shared places, scores) |
 | `moves.ts` | `FactoriesMove`, `checkMove` / `applyMove` (one entry for every move), `canActInView` (the client's copy of the checks, read from a view) |
 | `legal.ts` | `legalMoves` (every legal move of a seat, on a state or a view), `defaultDiscard`, `combinations` |
-| `views.ts` | `TableView`, `WaitingView`, `viewFor(state, viewer)` |
+| `views.ts` | `TableView` (with `engineer` and the viewer's own `laboratoryDraw`), `WaitingView`, `viewFor(state, viewer)` |
 | `table.ts` | The table before the game: `openTable`, `checkJoin`, `seatJoined`, `seatLeft` |
 | `definition.ts` | `fantasticFactories`, the `GameDefinition` (imported only as `@factories/rules/definition`), `factoriesMoveSchema`, `factoriesConfigSchema`, `factoriesLobbySchema` |
 | `random-play.ts` | `agentMove`, a random player with a taste for useful moves (imported as `@factories/rules/random-play`); used by the engine kit and `pnpm --filter @factories/rules random-play` |
@@ -198,7 +199,14 @@ The tool needed to hire a contractor is the token above its marketplace space, n
 - Reaching the end trigger again in the extra round changes nothing. Goods are never spent.
 - A second copy of a built card may stay in hand as a tool payment. Megalith's discount counts the Monuments already built; the metal cost never goes below 0.
 - Every die is open to all players. The tools are named by color: blue, green, orange, pink.
+- Replicator: no Monuments, nor the cards that trigger on their own (Laboratory, Scrap Yard, Solar Array); a kind already built may be copied; several players may copy the same marketplace card; the copy is Replicator's one activation of the round (1 energy, then the copied card's dice, placed on Replicator, costs and choices).
+- Laboratory: at most 1 card per round, drawn after the good is gained, also from Replicator or a copied card. Its card text's "per turn" means per round.
+- Engineer: "for free" is no resource cost and no tool discard; a revealed Megalith is built when the player has none, else discarded; the discarded reveals go to the blueprint discard pile, and all reveals are shown to every player.
+- Black Market: any die, its value ignored; its discarded card is not a draw and triggers nothing.
+- Replicator cannot copy a Replicator in the marketplace (it has no activation of its own; the copy would only cost 1 more energy for the same effect).
+- Engineer when the deck runs out: the cards revealed and not built are held aside until the loop ends, then discarded, so a deck made again from the discard pile never shows them twice (without this the loop could never end); with the deck and the discard pile both empty, nothing is built (the cost is still paid).
+- A Laboratory that triggers with the deck and the discard pile both empty draws nothing and still counts as used that round.
 
 ## Not settled by the rulebook
 
-- Which marketplace cards Replicator may copy (Monuments, and the cards that trigger on their own: Laboratory, Scrap Yard, Solar Array). Open: phase 05.
+None.

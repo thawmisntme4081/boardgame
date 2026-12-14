@@ -35,12 +35,13 @@ export const CONTRACTORS: Readonly<Record<ContractorKind, ContractorKindData>> =
 };
 
 /**
- * The contractors whose effect is written so far: only these are in the contractor deck (a
- * development step, not a rule; phases 04 and 05 add the others).
+ * The contractors in the contractor deck: all of them since phase 05 (the list was a development
+ * step while their effects were being written).
  */
 export const CONTRACTORS_IN_PLAY: readonly ContractorKind[] = [
   'architect',
   'electrician',
+  'engineer',
   'foreman',
   'hired-hands',
   'investor',
@@ -83,5 +84,5 @@ export function contractorKindOf(card: ContractorId): ContractorKind {
 export const contractorOf = (card: ContractorId): ContractorKindData =>
   CONTRACTORS[contractorKindOf(card)];
 
-/** The checks the contractor data must pass: 17 cards, 16 of them in play so far. */
-export const CONTRACTOR_TOTALS = { cards: 17, inPlay: 16 } as const;
+/** The checks the contractor data must pass: 17 cards, all in play. */
+export const CONTRACTOR_TOTALS = { cards: 17, inPlay: 17 } as const;

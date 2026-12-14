@@ -213,10 +213,13 @@ describe('hiring', () => {
     expect(why(state, 'p1', hire())).toBe('empty-space');
   });
 
-  it('refuses the contractor of a later phase (Engineer)', () => {
-    const state = hiring('investor-1');
-    state.marketplace.contractors[0] = 'engineer-1';
-    expect(why(state, 'p1', hire())).toBe('not-available-yet');
+  it('asks 4 energy for the Engineer (his reveals: special.test.ts)', () => {
+    const state = hiring('engineer-1');
+    player(state).energy = 3;
+    expect(why(state, 'p1', hire())).toBe('cannot-pay');
+    player(state).energy = 4;
+    expect(why(state, 'p1', hire('p2'))).toBe('no-opponent');
+    expect(why(state, 'p1', hire())).toBe('ok');
   });
 });
 

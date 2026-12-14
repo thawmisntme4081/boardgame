@@ -133,8 +133,9 @@ describe('blueprint data', () => {
     expect(BLUEPRINT_TOTALS).toEqual({ cards: 74, byType, byTool });
   });
 
-  it('gives a power to the Training cards, Golem, Robot and Mega Factory only', () => {
+  it('gives a power to the Training cards, Golem, Robot, Mega Factory and Black Market only', () => {
     expect(POWERS).toEqual({
+      'black-market': 'black-market',
       dojo: 'flip',
       'fitness-center': 'down',
       gymnasium: 'up',
@@ -184,18 +185,19 @@ describe('contractor data', () => {
     expect(Boolean(CONTRACTORS[kind].opponent)).toBe(opponent);
   });
 
-  it('has 17 cards, 16 of them in the deck for now (all but the Engineer)', () => {
+  it('has 17 cards, all in the deck', () => {
     expect(CONTRACTOR_IDS).toHaveLength(17);
     expect([...CONTRACTORS_IN_PLAY].sort()).toEqual([
       'architect',
       'electrician',
+      'engineer',
       'foreman',
       'hired-hands',
       'investor',
       'miner',
       'specialist',
     ]);
-    expect(contractorDeck()).toHaveLength(16);
-    expect(CONTRACTOR_TOTALS).toEqual({ cards: 17, inPlay: 16 });
+    expect(contractorDeck()).toHaveLength(17);
+    expect(CONTRACTOR_TOTALS).toEqual({ cards: 17, inPlay: 17 });
   });
 });

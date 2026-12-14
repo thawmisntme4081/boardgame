@@ -82,8 +82,11 @@ function endWorkPhase(state: GameState): void {
     for (const built of player.compound) {
       built.activated = false;
       delete built.made;
+      delete built.copied;
     }
   }
+  delete state.engineer;
+  delete state.laboratoryDraws;
   state.round += 1;
   state.firstPlayer = nextSeat(state.seats, state.firstPlayer);
   state.phase = 'market';

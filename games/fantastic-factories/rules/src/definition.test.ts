@@ -11,9 +11,13 @@ import type { FactoriesView } from './views';
 /** Every card or contractor a view names must be open to everyone, or the viewer's own. */
 function findLeaks(table: FactoriesState, view: FactoriesView, viewer: Viewer): string[] {
   const json = JSON.stringify(view);
-  const leaks = ['rngState', 'seed', '"blueprintDeck"', '"contractorDeck"'].filter((key) =>
-    json.includes(key),
-  );
+  const leaks = [
+    'rngState',
+    'seed',
+    '"blueprintDeck"',
+    '"contractorDeck"',
+    '"laboratoryDraws"',
+  ].filter((key) => json.includes(key));
   if (table.phase === 'waiting') return leaks;
   const open = new Set<string>([
     ...table.blueprintDiscard,
@@ -22,6 +26,12 @@ function findLeaks(table: FactoriesState, view: FactoriesView, viewer: Viewer): 
     ...table.marketplace.contractors.filter((card) => card !== null),
     ...table.seats.flatMap((seat) => table.players[seat]!.compound.map((built) => built.card)),
     ...(table.hands[viewer as SeatId] ?? []),
+    // Engineer's reveals stay public, even after a reshuffle put them back in the deck.
+    ...(table.engineer?.revealed ?? []),
+    // The viewer's own Laboratory draw stays named after they discarded it.
+    ...(table.laboratoryDraws?.[viewer as SeatId]
+      ? [table.laboratoryDraws[viewer as SeatId]!]
+      : []),
   ]);
   for (const id of json.match(/(?<=")[a-z][a-z-]*-\d+(?=")/g) ?? []) {
     if (!open.has(id)) leaks.push(`${id}, to ${String(viewer)}`);
@@ -51,35 +61,64 @@ describe('the engine test kit', () => {
     });
   }
 
-  // The kit's random games reach the powers and the waiting contractors too.
-  it('plays every Training and extra-die card and the three waiting contractors', () => {
+  // The kit's random games reach every power, waiting contractor and trigger too.
+  it('plays every card power, contractor and trigger with the full decks', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) {
-      const { moves, final } = checkGame(options(2 + (seed % 4), seed));
-      for (const { move } of moves) {
+      const players = 2 + (seed % 4);
+      const { moves, final } = checkGame(options(players, seed));
+      // Triggers and Engineer leave no move of their own: replay and watch the states.
+      let state: FactoriesState = fantasticFactories.setup({
+        config: { players },
+        seats: SEATS.slice(0, players),
+        host: 'p1',
+        seed,
+      });
+      for (const played of moves) {
+        const { move } = played;
         if (move.type === 'choose-dice' || move.type === 'take-extra-die') seen.add(move.type);
         if (move.type === 'activate') {
-          const power = blueprintOf(move.card).power;
+          const { power, copier } = blueprintOf(move.card);
           if (power) seen.add(power);
+          if (copier) seen.add('replicator');
+          if (move.split) seen.add('split');
+        }
+        state = fantasticFactories.apply(state, move, played);
+        const game = state as GameState;
+        if (game.engineer?.built) seen.add('engineer');
+        for (const player of Object.values(game.players)) {
+          for (const { card, activated } of player.compound) {
+            if (activated && blueprintOf(card).trigger) seen.add(blueprintOf(card).id);
+          }
         }
       }
+      expect(state).toEqual(final);
       // Nothing waits once a game is over.
       for (const player of Object.values((final as GameState).players)) {
         expect(player.waiting).toBeUndefined();
       }
     }
-    expect([...seen].sort()).toEqual([
-      'choose-dice',
-      'down',
-      'flip',
-      'golem',
-      'mega-factory',
-      'reroll',
-      'robot',
-      'take-extra-die',
-      'up',
-    ]);
-  });
+    expect([...seen].sort()).toEqual(
+      [
+        'black-market',
+        'choose-dice',
+        'down',
+        'engineer',
+        'flip',
+        'golem',
+        'laboratory',
+        'mega-factory',
+        'replicator',
+        'reroll',
+        'robot',
+        'scrap-yard',
+        'solar-array',
+        'split',
+        'take-extra-die',
+        'up',
+      ].sort(),
+    );
+  }, 90_000);
 });
 
 const system = { by: 'system', at: 0 } as const;

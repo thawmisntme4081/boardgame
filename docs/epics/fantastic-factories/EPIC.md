@@ -30,7 +30,7 @@ The rules reference, written from the rulebook, is [`docs/reference/fantastic-fa
 | 02 | [Platform changes and walking skeleton](phase-02-walking-skeleton.md): 5 seats, the first competitive outcome, a simultaneous phase with many moves per seat, a plain client; 3 players finish a basic game | ✅ Done | Medium-high | 11 |
 | 03 | [Board and client](phase-03-board-and-client.md): drawn cards, dice tray, Headquarters, marketplace, hand, compound, opponents, end of round, game over | ✅ Done | High | 14 |
 | 04 | [Training and extra dice](phase-04-training-and-extra-dice.md): Dojo, Fitness Center, Gymnasium, Temp Agency, Golem, Robot, Mega Factory; Foreman, Hired Hands, Specialist | ✅ Done | Medium-high | 7 |
-| 05 | [Special cards and the last contractor](phase-05-special-cards.md): Scrap Yard, Solar Array, Laboratory, Black Market, Replicator; Engineer | ⏳ Not started | Medium-high | 8 |
+| 05 | [Special cards and the last contractor](phase-05-special-cards.md): Scrap Yard, Solar Array, Laboratory, Black Market, Replicator; Engineer | ✅ Done | Medium-high | 8 |
 | 06 | [Setup and variants](phase-06-setup-and-variants.md): lobby, first player, rematch, the optional learning variant; the epic's check | ⏳ Not started | Medium | 5 |
 | 07 | [Translations](phase-07-translations.md): EN, VI, FR | ⏳ Not started | Medium | 5 |
 | 08 | [Solo mode: The Machine](phase-08-solo-mode.md) (optional, only if wanted) | ⏸ On hold | Medium-high | 8 |

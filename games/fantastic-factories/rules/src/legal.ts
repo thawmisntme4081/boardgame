@@ -6,8 +6,8 @@ import { contractorOf } from './contractors';
 import { discardOwed } from './endRound';
 import type { MarketMove } from './market';
 import { checkMove, type FactoriesMove } from './moves';
-import { MEGA_FACTORY_DICE } from './powers';
-import { diceNeeded } from './recipes';
+import { MEGA_FACTORY_DICE, blackMarketSplits } from './powers';
+import { canBeCopied, diceNeeded, type ActivateMove } from './recipes';
 import { FOREMAN_ROLL } from './waiting';
 import {
   FLOORS,
@@ -80,15 +80,17 @@ function foremanCandidates(): FactoriesMove[] {
 
 /**
  * The activations of a card with a power. Temp Agency lists each die alone and all of them
- * together (any other set is legal too); Mega Factory only triples of one value.
+ * together (any other set is legal too); Mega Factory only triples of one value; Black Market
+ * every die with every hand card, and every split when the card costs more than 4.
  */
 function powerCandidates(
   card: BlueprintId,
   power: CardPower,
   player: PlayerState,
+  hand: readonly BlueprintId[],
   free: readonly number[],
-): FactoriesMove[] {
-  const activate = (dice: number[], value?: number): FactoriesMove => ({
+): ActivateMove[] {
+  const activate = (dice: number[], value?: number): ActivateMove => ({
     type: 'activate',
     card,
     dice,
@@ -114,7 +116,47 @@ function powerCandidates(
       );
       return triples.flatMap((dice) => DIE_VALUES.map((value) => activate(dice, value)));
     }
+    case 'black-market':
+      return free.flatMap((die) =>
+        hand.flatMap((discard) => {
+          const move = { ...activate([die]), discard: [discard] };
+          const splits = blackMarketSplits(discard);
+          return splits.length === 0 ? [move] : splits.map((split) => ({ ...move, split }));
+        }),
+      );
   }
+}
+
+/**
+ * The activations of `card` using `source`'s activation: the card's own, or the marketplace
+ * blueprint Replicator copies (then `copy` is added by the caller).
+ */
+function effectCandidates(
+  card: BlueprintId,
+  source: BlueprintId,
+  player: PlayerState,
+  hand: readonly BlueprintId[],
+  free: readonly number[],
+): ActivateMove[] {
+  const { recipe, power } = blueprintOf(source);
+  if (power) return powerCandidates(card, power, player, hand, free);
+  if (!recipe) return [];
+  const moves: ActivateMove[] = [];
+  recipe.forEach(({ dice, cost }, option) => {
+    const discards = combinations(hand, cost.discard ?? 0);
+    for (const chosen of combinations(free, diceNeeded(dice))) {
+      for (const discard of discards) {
+        moves.push({
+          type: 'activate',
+          card,
+          dice: chosen,
+          ...(discard.length > 0 && { discard }),
+          ...(recipe.length > 1 && { option }),
+        });
+      }
+    }
+  });
+  return moves;
 }
 
 function workCandidates(board: Board, seat: SeatId): FactoriesMove[] {
@@ -135,25 +177,16 @@ function workCandidates(board: Board, seat: SeatId): FactoriesMove[] {
     }
   }
   for (const built of player.compound) {
-    const { recipe, power } = blueprintOf(built.card);
     if (built.activated) continue;
-    if (power) {
-      moves.push(...powerCandidates(built.card, power, player, free));
+    if (!blueprintOf(built.card).copier) {
+      moves.push(...effectCandidates(built.card, built.card, player, hand, free));
       continue;
     }
-    if (!recipe) continue;
-    recipe.forEach(({ dice, cost }, option) => {
-      const discards = combinations(hand, cost.discard ?? 0);
-      for (const chosen of combinations(free, diceNeeded(dice))) {
-        for (const discard of discards) {
-          moves.push({
-            type: 'activate',
-            card: built.card,
-            dice: chosen,
-            ...(discard.length > 0 && { discard }),
-            ...(recipe.length > 1 && { option }),
-          });
-        }
+    // Replicator: each copyable marketplace blueprint, with that card's own activations.
+    board.marketplace.blueprints.forEach((source, copy) => {
+      if (!source || !canBeCopied(source)) return;
+      for (const move of effectCandidates(built.card, source, player, hand, free)) {
+        moves.push({ ...move, copy });
       }
     });
   }
