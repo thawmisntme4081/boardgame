@@ -15,7 +15,9 @@ function seatChange(before: SeatPresence, after: SeatPresence, seat: string): Pa
   const was = seatInfo(before, seat);
   const now = seatInfo(after, seat);
   if (was && !now) {
-    return { seat, kind: 'left', text: t('toast.partnerLeft', { name: was.name }) };
+    // A seat left out altogether is not on offer (the match is over): no invite screen follows.
+    const key = seat in after ? 'toast.partnerLeft' : 'toast.partnerLeftOver';
+    return { seat, kind: 'left', text: t(key, { name: was.name }) };
   }
   if (!was && now) {
     return { seat, kind: 'joined', text: t('toast.partnerJoined', { name: now.name }) };
@@ -39,7 +41,8 @@ export function partnerChanges(
   mySeat: string,
 ): PartnerChange[] {
   if (!before) return [];
-  return seatsOf(after)
+  // A seat left after a game drops out of the update altogether, so both updates name seats.
+  return [...new Set([...seatsOf(before), ...seatsOf(after)])]
     .filter((seat) => seat !== mySeat)
     .map((seat) => seatChange(before, after, seat))
     .filter((change) => change !== null);

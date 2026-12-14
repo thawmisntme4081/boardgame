@@ -72,6 +72,7 @@
     "inviteCopied": "Lien d’invitation copié",
     "shareText": "Rejoins ma partie",
     "partnerLeft": "{{name}} a quitté la partie. Partagez le code pour inviter quelqu’un d’autre.",
+    "partnerLeftOver": "{{name}} a quitté la partie.",
     "partnerJoined": "{{name}} a rejoint la partie.",
     "partnerOffline": "{{name}} a perdu la connexion. Son poste lui est gardé.",
     "partnerBack": "{{name}} est de retour."

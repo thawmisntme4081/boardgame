@@ -71,6 +71,7 @@
     "inviteCopied": "Đã sao chép đường dẫn mời",
     "shareText": "Vào chơi cùng mình nhé",
     "partnerLeft": "{{name}} đã rời ván. Chia sẻ mã để mời người khác.",
+    "partnerLeftOver": "{{name}} đã rời ván.",
     "partnerJoined": "{{name}} đã tham gia.",
     "partnerOffline": "{{name}} mất kết nối. Chỗ của họ vẫn được giữ.",
     "partnerBack": "{{name}} đã quay lại."

@@ -1,4 +1,5 @@
 // Fantastic Factories in the shell: the picker, the lobby's options and the waiting room.
+import { createGame, viewFor } from '@factories/rules';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -94,5 +95,21 @@ describe('Fantastic Factories in the shell', () => {
       await screen.findByRole('heading', { name: 'Waiting for a player to take the empty seat' }),
     ).toBeVisible();
     expect(screen.getByText('Players (2 of 3)')).toBeVisible();
+  });
+
+  it('keeps the board, not the invite screen, when a player left a finished game', async () => {
+    const seat = (name: string) => ({ name, online: true, creator: false });
+    const game = createGame({ seats: ['p1', 'p2', 'p3'], seed: 1, firstPlayer: 'p1' });
+    game.phase = 'over';
+    game.market = null;
+    usePlatform.setState({
+      session: { code: 'ABCD', game: 'fantastic-factories', token: 't', seat: 'p1', name: 'Ana' },
+      // What the server sends then: the seat given up is left out.
+      presence: { you: 'p1', p1: seat('Ana'), p3: seat('Cy') },
+      match: { matchId: 'ABCD-1', version: 9, seat: 'p1', view: viewFor(game, 'p1') },
+    });
+    await renderAt('/r/ABCD');
+    expect(await screen.findByRole('button', { name: 'Play again' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /^Waiting for/ })).toBeNull();
   });
 });

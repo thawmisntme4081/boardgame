@@ -72,6 +72,7 @@
     "inviteCopied": "Invite link copied",
     "shareText": "Join my game",
     "partnerLeft": "{{name}} left the game. Share the code to invite someone else.",
+    "partnerLeftOver": "{{name}} left the game.",
     "partnerJoined": "{{name}} joined the game.",
     "partnerOffline": "{{name}} lost connection. Their seat is kept for them.",
     "partnerBack": "{{name}} is back."

@@ -226,6 +226,37 @@ describe('the definition', () => {
     expect(setup(4, ['p1'], dealt())).toMatchObject({ phase: 'waiting', players: 4 });
   });
 
+  it('never deals to fewer players than are seated', () => {
+    const full = setup(2, ['p1', 'p2', 'p3']) as GameState;
+    expect(full.seats).toEqual(['p1', 'p2', 'p3']);
+    expect(setup(5, ['p1', 'p3'], setup(5, ['p1']))).toMatchObject({
+      phase: 'waiting',
+      players: 5,
+    });
+  });
+
+  it('deals the next game with its first player drawn anew from the seed', () => {
+    const previous = dealt();
+    const seats: SeatId[] = ['p1', 'p3', 'p4'];
+    const next = (seed: number) =>
+      fantasticFactories.setup({
+        config: { players: 4 },
+        seats,
+        host: 'p1',
+        seed,
+        previous,
+      }) as GameState;
+    const firsts = new Set<SeatId>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const game = next(seed);
+      expect(game.seats).toEqual(seats);
+      expect(game.market!.seat).toBe(game.firstPlayer);
+      firsts.add(game.firstPlayer);
+    }
+    expect([...firsts].sort()).toEqual(seats);
+    expect(next(9)).toEqual(next(9));
+  });
+
   it('names the market seat as the turn, then every seat at once', () => {
     let game = dealt();
     const first = game.market!.seat;

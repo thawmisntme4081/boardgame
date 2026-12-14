@@ -15,7 +15,7 @@ import {
   type SeatId,
   type Tool,
 } from '@factories/rules';
-import { seatInfo, type SeatPresence } from '@platform/ui/game';
+import { playerName, type SeatPresence } from '@platform/ui/game';
 import { t } from '../i18n';
 
 export const cardName = (card: BlueprintId): string => t(`cards.${kindOf(card)}`);
@@ -92,7 +92,7 @@ export function recipesText(card: BlueprintId): string {
   return t('compound.monument');
 }
 
-/** A seat's player by name, or "Seat 3" while it is empty (held for whoever takes it). */
+/** A seat's player by name (also after they left), or "Seat 3" if no name is known. */
 export function seatName(presence: SeatPresence | null, seat: SeatId): string {
-  return seatInfo(presence, seat)?.name ?? t('board.seat', { n: seat.slice(1) });
+  return playerName(presence, seat) ?? t('board.seat', { n: seat.slice(1) });
 }

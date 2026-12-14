@@ -1,4 +1,4 @@
-import type { Connection, SeatPresence } from '@platform/ui/game';
+import { forgetNames, rememberNames, type Connection, type SeatPresence } from '@platform/ui/game';
 import { create } from 'zustand';
 import { loadSession, type Session } from './session';
 
@@ -75,15 +75,19 @@ export const usePlatform = create<PlatformStore>()((set) => ({
     }),
   // Seats can change before the game starts: presence for a new seat waits for that seat's
   // view, so "you" and "your partner" never point at the same player for a moment.
-  setPresence: (presence) =>
+  setPresence: (presence) => {
+    rememberNames(presence);
     set((s) =>
       presence.you && s.match && presence.you !== s.match.seat
         ? { pendingPresence: presence }
         : { presence, pendingPresence: null },
-    ),
+    );
+  },
   setRematch: (rematch) => set({ rematch }),
   setSiteAccess: (siteAccess) => set({ siteAccess }),
   setAccount: (account) => set({ account }),
-  leave: () =>
-    set({ session: null, match: null, presence: null, pendingPresence: null, rematch: null }),
+  leave: () => {
+    forgetNames();
+    set({ session: null, match: null, presence: null, pendingPresence: null, rematch: null });
+  },
 }));

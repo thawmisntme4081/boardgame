@@ -275,4 +275,27 @@ describe('Fantastic Factories over sockets', () => {
     await synced([seats[0]!, di, seats[2]!], room);
     expect(latest(di)).toMatchObject({ phase: 'market', round: 2 });
   });
+
+  it('after a game, drops a leaver from presence and rematches those who stay', async () => {
+    const { seats, room, matchId } = await table(3);
+    const res = await fetch(`${server!.url}/__e2e/rooms/${room.code}/game`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phase: 'over', market: null }),
+    });
+    expect(res.ok).toBe(true);
+    await until(() => seats.every((s) => latest(s).phase === 'over'));
+
+    const [ana, ben, cy] = seats as [Seat, Seat, Seat];
+    expect(await send(ben.client, 'room:leave', {})).toEqual({ ok: true });
+    await until(() => [ana, cy].every((s) => !('p2' in s.presences.at(-1)!)));
+
+    for (const s of [ana, cy]) {
+      expect(await send(s.client, 'room:rematch', { matchId })).toEqual({ ok: true });
+    }
+    await until(() => [ana, cy].every((s) => s.views.at(-1)!.matchId !== matchId));
+    for (const s of [ana, cy]) {
+      expect(latest(s)).toMatchObject({ phase: 'market', round: 1, seats: ['p1', 'p3'] });
+    }
+  });
 });

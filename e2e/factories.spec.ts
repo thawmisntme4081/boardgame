@@ -372,14 +372,19 @@ async function expectScores(players: Player[]) {
   }
 }
 
+/** Everyone asks to play again, Ana first; the new game starts once the last one has. */
 async function playAgain(players: Player[]) {
-  const [ana, ben, cleo] = players.map((p) => p.page) as [Page, Page, Page];
+  const [ana, ...others] = players.map((p) => p.page) as [Page, ...Page[]];
   const matchId = players[0]!.matchId;
   await ana.getByRole('button', { name: 'Play again' }).click();
-  await expect(ben.getByText('Ana wants to play again.')).toBeVisible();
-  await ben.getByRole('button', { name: 'Play again' }).click();
-  await expect(ana.getByText('Waiting for Cleo.')).toBeVisible();
-  await cleo.getByRole('button', { name: 'Play again' }).click();
+  for (const [i, page] of others.entries()) {
+    await expect(page.getByText('Ana wants to play again.')).toBeVisible();
+    await page.getByRole('button', { name: 'Play again' }).click();
+    const waiting = players.slice(i + 2).map((p) => p.name);
+    if (waiting.length) {
+      await expect(ana.getByText(`Waiting for ${waiting.join(', ')}.`)).toBeVisible();
+    }
+  }
   for (const { page } of players) {
     await expect(page.getByText('Round 1', { exact: true })).toBeVisible();
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -927,6 +932,57 @@ test('the last round, with a seat taken over, ends in a shared place', async ({
   }
   await playAgain(players);
 });
+
+for (const count of [2, 5]) {
+  test(`a game of ${count} players ends from the last round and is played again`, async ({
+    browser,
+    request,
+  }, testInfo) => {
+    const { players, code } = await seat(browser, deviceOptions(testInfo.project.use), count);
+    const ana = players[0]!;
+    const seats = ana.view!.seats;
+
+    // The extra round is on: one market turn each, then "Done".
+    const player = (goods: number) => ({
+      metal: 1,
+      energy: 2,
+      goods,
+      compound: [],
+      dice: [],
+      done: false,
+    });
+    const before = ana.version;
+    await setGame(request, code, {
+      round: 2,
+      endTriggered: 1,
+      players: Object.fromEntries(seats.map((id, i) => [id, player(12 - i)])),
+    });
+    await synced(players, before + 1);
+    while (ana.view!.phase === 'market') await step(players);
+    for (const who of players) {
+      const version = who.version;
+      await done(who.page).click();
+      await synced(players, version + 1);
+    }
+    expect(ana.view!.phase).toBe('over');
+    await expectScores(players);
+
+    // Of five, the last one leaves: the others keep the scores, with the name, and play on.
+    const staying = count > 2 ? players.slice(0, -1) : players;
+    if (count > 2) {
+      const gone = players.at(-1)!;
+      await gone.page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+      await button(gone.page, 'Leave').click();
+      for (const { page } of staying) {
+        await expect(page.getByText(`${gone.name} left the game.`)).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Final scores' })).toContainText(gone.name);
+      }
+    }
+    await playAgain(staying);
+    for (const who of staying) expect(who.view!.seats).toEqual(seats.slice(0, staying.length));
+    for (const { errors } of players) expect(errors).toEqual([]);
+  });
+}
 
 test('the board of five players fits both desktop sizes without scrolling', async ({
   browser,

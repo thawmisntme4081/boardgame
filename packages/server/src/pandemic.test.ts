@@ -478,6 +478,16 @@ describe('Pandemic rematch with N players', () => {
     });
   });
 
+  it('leaves a seat given up after the game out of presence', () => {
+    const manager = rooms();
+    const { room } = table(manager, 3);
+    manager.leave('s1');
+    // Mid-game the held seat is on offer.
+    expect(manager.presence(room)).toMatchObject({ p2: null });
+    end(room);
+    expect(Object.keys(manager.presence(room))).toEqual(['p1', 'p3']);
+  });
+
   it('drops the offer of a player who leaves', () => {
     const manager = rooms();
     const { room } = table(manager, 3);

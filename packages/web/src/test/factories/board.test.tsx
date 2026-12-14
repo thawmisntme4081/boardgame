@@ -10,7 +10,13 @@ import {
   type TableView,
 } from '@factories/rules';
 import type { FactoriesMove } from '@factories/rules/definition';
-import type { PlatformApi, RematchState, SeatPresence } from '@platform/ui/game';
+import {
+  forgetNames,
+  rememberNames,
+  type PlatformApi,
+  type RematchState,
+  type SeatPresence,
+} from '@platform/ui/game';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -724,6 +730,22 @@ describe('game over', () => {
     expect(button('Play again')).toBeDisabled();
     await click(button('Not now'));
     expect(declineRematch).toHaveBeenCalled();
+  });
+
+  it('keeps a leaver’s name in the scores and waits only for those still seated', () => {
+    const left: SeatPresence = { you: 'p1', p1: presence.p1!, p3: presence.p3! };
+    rememberNames(presence);
+    render(
+      <factories.Board
+        view={view(over())}
+        presence={left}
+        connection="online"
+        rematch={{ by: 'p1', config: {}, accepted: ['p1'] }}
+      />,
+    );
+    expect(lines()[1]![0]).toBe('1.Ben12 points');
+    expect(screen.getByText('Waiting for Cy.')).toBeVisible();
+    forgetNames();
   });
 
   it('says who offered', () => {

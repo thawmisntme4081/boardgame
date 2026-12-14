@@ -80,7 +80,7 @@ export interface CreateGameOptions {
   /** The seated players (2 to 5), in table order. */
   seats: readonly SeatId[];
   seed: number;
-  /** Who starts; drawn at random when absent (the players' choice comes in phase 06). */
+  /** Who starts; drawn at random when absent, as every game the platform deals is. */
   firstPlayer?: SeatId;
 }
 

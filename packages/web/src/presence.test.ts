@@ -23,6 +23,17 @@ describe('partnerChange', () => {
     expect(partnerChange(pilotOnly, both(), 'pilot')?.text).toBe('Ben joined the game.');
   });
 
+  it('does not ask to invite anyone when a finished game drops the seat', () => {
+    const gone: Presence = { pilot: both().pilot! };
+    expect(partnerChange(both(), gone, 'pilot')).toEqual({
+      seat: 'copilot',
+      kind: 'left',
+      text: 'Ben left the game.',
+    });
+    // Taken again later (with the code): a join.
+    expect(partnerChange(gone, both(), 'pilot')?.text).toBe('Ben joined the game.');
+  });
+
   it('ignores the first presence, no change, and your own seat', () => {
     expect(partnerChange(null, both(false), 'pilot')).toBeNull();
     expect(partnerChange(both(), both(), 'pilot')).toBeNull();

@@ -1,4 +1,4 @@
-// The lobby's options: the number of players only (more options come in Fantastic Factories 06).
+// The lobby's options: the number of players only.
 // The platform page around it holds the name field and the "Create a game" button.
 import { MAX_PLAYERS, MIN_PLAYERS } from '@factories/rules';
 import type { FactoriesLobby } from '@factories/rules/definition';

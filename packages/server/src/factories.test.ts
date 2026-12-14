@@ -223,6 +223,65 @@ describe('five seats (task 2)', () => {
   });
 });
 
+describe('a seat given up after the game (Fantastic Factories 06)', () => {
+  /** A finished game for three, Ben (p2) gone before anyone asked to play again. */
+  function benLeft(seed?: () => number) {
+    const rooms = manager(seed && { seed });
+    const room = table(rooms, 3);
+    playOut(rooms, room);
+    rooms.leave('s1');
+    return { rooms, room, over: room.match.id };
+  }
+  const listed = (rooms: RoomManager, room: Room<FactoriesState>) =>
+    Object.keys(rooms.presence(any(room)));
+
+  it('is left out of presence, and those still seated can play again', () => {
+    const { rooms, room, over } = benLeft();
+    expect(listed(rooms, room)).toEqual(['p1', 'p3']);
+    expect(game(room).phase).toBe('over');
+
+    unwrap(rooms.requestRematch(any(room), over, 'p1'));
+    expect(room.match.id).toBe(over);
+    unwrap(rooms.requestRematch(any(room), over, 'p3'));
+    expect(room.match.previousId).toBe(over);
+    expect(game(room)).toMatchObject({ phase: 'market', round: 1, seats: ['p1', 'p3'] });
+    // The lobby's choice is kept, though the new game is for two.
+    expect(room.config).toEqual({ players: 3 });
+    expect(listed(rooms, room)).toEqual(['p1', 'p3']);
+    expect(rooms.join(room.code, 'Di', 's9')).toEqual({ ok: false, error: 'room-full' });
+  });
+
+  it('draws the first player of the rematch from the new seed', () => {
+    const firsts = new Set<SeatId>();
+    for (let start = 1; start <= 8; start++) {
+      let seed = start * 100;
+      const { rooms, room, over } = benLeft(() => seed++);
+      unwrap(rooms.requestRematch(any(room), over, 'p1'));
+      unwrap(rooms.requestRematch(any(room), over, 'p3'));
+      firsts.add(game(room).firstPlayer);
+    }
+    expect([...firsts].sort()).toEqual(['p1', 'p3']);
+  });
+
+  it('is listed again once someone takes it with the code', () => {
+    const { rooms, room, over } = benLeft();
+    expect(unwrap(rooms.join(room.code, 'Di', 's9')).player.seat).toBe('p2');
+    expect(listed(rooms, room)).toEqual(['p1', 'p2', 'p3']);
+    expect(room.match.id).toBe(over);
+  });
+
+  it('leaves a lone player waiting for the chosen number on a rematch', () => {
+    const { rooms, room, over } = benLeft();
+    rooms.leave('s2');
+    expect(listed(rooms, room)).toEqual(['p1']);
+    unwrap(rooms.requestRematch(any(room), over, 'p1'));
+    expect(room.game).toMatchObject({ phase: 'waiting', seated: ['p1'], players: 3 });
+    // A table waiting again offers its free seats.
+    expect(rooms.presence(any(room))).toMatchObject({ p2: null, p3: null });
+    expect(listed(rooms, room)).toEqual(['p1', 'p2', 'p3']);
+  });
+});
+
 describe('the competitive outcome (task 3)', () => {
   const expected = {
     kind: 'competitive',

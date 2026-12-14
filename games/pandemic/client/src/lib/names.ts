@@ -1,6 +1,6 @@
 import { pawnOwner, type CityId, type PawnId, type SeatId } from '@pandemic/rules';
 import type { SeatPresence } from '@platform/ui/game';
-import { seatInfo } from '@platform/ui/game';
+import { playerName } from '@platform/ui/game';
 import { t } from '../i18n';
 
 /** A city's short name in the current language (`cities.<id>`). */
@@ -23,7 +23,7 @@ export function labelLines(name: string): string[] {
 }
 
 export const seatName = (presence: SeatPresence | null, seat: SeatId): string =>
-  seatInfo(presence, seat)?.name ?? seat;
+  playerName(presence, seat) ?? seat;
 
 /** Is this pawn one of a Teacher's students (not the seat's own)? */
 export const isStudent = (pawn: PawnId): boolean => pawn !== pawnOwner(pawn);
