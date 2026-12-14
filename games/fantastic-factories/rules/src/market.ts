@@ -190,6 +190,7 @@ export function playMarketMove(state: GameState, seat: SeatId, move: MarketMove)
       const card = state.marketplace.blueprints[move.position] as BlueprintId;
       (state.hands[seat] as BlueprintId[]).push(card);
       state.marketplace.blueprints[move.position] = drawBlueprint(state);
+      player.drafted = 'took';
       endMarketTurn(state);
       return;
     }
@@ -218,10 +219,12 @@ export function playMarketMove(state: GameState, seat: SeatId, move: MarketMove)
       hireEffect(state, seat, contractor, move.opponent);
       state.contractorDiscard.push(contractor);
       state.marketplace.contractors[move.position] = drawContractor(state);
+      player.drafted = 'hired';
       endMarketTurn(state);
       return;
     }
     case 'pass':
+      player.drafted = 'passed';
       endMarketTurn(state);
       return;
   }

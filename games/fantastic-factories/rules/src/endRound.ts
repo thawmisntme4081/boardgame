@@ -27,13 +27,16 @@ export interface DoneDiscard {
 
 export type DoneMove = { type: 'done'; discard?: DoneDiscard };
 
+/** Metal and energy together, what `RESOURCE_LIMIT` applies to. */
+export const resourcesOf = (player: PlayerState): number => player.metal + player.energy;
+
 /** How much a player must give up at the end of the work phase. */
 export function discardOwed(
   player: PlayerState,
   hand: readonly BlueprintId[],
 ): { resources: number; cards: number } {
   return {
-    resources: Math.max(0, player.metal + player.energy - RESOURCE_LIMIT),
+    resources: Math.max(0, resourcesOf(player) - RESOURCE_LIMIT),
     cards: Math.max(0, hand.length - HAND_LIMIT),
   };
 }
@@ -73,7 +76,11 @@ function endWorkPhase(state: GameState): void {
     const player = state.players[seat] as PlayerState;
     player.dice = [];
     player.done = false;
-    for (const built of player.compound) built.activated = false;
+    delete player.drafted;
+    for (const built of player.compound) {
+      built.activated = false;
+      delete built.made;
+    }
   }
   state.round += 1;
   state.firstPlayer = nextSeat(state.seats, state.firstPlayer);

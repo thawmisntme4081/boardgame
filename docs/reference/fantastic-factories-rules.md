@@ -17,7 +17,7 @@ Written from the rulebook `docs/rulebooks/fantastic-factories.pdf` (Metafactory 
 | `build.ts` | `build`: tool, cost (`buildCost`, Megalith's discount), one per name (`checkBuildable`), `prestigeOf` (Beacon by build order) |
 | `recipes.ts` | The recipe engine: `activate` (`checkActivate`), `meetsCondition`, `diceNeeded`, `xOf`, `recipeOption` (`not-available-yet` for cards of later phases, `cannot-activate` for Monuments) |
 | `endRound.ts` | `done` with its discard to 12 resources and 10 cards (`checkDone`, `discardOwed`); the end of the work phase, the first player token, the next round |
-| `outcome.ts` | The end trigger (`noteEndTrigger`, `meetsEndTrigger`, `isLastRound`), `scoreOf`, `outcome(state)` (ranking with tie breaks and shared places, scores) |
+| `outcome.ts` | The end trigger (`noteEndTrigger`, `meetsEndTrigger`, `isLastRound`), `scoreOf`, `standingsOf` (the final lines with the tie break used), `outcome(state)` (ranking with tie breaks and shared places, scores) |
 | `moves.ts` | `FactoriesMove`, `checkMove` / `applyMove` (one entry for every move), `canActInView` (the client's copy of the checks, read from a view) |
 | `legal.ts` | `legalMoves` (every legal move of a seat, on a state or a view), `defaultDiscard`, `combinations` |
 | `views.ts` | `TableView`, `WaitingView`, `viewFor(state, viewer)` |

@@ -61,6 +61,15 @@ export function matchingBonus(values: readonly number[]): number {
 /** What one worker on `floor` gives without the bonus: blueprints, energy or metal. */
 const baseGain = (floor: Floor, value: number): number => (floor === 'generate' ? value : 1);
 
+/** What a floor's workers gave in all: each one's gain, plus the matching bonus. */
+export function floorGain(
+  floor: Floor,
+  values: readonly number[],
+): { total: number; bonus: number } {
+  const bonus = matchingBonus(values);
+  return { total: values.reduce((sum, value) => sum + baseGain(floor, value), bonus), bonus };
+}
+
 /** A player's own unplaced die `index`, or why it cannot be used. */
 export function checkDie(player: PlayerState, index: number): Check {
   const die = Number.isInteger(index) ? player.dice[index] : undefined;
@@ -90,10 +99,9 @@ export function checkPlaceHq(board: Board, seat: SeatId, move: PlaceHqMove): Che
 export function placeHq(state: GameState, seat: SeatId, move: PlaceHqMove): void {
   const player = state.players[seat] as PlayerState;
   const die = player.dice[move.die] as Die;
-  const before = matchingBonus(floorDice(player, move.floor));
+  const before = floorGain(move.floor, floorDice(player, move.floor)).total;
   die.place = { kind: 'hq', floor: move.floor };
-  const bonus = matchingBonus(floorDice(player, move.floor)) - before;
-  const gain = baseGain(move.floor, die.value) + bonus;
+  const gain = floorGain(move.floor, floorDice(player, move.floor)).total - before;
   if (move.floor === 'research') drawInto(state, seat, gain);
   else if (move.floor === 'generate') player.energy += gain;
   else player.metal += gain;

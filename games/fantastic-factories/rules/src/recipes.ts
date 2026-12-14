@@ -6,6 +6,7 @@ import {
   type Amount,
   type BlueprintId,
   type DiceCondition,
+  type RecipeGain,
   type RecipeOption,
 } from './cards';
 import { drawInto } from './setup';
@@ -17,6 +18,7 @@ import {
   type Check,
   type Die,
   type GameState,
+  type Made,
   type PlayerState,
   type SeatId,
 } from './types';
@@ -127,10 +129,24 @@ export function activate(state: GameState, seat: SeatId, move: ActivateMove): vo
     hand.splice(hand.indexOf(card), 1);
     state.blueprintDiscard.push(card);
   }
-  player.goods += amount(recipe.gain.goods, x);
-  player.metal += amount(recipe.gain.metal, x);
-  player.energy += amount(recipe.gain.energy, x);
-  drawInto(state, seat, amount(recipe.gain.draw, x));
+  const made = madeBy(recipe.gain, x);
+  player.goods += made.goods ?? 0;
+  player.metal += made.metal ?? 0;
+  player.energy += made.energy ?? 0;
+  drawInto(state, seat, made.draw ?? 0);
   const built = player.compound.find((entry) => entry.card === move.card);
-  if (built) built.activated = true;
+  if (built) {
+    built.activated = true;
+    built.made = made;
+  }
+}
+
+/** A recipe's gain with X resolved, keeping only what is above 0. */
+export function madeBy(gain: RecipeGain, x: number): Made {
+  const made: Made = {};
+  for (const key of ['goods', 'metal', 'energy', 'draw'] as const) {
+    const value = amount(gain[key], x);
+    if (value > 0) made[key] = value;
+  }
+  return made;
 }

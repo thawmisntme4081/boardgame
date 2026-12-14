@@ -1,93 +1,47 @@
-// The plain board of Fantastic Factories 02: everything as lists, text and buttons, every button
-// enabled by the shared `canActInView`. The real board comes in Fantastic Factories 03.
-import { isLastRound, type FactoriesView } from '@factories/rules';
-import { Button } from '@platform/ui/components/button';
+// The board: the top bar, then the main column (marketplace or Headquarters by phase, compound,
+// hand) and the opponents column. Every button is enabled by the shared `canActInView`. Desktop
+// only: it fits 1440x840 and, tighter below 1440px, 1280x800 (the work phase may scroll while
+// the marketplace is shown).
+import type { FactoriesView } from '@factories/rules';
 import type { BoardProps } from '@platform/ui/game';
-import { useTranslation } from 'react-i18next';
 import { Compound } from './components/Compound';
-import { DonePanel } from './components/DonePanel';
 import { GameOver } from './components/GameOver';
 import { Hand } from './components/Hand';
 import { Headquarters } from './components/Headquarters';
-import { Marketplace } from './components/Marketplace';
+import { Marketplace, MarketplaceRow } from './components/Marketplace';
 import { Players } from './components/Players';
-import { seatName } from './lib/text';
-import { platform } from './platform';
+import { TopBar } from './components/TopBar';
+import { WorkPanel } from './components/WorkPanel';
+import { useFactories } from './store';
 
 export function Board({ view, presence, rematch }: BoardProps<FactoriesView>) {
-  const { t } = useTranslation('fantastic-factories');
+  const marketShown = useFactories((s) => s.marketShown);
   // The last seat can be taken a moment before the game is dealt: nothing to show yet.
   if (view.phase === 'waiting') return null;
   const { you } = view;
-  const status =
-    view.phase === 'market' && view.market
-      ? view.market.seat === you
-        ? t('board.yourMarketTurn')
-        : t('board.marketTurn', { name: seatName(presence, view.market.seat) })
-      : view.phase === 'work'
-        ? t('board.workPhase')
-        : '';
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-3 overflow-auto p-3">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <h1 className="text-lg font-semibold">{t('board.title')}</h1>
-        <span>{t('board.round', { round: view.round })}</span>
-        <span>{t(`board.phase.${view.phase}`)}</span>
-        <span>{t('board.firstPlayer', { name: seatName(presence, view.firstPlayer) })}</span>
-        <span className="text-muted-foreground">
-          {t('board.decks', {
-            blueprints: view.blueprintDeckSize,
-            contractors: view.contractorDeckSize,
-          })}
-        </span>
-        <span className="text-muted-foreground">
-          {t('board.discards', {
-            blueprints: view.blueprintDiscard.length,
-            contractors: view.contractorDiscard.length,
-          })}
-        </span>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="ml-auto"
-          onClick={() => void platform().leave()}
-        >
-          {t('board.leave')}
-        </Button>
-      </header>
-      {status && (
-        <p role="status" className="text-sm font-medium">
-          {status}
-        </p>
-      )}
-      {view.endTriggered !== null && view.phase !== 'over' && (
-        <p className="text-sm">
-          {isLastRound(view)
-            ? t('board.lastRound')
-            : t('board.endTriggered', {
-                round: view.endTriggered,
-                last: view.endTriggered + 1,
-              })}
-        </p>
-      )}
-      {view.phase === 'over' && <GameOver view={view} presence={presence} rematch={rematch} />}
-      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
-        <div className="flex flex-col gap-3">
-          {view.phase === 'market' && <Marketplace view={view} presence={presence} />}
-          {view.phase === 'work' && you && (
-            <>
-              <Headquarters view={view} you={you} />
-              <DonePanel view={view} you={you} />
-            </>
-          )}
-          {you && <Compound view={view} you={you} />}
-          {you && <Hand view={view} you={you} />}
-        </div>
-        <div className="flex flex-col gap-3">
+    <div className="min-h-dvh w-full bg-[#d3dae2] text-ff-ink">
+      <main className="mx-auto flex w-full max-w-360 flex-col gap-2.5 px-4 py-3 max-[1439px]:py-2">
+        <TopBar view={view} presence={presence} />
+        {view.phase === 'over' && <GameOver view={view} presence={presence} rematch={rematch} />}
+        <div className="grid grid-cols-[minmax(0,1fr)_282px] gap-3 min-[1440px]:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-2.5">
+            {view.phase === 'market' && <Marketplace view={view} presence={presence} />}
+            {view.phase === 'work' && you && (
+              <>
+                <div className="flex gap-2.5">
+                  <Headquarters view={view} you={you} />
+                  <WorkPanel view={view} you={you} />
+                </div>
+                {marketShown && <MarketplaceRow view={view} />}
+              </>
+            )}
+            {you && <Compound view={view} you={you} />}
+            {you && <Hand view={view} you={you} />}
+          </div>
           <Players view={view} presence={presence} />
-          {view.phase !== 'market' && <Marketplace view={view} presence={presence} />}
         </div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

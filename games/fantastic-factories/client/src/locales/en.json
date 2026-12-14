@@ -10,63 +10,88 @@
     "title": "Fantastic Factories",
     "round": "Round {{round}}",
     "phase": {
-      "market": "Market phase",
-      "work": "Work phase",
       "over": "Game over"
     },
     "firstPlayer": "First player: {{name}}",
-    "marketTurn": "{{name}} drafts a card.",
-    "yourMarketTurn": "Your turn: take a blueprint or hire a contractor.",
-    "workPhase": "Everyone works at once: place your dice, build, activate, then press Done.",
-    "endTriggered": "The end was triggered in round {{round}}: the game ends after round {{last}}.",
+    "marketTurn": "{{name}} is choosing a card.",
+    "yourMarketTurn": "Your turn: take one blueprint or hire one contractor.",
+    "workPhase": "Everyone works at the same time.",
+    "endTriggered": "The game ends after round {{last}}.",
     "lastRound": "This is the last round.",
-    "decks": "Blueprint deck: {{blueprints}} · Contractor deck: {{contractors}}",
-    "discards": "Discarded: {{blueprints}} blueprints, {{contractors}} contractors",
     "seat": "Seat {{n}}",
-    "you": "(you)",
     "leave": "Leave",
-    "choose": "Choose…",
-    "none": "None"
+    "stillWorking": "Still working: {{names}}.",
+    "phases": "Phases",
+    "phaseName": {
+      "market": "Market",
+      "work": "Work"
+    },
+    "endsAt": "Ends at {{goods}} goods or {{built}} built"
   },
   "market": {
     "title": "Marketplace",
     "blueprints": "Blueprints",
     "contractors": "Contractors",
     "empty": "Empty",
-    "take": "Take",
-    "hire": "Hire",
-    "needs": "Hire with a {{tool}} blueprint",
-    "extraCost": "+{{count}} energy",
-    "discard": "Blueprint to discard",
-    "opponent": "Opponent who gets the share",
+    "deck": "Deck {{count}},",
+    "discardCount": "discard {{count}}",
+    "discardedBlueprints": "Discarded blueprints ({{count}})",
+    "discardedContractors": "Discarded contractors ({{count}})",
+    "newRow": "New row for 1",
+    "newRowHint": "Discard this row and deal 4 new cards. Pay with:",
+    "payMetal": "1 metal",
+    "payEnergy": "1 energy",
     "refresh": {
       "blueprints-metal": "Refresh blueprints (1 metal)",
       "blueprints-energy": "Refresh blueprints (1 energy)",
       "contractors-metal": "Refresh contractors (1 metal)",
       "contractors-energy": "Refresh contractors (1 energy)"
     },
-    "pass": "Pass"
+    "take": "Take",
+    "hire": "Hire",
+    "pass": "Pass",
+    "choosing": "{{name}} is choosing.",
+    "pickSomething": "Pick a blueprint to take or a contractor to hire.",
+    "mustPass": "There is nothing to take or hire.",
+    "takeCard": "Take {{name}} into your hand, free.",
+    "pickPayment": "Hire the {{name}}: pick a {{tool}} card in your hand to discard.",
+    "pickOpponent": "Discard {{card}}. Who gets the opponent's share?",
+    "ready": "Discard {{card}} to hire the {{name}}.",
+    "alsoPay_one": "You also pay {{count}} energy.",
+    "alsoPay_other": "You also pay {{count}} energy.",
+    "opponent": "Opponent who gets the share",
+    "contractorLabel": "{{name}}: {{text}} Hired with a {{tool}} blueprint.",
+    "extraCost": "+{{count}} energy"
   },
   "hand": {
     "title": "Your hand ({{count}})",
+    "heading": "Your hand",
     "empty": "No blueprints in hand.",
-    "build": "Build",
-    "buildCard": "Card to build",
-    "buildDiscard": "Blueprint to discard (same tool)"
+    "count": "{{count}} of {{limit}} cards.",
+    "dimmed": "Dimmed cards cannot be built now.",
+    "onlyTool": "Only {{tool}} cards can pay for the {{name}}.",
+    "pickActivateDiscard_one": "{{name}} discards {{count}} card: pick it.",
+    "pickActivateDiscard_other": "{{name}} discards {{count}} cards: pick them.",
+    "pickDiscard": "Build {{name}}: {{cost}}. Now pick another {{tool}} card to discard.",
+    "cost": {
+      "both": "pays {{metal}} metal and {{energy}} energy",
+      "metal": "pays {{metal}} metal",
+      "energy": "pays {{energy}} energy",
+      "free": "costs nothing"
+    }
   },
   "hq": {
     "title": "Headquarters",
-    "research": "Research (any die): draw 1 blueprint",
-    "generate": "Generate (1–3): energy equal to the die",
-    "mine": "Mine (4–6): 1 metal",
-    "workers": "Workers: {{values}}",
+    "banner": "Your headquarters",
+    "anyDie": "Any die",
+    "match": "Match +{{count}}",
     "place": "Place die {{n}} ({{value}})"
   },
   "dice": {
     "title": "Your dice",
     "free": "Die {{n}}: {{value}}",
-    "placed": "Die {{n}}: {{value}}, on {{place}}",
-    "option": "Die {{n}} ({{value}})"
+    "option": "Die {{n}} ({{value}})",
+    "none": "All your dice are placed."
   },
   "compound": {
     "title": "Your compound",
@@ -76,26 +101,48 @@
     "monument": "Monument: no recipe",
     "notYet": "Cannot be activated yet",
     "recipe": "Recipe",
-    "die": "Die {{n}}",
-    "discard": "Discard {{n}}"
+    "built": "{{count}} of {{limit}} built",
+    "made": "Made:",
+    "cancel": "Cancel",
+    "addDice_one": "Activate {{name}}: put {{count}} more die on it.",
+    "addDice_other": "Activate {{name}}: put {{count}} more dice on it.",
+    "pickDiscards_one": "Activate {{name}}: pick {{count}} card in your hand to discard.",
+    "pickDiscards_other": "Activate {{name}}: pick {{count}} cards in your hand to discard.",
+    "chooseRecipe": "Activate {{name}}: choose what it makes.",
+    "ready": "Ready to activate {{name}}."
   },
   "done": {
     "button": "Done",
-    "waiting": "You are done. Waiting for the others.",
-    "owed": "Over the limits: discard {{resources}} metal or energy and {{cards}} cards.",
+    "leave_one": "Done, leave {{count}} die",
+    "leave_other": "Done, leave {{count}} dice",
+    "waitingShort": "Waiting",
+    "title": "Discard before you finish",
+    "limits": "You keep at most {{resources}} metal and energy together, and {{cards}} cards.",
+    "resources": "Metal and energy to discard: {{picked}} of {{owed}}",
+    "cards": "Cards to discard: {{picked}} of {{owed}}",
     "metal": "Metal to discard",
     "energy": "Energy to discard",
-    "cards": "Cards to discard"
+    "less": {
+      "metal": "Discard less metal",
+      "energy": "Discard less energy"
+    },
+    "more": {
+      "metal": "Discard more metal",
+      "energy": "Discard more energy"
+    },
+    "confirm": "Discard and finish"
   },
   "players": {
     "title": "Players",
-    "line": "{{metal}} metal · {{energy}} energy · {{goods}} goods · {{cards}} cards in hand · score {{score}}",
-    "compound": "Compound: {{cards}}",
-    "dice": "Dice: {{dice}}",
-    "done": "done",
-    "working": "working",
-    "turn": "drafting",
-    "activatedMark": "{{name}} (activated)"
+    "dice": "Dice",
+    "compound": "Compound",
+    "hand": "cards in hand",
+    "done": "Done",
+    "working": "Working",
+    "waiting": "Waiting",
+    "took": "Took a card",
+    "hired": "Hired",
+    "passed": "Passed"
   },
   "card": {
     "line": "{{name}} · {{type}} · {{tool}} · costs {{metal}} metal, {{energy}} energy · {{prestige}} prestige",
@@ -179,12 +226,19 @@
   },
   "gameOver": {
     "title": "Final scores",
-    "place": "{{place}}. {{names}}: {{score}} points",
-    "shared": "Shared place",
     "playAgain": "Play again",
     "offered": "{{name}} wants to play again.",
     "waitingFor": "Waiting for {{names}}.",
-    "notNow": "Not now"
+    "notNow": "Not now",
+    "points_one": "{{count}} point",
+    "points_other": "{{count}} points",
+    "parts": "{{goods}} goods + {{prestige}} prestige",
+    "tieBreak": {
+      "metal": "Tie broken by metal: {{metal}}",
+      "energy": "Tie broken by energy: {{energy}}",
+      "cards": "Tie broken by blueprints in hand: {{cards}}",
+      "shared": "Shared place"
+    }
   },
   "errors": {
     "already-activated": "That card was already activated this round.",
@@ -221,5 +275,119 @@
     "wrong-phase": "Not in this phase.",
     "wrong-tool": "The blueprint must have the right tool.",
     "wrong-value": "That die cannot go on that floor."
+  },
+  "art": {
+    "metal": "metal",
+    "energy": "energy",
+    "goods": "goods",
+    "blueprint": "blueprint",
+    "prestige": "prestige",
+    "contractor": "contractor",
+    "tool": "{{tool}} tool",
+    "buildCost": "Build cost",
+    "gives": "gives",
+    "discard": "discard",
+    "energyToPay": "energy to pay",
+    "dieSpace": "die space: {{condition}}",
+    "die": "{{color}} die showing {{value}}",
+    "dieColors": {
+      "red": "Red",
+      "blue": "Blue",
+      "green": "Green",
+      "purple": "Purple",
+      "yellow": "Yellow",
+      "white": "White"
+    },
+    "placeDie": "Place die",
+    "used": "Used",
+    "words": {
+      "flip": "Flip a die",
+      "minusOne": "Die -1",
+      "plusOne": "Die +1",
+      "reroll": "Reroll dice",
+      "gainGood": "Gain a good",
+      "copyCard": "Copy a card",
+      "buildCard": "Build a card"
+    },
+    "notes": {
+      "extraDie": "Extra die, any value",
+      "buildCostUpTo": "Its build cost, up to 4",
+      "oppositeSide": "To its opposite side",
+      "anyNumber": "Any number of them",
+      "extraDieRound": "Extra die this round",
+      "oncePerRound": "Once per round",
+      "fromMarket": "From the marketplace",
+      "rollExtra": "Roll an extra die",
+      "sum": "Dice total {{min}} or more",
+      "choice": "{{values}} gives {{amount}}",
+      "beacon": "Worth 2, then 3, 4 and 5 for each one you build",
+      "megalith": "1 metal less for each Monument you have",
+      "multiple": "You may build more than one"
+    }
+  },
+  "contractorText": {
+    "architect": "Draw 3 blueprints. Pick an opponent to draw 1.",
+    "electrician": "Gain 5 energy. Pick an opponent to gain 2.",
+    "engineer": "Reveal a blueprint and build it for free.",
+    "foreman": "Next work phase, choose up to 4 dice values.",
+    "hired-hands": "Roll 2 extra dice next work phase.",
+    "investor": "Reveal a blueprint. Gain its build cost.",
+    "miner": "Gain 3 metal. Pick an opponent to gain 1.",
+    "specialist": "Take an extra die of any value next work phase."
+  },
+  "work": {
+    "panel": "Your dice and resources",
+    "showMarket": "Show marketplace",
+    "hideMarket": "Hide marketplace",
+    "score": "Score {{score}}, with {{goods}} goods and {{prestige}} prestige",
+    "gained": "You gained {{list}}.",
+    "gain": {
+      "goods_one": "{{count}} good",
+      "goods_other": "{{count}} goods",
+      "metal_one": "{{count}} metal",
+      "metal_other": "{{count}} metal",
+      "energy_one": "{{count}} energy",
+      "energy_other": "{{count}} energy",
+      "cards_one": "{{count}} blueprint",
+      "cards_other": "{{count}} blueprints"
+    },
+    "next": {
+      "place": "Pick a die, then a room or a lit card.",
+      "finish": "Build, activate or press Done.",
+      "waiting": "You are done. Waiting for the others."
+    }
+  },
+  "resources": {
+    "title": "Your resources",
+    "kept": "{{count}} of {{limit}} kept",
+    "endReached": "end triggered"
+  },
+  "rules": {
+    "button": "Rules",
+    "title": "Rules in short",
+    "goal": {
+      "title": "Goal",
+      "text": "Build a factory in your compound and manufacture goods. Your score is your goods plus the prestige of your cards."
+    },
+    "market": {
+      "title": "1. Market",
+      "text": "In turn, from the first player: take one blueprint for free, or hire one contractor by discarding a blueprint with the tool shown above it. Before that you may pay 1 metal or 1 energy to replace a row."
+    },
+    "work": {
+      "title": "2. Work",
+      "text": "Everyone rolls 4 dice and works at once. Build a card by discarding another blueprint with the same tool and paying its metal and energy. Activate each card of your compound at most once per round."
+    },
+    "headquarters": {
+      "title": "Headquarters",
+      "text": "Three dice per room. Research (any die) draws a blueprint, Generate (1-3) gives energy equal to the die, Mine (4-6) gives 1 metal. Two equal dice in a room give 1 extra, three give 2 extra."
+    },
+    "done": {
+      "title": "End of the round",
+      "text": "Press Done when you have finished; unplaced dice are lost. Keep at most {{resources}} metal and energy together and {{cards}} cards. The first player then changes."
+    },
+    "end": {
+      "title": "End of the game",
+      "text": "Once a player has {{goods}} goods or {{built}} cards built, finish the round and play one more. The highest score wins. Ties: most metal, then energy, then blueprints in hand; else the place is shared."
+    }
   }
 }

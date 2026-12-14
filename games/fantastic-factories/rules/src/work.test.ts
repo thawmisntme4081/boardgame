@@ -1,8 +1,8 @@
 // The Headquarters and the matching bonus (rulebook pages 5–6).
 import { describe, expect, it } from 'vitest';
 import { hand, newGame, play, player, toWork, why } from './test-utils';
-import type { Floor, GameState } from './types';
-import { FLOOR_VALUES, matchingBonus, startWork } from './work';
+import { FLOORS, type Floor, type GameState } from './types';
+import { floorGain, FLOOR_VALUES, matchingBonus, startWork } from './work';
 
 /** p1 places its dice in order, die `i` on `floors[i]`. */
 function place(values: number[], floors: Floor[]) {
@@ -18,6 +18,24 @@ function place(values: number[], floors: Floor[]) {
     state,
   };
 }
+
+describe('floorGain', () => {
+  it('gives nothing for an empty room', () => {
+    for (const floor of FLOORS) expect(floorGain(floor, [])).toEqual({ total: 0, bonus: 0 });
+  });
+
+  it('adds the die’s value in Generate, and 1 per worker in Research and the Mine', () => {
+    expect(floorGain('research', [2, 5])).toEqual({ total: 2, bonus: 0 });
+    expect(floorGain('generate', [1, 3])).toEqual({ total: 4, bonus: 0 });
+    expect(floorGain('mine', [4, 6])).toEqual({ total: 2, bonus: 0 });
+  });
+
+  it('includes the matching bonus', () => {
+    expect(floorGain('generate', [3, 3])).toEqual({ total: 7, bonus: 1 });
+    expect(floorGain('mine', [5, 5, 5])).toEqual({ total: 5, bonus: 2 });
+    expect(floorGain('research', [2, 6, 2])).toEqual({ total: 4, bonus: 1 });
+  });
+});
 
 describe('the rulebook examples (page 6)', () => {
   it('yellow: 1 blueprint, 3 energy, 3 metal', () => {

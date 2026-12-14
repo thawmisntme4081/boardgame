@@ -3,16 +3,17 @@
 import {
   blueprintOf,
   contractorKindOf,
+  contractorOf,
   kindOf,
   type Amount,
   type BlueprintId,
   type ContractorId,
   type DiceCondition,
-  type DiePlace,
   type RecipeCost,
   type RecipeGain,
   type RecipeOption,
   type SeatId,
+  type Tool,
 } from '@factories/rules';
 import { seatInfo, type SeatPresence } from '@platform/ui/game';
 import { t } from '../i18n';
@@ -21,6 +22,17 @@ export const cardName = (card: BlueprintId): string => t(`cards.${kindOf(card)}`
 
 export const contractorName = (card: ContractorId): string =>
   t(`contractors.${contractorKindOf(card)}`);
+
+/** A contractor space in words: name, effect, the tool to hire with and any energy to pay. */
+export function contractorLabel(card: ContractorId, tool: Tool): string {
+  const { energy } = contractorOf(card);
+  const label = t('market.contractorLabel', {
+    name: contractorName(card),
+    text: t(`contractorText.${contractorKindOf(card)}`),
+    tool: t(`tools.${tool}`),
+  });
+  return energy > 0 ? `${label} ${t('market.extraCost', { count: energy })}` : label;
+}
 
 /** A blueprint's name, type, tool, cost and prestige. */
 export function cardLine(card: BlueprintId): string {
@@ -67,16 +79,15 @@ export function recipeText(option: RecipeOption): string {
   return t('recipe.line', { cost, gain: amounts(option.gain).join(', ') });
 }
 
+/** What one recipe gives, in words ("4 metal"). */
+export const gainText = (option: RecipeOption): string => amounts(option.gain).join(', ');
+
 /** A card's recipes, one after the other, or why it has none. */
 export function recipesText(card: BlueprintId): string {
   const data = blueprintOf(card);
   if (data.recipe) return data.recipe.map(recipeText).join(' / ');
   return data.type === 'monument' ? t('compound.monument') : t('compound.notYet');
 }
-
-/** Where a die went: a floor or a card. */
-export const placeText = (place: DiePlace): string =>
-  place.kind === 'hq' ? t(`places.${place.floor}`) : cardName(place.card);
 
 /** A seat's player by name, or "Seat 3" while it is empty (held for whoever takes it). */
 export function seatName(presence: SeatPresence | null, seat: SeatId): string {

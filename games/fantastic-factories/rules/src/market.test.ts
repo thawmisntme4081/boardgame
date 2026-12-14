@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BLUEPRINT_IDS, blueprintOf } from './cards';
 import type { ContractorId } from './contractors';
 import { hasMarketChoice } from './market';
 import {
@@ -244,5 +245,46 @@ describe('passing', () => {
     expect(why(state, 'p1', hire())).toBe('ok');
     expect(hasMarketChoice(state, 'p1')).toBe(true);
     expect(why(state, 'p1', { type: 'pass' })).toBe('must-choose');
+  });
+});
+
+describe('what a player did on the market turn (PlayerState.drafted)', () => {
+  it('is absent until the turn is played, then says took, hired or passed', () => {
+    let state = newGame(3);
+    for (const seat of state.seats) expect(player(state, seat).drafted).toBeUndefined();
+
+    state = play(state, 'p1', { type: 'take-blueprint', position: 0 });
+    expect(player(state, 'p1').drafted).toBe('took');
+    expect(player(state, 'p2').drafted).toBeUndefined();
+
+    setContractor(state, 0, 'miner-1');
+    const tool = state.tools[0]!;
+    const paid = BLUEPRINT_IDS.find((card) => blueprintOf(card).tool === tool)!;
+    setHand(state, 'p2', [paid]);
+    state = play(state, 'p2', {
+      type: 'hire',
+      position: 0,
+      discard: paid,
+      opponent: 'p3',
+    });
+    expect(player(state, 'p2').drafted).toBe('hired');
+
+    state.marketplace.blueprints = state.marketplace.blueprints.map(() => null);
+    state.marketplace.contractors = state.marketplace.contractors.map(() => null);
+    state = play(state, 'p3', { type: 'pass' });
+    expect(player(state, 'p3').drafted).toBe('passed');
+    expect(state.phase).toBe('work');
+  });
+
+  it('is not set by a refresh, stays in the work phase and is cleared with the round', () => {
+    let state = newGame();
+    state = play(state, 'p1', { type: 'refresh-row', row: 'blueprints', pay: 'energy' });
+    expect(player(state).drafted).toBeUndefined();
+    state = play(state, 'p1', { type: 'take-blueprint', position: 0 });
+    state = play(state, 'p2', { type: 'take-blueprint', position: 0 });
+    expect(state.phase).toBe('work');
+    expect(player(state).drafted).toBe('took');
+    for (const seat of state.seats) state = play(state, seat, { type: 'done' });
+    for (const seat of state.seats) expect('drafted' in player(state, seat)).toBe(false);
   });
 });

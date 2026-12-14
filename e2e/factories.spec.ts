@@ -1,7 +1,10 @@
-// Fantastic Factories with three players: a whole basic game through the board's buttons and
-// selects, and the end of a game (with a seat taken over) from a prepared position.
+// Fantastic Factories on its board (desktop only): a round of three players from a prepared
+// position, a whole basic game, the end of a game with a seat taken over, and the board's fit
+// on the two desktop sizes of the design.
 import {
+  BLUEPRINT_IDS,
   blueprintOf,
+  contractorKindOf,
   kindOf,
   legalMoves,
   scoreOf,
@@ -14,9 +17,9 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import en from '../games/fantastic-factories/client/src/locales/en.json' with { type: 'json' };
 import { deviceOptions, setGame } from './helpers';
 
-test.skip(({ isMobile }) => isMobile, 'desktop only until Fantastic Factories 03');
+test.skip(({ isMobile }) => isMobile, 'Fantastic Factories is desktop only');
 
-const NAMES = ['Ana', 'Ben', 'Cleo'] as const;
+const NAMES = ['Ana', 'Ben', 'Cleo', 'Dan', 'Eve'] as const;
 
 /** A player's page and the newest view the server sent it (read off its WebSocket). */
 interface Player {
@@ -52,17 +55,19 @@ async function newPlayer(
   return player;
 }
 
-/** Ana creates a 3-player game; Ben and Cleo join through the invite link. */
-async function seatThree(browser: Browser, device: ReturnType<typeof deviceOptions>) {
+/** Ana creates a game for `count` players; the others join through the invite link. */
+async function seat(browser: Browser, device: ReturnType<typeof deviceOptions>, count = 3) {
   const players: Player[] = [];
-  for (const name of NAMES) players.push(await newPlayer(browser, device, name));
-  const [ana, ...others] = players as [Player, Player, Player];
+  for (const name of NAMES.slice(0, count)) players.push(await newPlayer(browser, device, name));
+  const [ana, ...others] = players as [Player, ...Player[]];
 
   await ana.page.goto('/play/fantastic-factories');
   await ana.page.getByLabel('Your name').fill('Ana');
-  await ana.page.getByRole('radio', { name: '3' }).click();
+  await ana.page.getByRole('radio', { name: String(count) }).click();
   await ana.page.getByRole('button', { name: 'Create a game' }).click();
-  await expect(ana.page.getByRole('heading', { name: /Waiting for 2 more/ })).toBeVisible();
+  await expect(
+    ana.page.getByRole('heading', { name: new RegExp(`Waiting for ${count - 1} more`) }),
+  ).toBeVisible();
   const code = (await ana.page.getByLabel(/^Game code/).textContent())!.trim();
 
   for (const other of others) {
@@ -70,85 +75,102 @@ async function seatThree(browser: Browser, device: ReturnType<typeof deviceOptio
     await other.page.getByLabel('Your name').fill(other.name);
     await other.page.getByRole('button', { name: 'Join' }).click();
   }
-  for (const { page } of players) {
-    await expect(page.getByRole('region', { name: 'Marketplace' })).toBeVisible();
+  for (const player of players) {
+    await expect(region(player.page, 'Marketplace')).toBeVisible();
+    await expect.poll(() => player.view?.you).toBeTruthy();
   }
   return { players, code };
 }
 
 const region = (page: Page, name: string | RegExp) => page.getByRole('region', { name });
 const cardName = (card: BlueprintId) => en.cards[kindOf(card)];
-const select = (page: Page, name: string) => page.getByRole('combobox', { name, exact: true });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const market = (page: Page) => region(page, 'Marketplace');
+/** A card of the marketplace: row 0 is the blueprints, row 1 the contractors. */
+const space = (page: Page, row: number, position: number) =>
+  market(page).getByRole('list').nth(row).getByRole('listitem').nth(position).getByRole('button');
+/** A card of the player's hand, by its place (two copies of a card look the same). */
+const handCard = (page: Page, view: TableView, card: BlueprintId) =>
+  region(page, /^Your hand/)
+    .getByRole('listitem')
+    .nth(view.hands[view.you!]!.indexOf(card))
+    .getByRole('button');
+const compoundCard = (page: Page, card: BlueprintId) =>
+  region(page, 'Your compound').getByRole('button', {
+    name: new RegExp(`^${cardName(card)} · `),
+  });
+const trayDie = (page: Page, view: TableView, die: number) =>
+  button(page, `Die ${die + 1}: ${view.players[view.you!]!.dice[die]!.value}`);
+const done = (page: Page) => page.getByRole('button', { name: /^Done/ });
 
 /** Makes `move` with the board's own controls. */
 async function play(page: Page, view: TableView, move: FactoriesMove): Promise<void> {
-  const market = () => region(page, 'Marketplace');
   switch (move.type) {
     case 'take-blueprint':
-      await market()
-        .getByRole('list')
-        .first()
-        .getByRole('listitem')
-        .nth(move.position)
-        .getByRole('button')
+      await space(page, 0, move.position).click();
+      await market(page)
+        .getByRole('button', { name: /^Take / })
         .click();
       return;
     case 'refresh-row':
-      await market()
-        .getByRole('button', { name: `Refresh ${move.row} (1 ${move.pay})` })
+      await button(page, 'New row for 1')
+        .nth(move.row === 'blueprints' ? 0 : 1)
         .click();
+      await button(page, `Refresh ${move.row} (1 ${move.pay})`).click();
       return;
     case 'pass':
-      await market().getByRole('button', { name: 'Pass' }).click();
+      await button(page, 'Pass').click();
       return;
     case 'hire': {
-      const row = market().getByRole('list').nth(1).getByRole('listitem').nth(move.position);
-      await row.getByRole('combobox', { name: 'Blueprint to discard' }).selectOption(move.discard);
+      const contractor = view.marketplace.contractors[move.position]!;
+      await space(page, 1, move.position).click();
+      await handCard(page, view, move.discard).click();
       if (move.opponent) {
-        await row
-          .getByRole('combobox', { name: 'Opponent who gets the share' })
-          .selectOption(move.opponent);
+        const name = NAMES[view.seats.indexOf(move.opponent)]!;
+        await page
+          .getByRole('group', { name: 'Opponent who gets the share' })
+          .getByRole('button', { name })
+          .click();
       }
-      await row.getByRole('button', { name: /^Hire / }).click();
+      await button(page, `Hire ${en.contractors[contractorKindOf(contractor)]}`).click();
       return;
     }
     case 'place-hq': {
       const value = view.players[view.you!]!.dice[move.die]!.value;
-      await page
-        .getByRole('button', {
-          name: `${en.places[move.floor]}: Place die ${move.die + 1} (${value})`,
-        })
-        .click();
+      await trayDie(page, view, move.die).click();
+      await button(page, `${en.places[move.floor]}: Place die ${move.die + 1} (${value})`).click();
       return;
     }
     case 'build':
-      await select(page, 'Card to build').selectOption(move.card);
-      await select(page, 'Blueprint to discard (same tool)').selectOption(move.discard);
-      await page.getByRole('button', { name: 'Build', exact: true }).click();
+      await handCard(page, view, move.card).click();
+      await handCard(page, view, move.discard).click();
       return;
     case 'activate': {
-      const button = page.getByRole('button', {
-        name: `Activate ${cardName(move.card)}`,
-        exact: true,
-      });
-      const row = region(page, 'Your compound').getByRole('listitem').filter({ has: button });
+      const [first, ...more] = move.dice;
+      if (first !== undefined) await trayDie(page, view, first).click();
+      await compoundCard(page, move.card).click();
+      // A card with nothing else to pick runs at once; otherwise it is filled and confirmed.
+      const confirm = button(page, `Activate ${cardName(move.card)}`);
+      if (!(await confirm.isVisible())) return;
+      for (const die of more) {
+        await trayDie(page, view, die).click();
+        await compoundCard(page, move.card).click();
+      }
+      for (const card of move.discard ?? []) await handCard(page, view, card).click();
       if (move.option !== undefined) {
-        await row.getByRole('combobox', { name: 'Recipe' }).selectOption(String(move.option));
+        await page
+          .getByRole('group', { name: 'Recipe' })
+          .getByRole('button')
+          .nth(move.option)
+          .click();
       }
-      for (const [i, die] of move.dice.entries()) {
-        await row
-          .getByRole('combobox', { name: `Die ${i + 1}`, exact: true })
-          .selectOption(String(die));
-      }
-      for (const [i, card] of (move.discard ?? []).entries()) {
-        await row.getByRole('combobox', { name: `Discard ${i + 1}` }).selectOption(card);
-      }
-      await button.click();
+      await confirm.click();
       return;
     }
     case 'done':
-      // The discard over the limits is filled in by the board (the rules' default).
-      await page.getByRole('button', { name: 'Done', exact: true }).click();
+      await done(page).click();
+      // Over the limits, the prompt is filled in with the rules' default.
+      if (move.discard) await button(page, 'Discard and finish').click();
       return;
   }
 }
@@ -217,11 +239,11 @@ async function step(players: Player[], tried = new Set<string>()): Promise<Facto
 
 async function expectScores(players: Player[]) {
   for (const { page, view } of players) {
-    const scores = region(page, 'Final scores');
+    const scores = page.getByRole('dialog', { name: 'Final scores' });
     await expect(scores).toBeVisible();
-    for (const [i, seat] of view!.seats.entries()) {
+    for (const [i, id] of view!.seats.entries()) {
       await expect(scores.getByRole('list')).toContainText(NAMES[i]!);
-      await expect(scores.getByRole('list')).toContainText(`${scoreOf(view!, seat)} points`);
+      await expect(scores.getByRole('list')).toContainText(`${scoreOf(view!, id)} points`);
     }
   }
 }
@@ -236,14 +258,141 @@ async function playAgain(players: Player[]) {
   await cleo.getByRole('button', { name: 'Play again' }).click();
   for (const { page } of players) {
     await expect(page.getByText('Round 1', { exact: true })).toBeVisible();
-    await expect(region(page, 'Final scores')).toBeHidden();
+    await expect(page.getByRole('dialog')).toBeHidden();
   }
   await expect.poll(() => players.every((p) => p.matchId !== matchId)).toBe(true);
 }
 
+test('three players play a round from a prepared position', async ({
+  browser,
+  request,
+}, testInfo) => {
+  const { players, code } = await seat(browser, deviceOptions(testInfo.project.use));
+  const [ana, ben, cleo] = players as [Player, Player, Player];
+  /** `player` makes `move`; everyone gets the new view. */
+  const move = async (player: Player, next: FactoriesMove) => {
+    const before = player.version;
+    await play(player.page, player.view!, next);
+    await synced(players, before + 1);
+  };
+  const me = (player: Player) => player.view!.players[player.view!.you!]!;
+  const opponent = (page: Page, name: string) =>
+    region(page, 'Players').getByRole('listitem', { name, exact: true });
+
+  const player = (metal: number, energy: number, compound: BlueprintId[]) => ({
+    metal,
+    energy,
+    goods: 0,
+    compound: compound.map((card) => ({ card, activated: false })),
+    dice: [],
+    done: false,
+  });
+  let before = ana.version;
+  await setGame(request, code, {
+    phase: 'market',
+    round: 3,
+    firstPlayer: 'p1',
+    market: { seat: 'p1', played: 0, refreshed: false },
+    tools: ['blue', 'green', 'orange', 'pink'],
+    marketplace: {
+      blueprints: ['biolab-1', 'obelisk-1', 'gymnasium-1', 'warehouse-1'],
+      contractors: ['miner-1', 'investor-1', 'electrician-1', 'architect-1'],
+    },
+    hands: {
+      p1: ['foundry-1', 'black-market-1', 'dojo-2', 'obelisk-2'],
+      p2: ['fulfillment-center-1', 'laboratory-1'],
+      p3: ['beacon-1', 'beacon-2'],
+    },
+    blueprintDiscard: [],
+    contractorDiscard: [],
+    players: {
+      p1: player(1, 2, ['power-plant-1', 'harvester-1']),
+      p2: player(8, 3, ['incinerator-1']),
+      p3: player(1, 2, []),
+    },
+  });
+  await synced(players, before + 1);
+  await expect(ana.page.getByText('Round 3', { exact: true })).toBeVisible();
+
+  // Market: take, hire with a share for an opponent, refresh then take.
+  await move(ana, { type: 'take-blueprint', position: 1 });
+  expect(ana.view!.hands.p1).toContain('obelisk-1');
+  await expect(ben.page.getByText(/^Your turn: take one blueprint/)).toBeVisible();
+  await move(ben, {
+    type: 'hire',
+    position: 0,
+    discard: 'fulfillment-center-1',
+    opponent: 'p3',
+  });
+  expect(me(ben).metal).toBe(11);
+  await expect(opponent(ana.page, 'Ben')).toContainText('Hired');
+  await move(cleo, { type: 'refresh-row', row: 'contractors', pay: 'energy' });
+  expect(cleo.view!.marketplace.contractors).not.toContain('investor-1');
+  await move(cleo, { type: 'take-blueprint', position: 0 });
+  expect(cleo.view!.phase).toBe('work');
+  for (const { page } of players) await expect(region(page, 'Headquarters')).toBeVisible();
+
+  // Known dice for the work phase.
+  const withDice = (who: Player, values: number[]) => ({
+    ...me(who),
+    dice: values.map((value) => ({ value, place: null })),
+  });
+  before = ana.version;
+  await setGame(request, code, {
+    players: {
+      p1: withDice(ana, [4, 4, 5, 2]),
+      p2: withDice(ben, [1, 2, 3, 6]),
+      p3: withDice(cleo, [3, 3, 1, 1]),
+    },
+  });
+  await synced(players, before + 1);
+
+  // Ana: the Headquarters, a two-dice card with a choice, a one-die card, a building.
+  await move(ana, { type: 'place-hq', die: 3, floor: 'generate' });
+  expect(me(ana).energy).toBe(4);
+  await expect(region(ana.page, 'Your dice and resources')).toContainText('You gained 2 energy.');
+  await move(ana, { type: 'activate', card: 'harvester-1', dice: [0, 1], option: 0 });
+  expect(me(ana).metal).toBe(5);
+  await expect(compoundCard(ana.page, 'harvester-1')).toBeDisabled();
+  await move(ana, { type: 'activate', card: 'power-plant-1', dice: [2] });
+  expect(me(ana).energy).toBe(9);
+  await move(ana, { type: 'build', card: 'dojo-2', discard: 'foundry-1' });
+  await expect(region(ana.page, 'Your compound')).toContainText('3 of 10 built');
+  await expect(opponent(ben.page, 'Ana')).toContainText('3 of 10 built');
+  await move(ana, { type: 'done' });
+  await expect(button(ana.page, 'Waiting')).toBeDisabled();
+  await expect(opponent(ben.page, 'Ana')).toContainText('Done');
+
+  // Ben: a discard from the hand, then over the limits at "Done".
+  await move(ben, {
+    type: 'activate',
+    card: 'incinerator-1',
+    dice: [],
+    discard: ['laboratory-1'],
+  });
+  expect([me(ben).metal, me(ben).energy]).toEqual([10, 9]);
+  await move(ben, { type: 'done', discard: { metal: 4, energy: 3 } });
+
+  // Cleo: a matching pair, then "Done" with two dice left.
+  await move(cleo, { type: 'place-hq', die: 0, floor: 'generate' });
+  await move(cleo, { type: 'place-hq', die: 1, floor: 'generate' });
+  await expect(region(cleo.page, 'Headquarters')).toContainText('Match +1');
+  await expect(done(cleo.page)).toHaveText('Done, leave 2 dice');
+  await move(cleo, { type: 'done' });
+
+  // The next round: the next player starts, and the card is fresh again.
+  for (const { page } of players) {
+    await expect(page.getByText('Round 4', { exact: true })).toBeVisible();
+  }
+  await expect(ana.page.getByText('Ben is choosing a card.')).toBeVisible();
+  expect(ana.view!.players.p1!.compound.every((card) => !card.activated)).toBe(true);
+  expect(me(ben).metal + me(ben).energy).toBe(12);
+  for (const { errors } of players) expect(errors).toEqual([]);
+});
+
 test('three players finish a basic game from the first turn', async ({ browser }, testInfo) => {
   test.setTimeout(300_000);
-  const { players } = await seatThree(browser, deviceOptions(testInfo.project.use));
+  const { players } = await seat(browser, deviceOptions(testInfo.project.use));
   const tried = new Set<string>();
   for (let i = 0; i < 1500 && players[0]!.view!.phase !== 'over'; i++) await step(players, tried);
 
@@ -273,7 +422,7 @@ test('the last round, with a seat taken over, ends in a shared place', async ({
   request,
 }, testInfo) => {
   const device = deviceOptions(testInfo.project.use);
-  const { players, code } = await seatThree(browser, device);
+  const { players, code } = await seat(browser, device);
   const [ana, ben] = players as [Player, Player, Player];
 
   // The extra round is on; Ana and Ben are level on goods, Cleo behind.
@@ -301,23 +450,77 @@ test('the last round, with a seat taken over, ends in a shared place', async ({
   }
 
   // Ben leaves in the work phase: the table waits for someone to take the seat.
-  await ben.page.getByRole('button', { name: 'Leave' }).click();
+  await button(ben.page, 'Leave').click();
   await expect(ana.page.getByText('Players (2 of 3)')).toBeVisible();
   const dee = await newPlayer(browser, device, 'Dee');
   await dee.page.goto(`/r/${code}`);
   await dee.page.getByLabel('Your name').fill('Dee');
   await dee.page.getByRole('button', { name: 'Join' }).click();
-  await expect(dee.page.getByRole('region', { name: 'Headquarters' })).toBeVisible();
+  await expect(region(dee.page, 'Headquarters')).toBeVisible();
   players[1] = dee;
 
+  for (const { page } of players) await done(page).click();
   for (const { page } of players) {
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
-  }
-  for (const { page } of players) {
-    await expect(
-      region(page, 'Final scores').getByText('1. Ana, Dee: 12 points (Shared place)'),
-    ).toBeVisible();
-    await expect(region(page, 'Final scores').getByText('3. Cleo: 4 points')).toBeVisible();
+    const scores = page.getByRole('dialog', { name: 'Final scores' });
+    const lines = scores.getByRole('listitem');
+    await expect(lines.nth(0)).toContainText('1.Ana12 points');
+    await expect(lines.nth(1)).toContainText('1.Dee12 points');
+    await expect(lines.nth(1)).toContainText('Shared place');
+    await expect(lines.nth(2)).toContainText('3.Cleo4 points');
   }
   await playAgain(players);
+});
+
+test('the board of five players fits both desktop sizes without scrolling', async ({
+  browser,
+  request,
+}, testInfo) => {
+  const { players, code } = await seat(browser, deviceOptions(testInfo.project.use), 5);
+  const ana = players[0]!;
+
+  // A full table: ten cards in hand, a wide compound, a full row in each opponent's box.
+  const kinds = [...new Map(BLUEPRINT_IDS.map((card) => [kindOf(card), card])).values()];
+  const compound = kinds.slice(0, 9).map((card) => ({ card, activated: false }));
+  const full = { metal: 5, energy: 6, goods: 3, compound, dice: [], done: false };
+  const before = ana.version;
+  await setGame(request, code, {
+    hands: { p1: kinds.slice(9, 19), p2: [], p3: [], p4: [], p5: [] },
+    players: { p1: full, p2: full, p3: full, p4: full, p5: full },
+  });
+  await synced(players, before + 1);
+
+  const overflow = () =>
+    ana.page.evaluate(() => ({
+      x: document.documentElement.scrollWidth - window.innerWidth,
+      y: document.documentElement.scrollHeight - window.innerHeight,
+    }));
+  const expectFits = async () => {
+    for (const size of [
+      { width: 1440, height: 840 },
+      { width: 1280, height: 800 },
+    ]) {
+      await ana.page.setViewportSize(size);
+      await ana.page.evaluate(() => document.fonts.ready);
+      await expect.poll(overflow, { message: `${size.width}x${size.height}` }).toEqual({
+        x: 0,
+        y: 0,
+      });
+    }
+  };
+  await expectFits();
+
+  while (ana.view!.phase === 'market') {
+    const turn = toMove(players);
+    const version = turn.version;
+    await play(turn.page, turn.view!, { type: 'take-blueprint', position: 0 });
+    await synced(players, version + 1);
+  }
+  // Ana holds eleven cards now: back to ten.
+  const next = ana.version;
+  await setGame(request, code, {
+    hands: { p1: kinds.slice(9, 19), p2: [], p3: [], p4: [], p5: [] },
+  });
+  await synced(players, next + 1);
+  await expect(region(ana.page, 'Headquarters')).toBeVisible();
+  await expectFits();
 });

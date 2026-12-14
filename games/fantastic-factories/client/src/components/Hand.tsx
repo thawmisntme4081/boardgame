@@ -1,17 +1,31 @@
-// The player's hand, and "Build": a card from it, paid with another blueprint of the same tool.
+// The hand in one row. In the work phase: click a card to build, then another blueprint of its
+// tool to discard; while a compound card is being activated, click the cards it discards. While
+// hiring on the market turn: click the card that pays.
 import {
   blueprintOf,
+  buildCost,
   canActInView,
+  contractorKindOf,
+  HAND_LIMIT,
+  kindOf,
   type BlueprintId,
   type BuildMove,
+  type PlayerState,
   type SeatId,
   type TableView,
 } from '@factories/rules';
-import { Button } from '@platform/ui/components/button';
 import { useTranslation } from 'react-i18next';
-import { cardLine, cardName, recipesText } from '../lib/text';
+import { ACT_FIELDS, activateMoves, activation, marketMoves, marketPick } from '../lib/picks';
+import { cardLine, cardName } from '../lib/text';
 import { useFactories } from '../store';
-import { Pick, Section } from './Field';
+import { BlueprintCard, type CardState } from './art/BlueprintCard';
+
+interface HandCard {
+  state: CardState;
+  picked?: boolean;
+  /** What a click does; absent, the card cannot be clicked. */
+  onClick?: () => void;
+}
 
 export function Hand({ view, you }: { view: TableView; you: SeatId }) {
   const { t } = useTranslation('fantastic-factories');
@@ -20,58 +34,125 @@ export function Hand({ view, you }: { view: TableView; you: SeatId }) {
   const busy = useFactories((s) => s.busy);
   const send = useFactories((s) => s.send);
   const hand = view.hands[you] ?? [];
-  const card = (choices['build:card'] ?? '') as BlueprintId | '';
-  const discard = (choices['build:discard'] ?? '') as BlueprintId | '';
-  const move: BuildMove | null = card && discard ? { type: 'build', card, discard } : null;
+  const player = view.players[you] as PlayerState;
+  const pick = marketPick(marketMoves(view, you), choices);
+  const hiring = pick?.row === 'contractors' ? pick : null;
   const working = view.phase === 'work';
+  const building = working ? (hand.find((c) => c === choices['build:card']) ?? null) : null;
+  const act = working ? activation(activateMoves(view, you), choices) : null;
+  const discarding = act && act.discardSlots > 0 ? act : null;
+
+  const move = (card: BlueprintId, discard: BlueprintId): BuildMove => ({
+    type: 'build',
+    card,
+    discard,
+  });
+  const buildable = (card: BlueprintId) =>
+    hand.some((discard) => canActInView(view, you, move(card, discard)));
+
+  const describe = (card: BlueprintId): HandCard => {
+    if (hiring) {
+      if (!hiring.payable.includes(card)) return { state: 'off' };
+      const picked = hiring.pay === card;
+      return {
+        state: picked ? 'picked' : 'legal',
+        picked,
+        onClick: () => choose('market:pay', card),
+      };
+    }
+    if (!working) return { state: 'idle' };
+    if (discarding) {
+      const { discard } = discarding;
+      if (discard.includes(card)) {
+        const rest = discard.filter((other) => other !== card);
+        return {
+          state: 'picked',
+          picked: true,
+          onClick: () => choose('act:discard', rest.join(',')),
+        };
+      }
+      if (!discarding.canAddDiscard(card)) return { state: 'off' };
+      return {
+        state: 'legal',
+        onClick: () => choose('act:discard', [...discard, card].join(',')),
+      };
+    }
+    if (building === card) {
+      return { state: 'picked', picked: true, onClick: () => choose('build:card', '') };
+    }
+    if (building && canActInView(view, you, move(building, card))) {
+      return { state: 'legal', onClick: () => void send(move(building, card)) };
+    }
+    if (!buildable(card)) return { state: 'off' };
+    return {
+      state: building ? 'off' : 'idle',
+      onClick: () => {
+        ACT_FIELDS.forEach((field) => choose(field, ''));
+        choose('build:card', card);
+      },
+    };
+  };
+
+  const note = () => {
+    if (hiring) {
+      const contractor = view.marketplace.contractors[hiring.position];
+      const tool = view.tools[hiring.position];
+      return contractor && tool
+        ? t('hand.onlyTool', {
+            tool: t(`tools.${tool}`),
+            name: t(`contractors.${contractorKindOf(contractor)}`),
+          })
+        : '';
+    }
+    if (discarding) {
+      return t('hand.pickActivateDiscard', {
+        count: discarding.discardSlots,
+        name: cardName(discarding.card),
+      });
+    }
+    if (building) {
+      const { metal, energy } = buildCost(player.compound, building);
+      const key = metal && energy ? 'both' : metal ? 'metal' : energy ? 'energy' : 'free';
+      return t('hand.pickDiscard', {
+        name: cardName(building),
+        cost: t(`hand.cost.${key}`, { metal, energy }),
+        tool: t(`tools.${blueprintOf(building).tool}`),
+      });
+    }
+    const count = t('hand.count', { count: hand.length, limit: HAND_LIMIT });
+    return working ? `${count} ${t('hand.dimmed')}` : count;
+  };
+
   return (
-    <Section title={t('hand.title', { count: hand.length })}>
-      {hand.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('hand.empty')}</p>
-      ) : (
-        <ul className="flex flex-col gap-1 text-sm">
-          {hand.map((entry) => (
-            <li key={entry}>
-              {cardLine(entry)}
-              <br />
-              <span className="text-xs text-muted-foreground">
-                {t('card.recipe', { text: recipesText(entry) })}
-              </span>
+    <section
+      aria-label={t('hand.title', { count: hand.length })}
+      className="px-1 font-ff-text text-ff-ink"
+    >
+      <div className="flex items-baseline gap-2.5 pb-2">
+        <h2 className="font-ff-title text-lg leading-none font-semibold">{t('hand.heading')}</h2>
+        <span aria-live="polite" className="text-sm">
+          {hand.length === 0 ? t('hand.empty') : note()}
+        </span>
+      </div>
+      <ul className="flex min-h-[161px] gap-2">
+        {hand.map((card) => {
+          const { state, picked, onClick } = describe(card);
+          return (
+            <li key={card} className="min-w-0 flex-[0_1_114px]">
+              <button
+                type="button"
+                className="block w-full cursor-pointer rounded-md disabled:cursor-default"
+                aria-label={cardLine(card)}
+                aria-pressed={!!picked}
+                disabled={busy || !onClick}
+                onClick={onClick}
+              >
+                <BlueprintCard kind={kindOf(card)} state={state} />
+              </button>
             </li>
-          ))}
-        </ul>
-      )}
-      {working && (
-        <div className="flex flex-wrap items-end gap-2">
-          <Pick
-            label={t('hand.buildCard')}
-            value={card}
-            options={hand.map((entry) => ({ value: entry, text: cardName(entry) }))}
-            onChange={(value) => {
-              choose('build:card', value);
-              choose('build:discard', '');
-            }}
-          />
-          <Pick
-            label={t('hand.buildDiscard')}
-            value={discard}
-            options={hand
-              .filter(
-                (entry) =>
-                  card && entry !== card && blueprintOf(entry).tool === blueprintOf(card).tool,
-              )
-              .map((entry) => ({ value: entry, text: cardName(entry) }))}
-            onChange={(value) => choose('build:discard', value)}
-          />
-          <Button
-            size="sm"
-            disabled={busy || !move || !canActInView(view, you, move)}
-            onClick={() => move && void send(move)}
-          >
-            {t('hand.build')}
-          </Button>
-        </div>
-      )}
-    </Section>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

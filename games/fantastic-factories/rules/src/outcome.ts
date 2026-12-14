@@ -71,6 +71,57 @@ export function rankingOf(board: Board, handSizes: PerSeat<number>): SeatId[][] 
   return ranking;
 }
 
+/** What separated a player from the one ranked just above with the same score. */
+export type TieBreak = 'metal' | 'energy' | 'cards' | 'shared';
+
+/** One line of the final scores. */
+export interface Standing {
+  seat: SeatId;
+  /** 1 for the winner; shared places have the same number and the next one is skipped. */
+  place: number;
+  score: number;
+  goods: number;
+  prestige: number;
+  metal: number;
+  energy: number;
+  /** Blueprints in hand. */
+  cards: number;
+  /** `null` when the scores differ (or for the first line). */
+  tieBreak: TieBreak | null;
+}
+
+/** The ranking as lines, with what each score is made of and the tie breaks used. */
+export function standingsOf(board: Board, handSizes: PerSeat<number>): Standing[] {
+  const standings: Standing[] = [];
+  let place = 1;
+  for (const seats of rankingOf(board, handSizes)) {
+    for (const seat of seats) {
+      const player = board.players[seat] as PlayerState;
+      const score = scoreOf(board, seat);
+      const line = {
+        seat,
+        place,
+        score,
+        goods: player.goods,
+        prestige: score - player.goods,
+        metal: player.metal,
+        energy: player.energy,
+        cards: handSizes[seat] ?? 0,
+      };
+      const above = standings[standings.length - 1];
+      let tieBreak: TieBreak | null = null;
+      if (above && above.score === score) {
+        tieBreak =
+          (['metal', 'energy', 'cards'] as const).find((key) => above[key] !== line[key]) ??
+          'shared';
+      }
+      standings.push({ ...line, tieBreak });
+    }
+    place += seats.length;
+  }
+  return standings;
+}
+
 /** The final ranking (first place first; equal players share a place) and the scores. */
 export function outcome(state: GameState): Outcome | null {
   if (state.phase !== 'over') return null;

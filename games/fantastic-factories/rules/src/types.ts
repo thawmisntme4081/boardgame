@@ -48,7 +48,12 @@ export interface BuiltCard {
   card: BlueprintId;
   /** Activated this round (each card at most once per round). */
   activated: boolean;
+  /** What its activation this round gave (X resolved), shown on the card; cleared each round. */
+  made?: Made;
 }
+
+/** What an activation gave: goods, metal, energy and blueprints drawn (only those above 0). */
+export type Made = Partial<Record<'goods' | 'metal' | 'energy' | 'draw', number>>;
 
 /** Everything about a player that the whole table sees (the hand is apart: `hands`). */
 export interface PlayerState {
@@ -61,7 +66,12 @@ export interface PlayerState {
   dice: Die[];
   /** Pressed "Done" in this work phase. */
   done: boolean;
+  /** What the player did on this round's market turn; absent until that turn was played. */
+  drafted?: MarketAction;
 }
+
+/** How a market turn ended. */
+export type MarketAction = 'took' | 'hired' | 'passed';
 
 /** The two marketplace rows: a space is `null` when its deck and discard pile ran out. */
 export interface Marketplace {

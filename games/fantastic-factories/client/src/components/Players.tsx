@@ -1,63 +1,150 @@
-// Every player's table as text: resources, goods, hand size, score, compound and dice (others'
-// moves show up live, as each view arrives).
-import { scoreOf, type PlayerState, type TableView } from '@factories/rules';
+// The opponents column: one box per opponent with their state, dice, resources, goods, hand
+// size and the 10 compound spaces, live as each view arrives. Hovering, focusing or clicking a
+// building shows its full card to the left of the column.
+import {
+  blueprintOf,
+  END_COMPOUND,
+  END_GOODS,
+  kindOf,
+  prestigeOf,
+  type BlueprintId,
+  type PlayerState,
+  type SeatId,
+  type TableView,
+} from '@factories/rules';
 import type { SeatPresence } from '@platform/ui/game';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cardName, placeText, seatName } from '../lib/text';
-import { Section } from './Field';
+import { dieColor } from '../lib/dieColor';
+import { cardLine, cardName, seatName } from '../lib/text';
+import { TYPE_BANNERS } from '../lib/typeColor';
+import { BlueprintCard } from './art/BlueprintCard';
+import { Die } from './art/Die';
+import { SymbolIcon } from './art/symbols';
+
+function Opponent({
+  view,
+  seat,
+  presence,
+  below,
+}: {
+  view: TableView;
+  seat: SeatId;
+  presence: SeatPresence | null;
+  /** The full card hangs down from the box's top (else it rises from its bottom). */
+  below: boolean;
+}) {
+  const { t } = useTranslation('fantastic-factories');
+  const [shown, setShown] = useState<BlueprintId | null>(null);
+  const player = view.players[seat] as PlayerState;
+  const name = seatName(presence, seat);
+  const prestige = prestigeOf(player.compound);
+  const at = player.compound.findIndex((built) => built.card === shown);
+  const state =
+    view.phase === 'market'
+      ? t(`players.${player.drafted ?? 'waiting'}`)
+      : view.phase === 'work'
+        ? t(player.done ? 'players.done' : 'players.working')
+        : '';
+  const tooltip = `ff-card-${seat}`;
+  const spaces = Array.from(
+    { length: Math.max(END_COMPOUND, player.compound.length) },
+    (_, i) => player.compound[i],
+  );
+  return (
+    <li aria-label={name} className="relative flex flex-col gap-1.5 rounded-[10px] bg-white p-2">
+      <div className="flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="size-3.5 flex-none rounded-[3px]"
+          style={{ background: `var(--color-ff-die-${dieColor(seat)})` }}
+        />
+        <span className="min-w-0 flex-1 truncate text-[15px] font-bold">{name}</span>
+        {state && (
+          <span className="rounded-full bg-[#eef2f5] px-2 py-0.5 text-xs font-semibold">
+            {state}
+          </span>
+        )}
+      </div>
+      {player.dice.length > 0 && (
+        <ul aria-label={t('players.dice')} className="flex flex-wrap gap-1">
+          {player.dice.map((die, i) => (
+            <li key={i}>
+              <Die value={die.value} color={dieColor(seat)} placed={!!die.place} size={18} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="flex items-center justify-between gap-1 text-[13px] font-semibold whitespace-nowrap">
+        <span className="inline-flex items-center gap-0.5">
+          <SymbolIcon name="metal" label={t('art.metal')} />
+          {player.metal}
+        </span>
+        <span className="inline-flex items-center gap-0.5">
+          <SymbolIcon name="energy" label={t('art.energy')} />
+          {player.energy}
+        </span>
+        <span className="inline-flex items-center gap-0.5">
+          <SymbolIcon name="blueprint" label={t('players.hand')} />
+          {view.handCounts[seat] ?? 0}
+        </span>
+        <span className="inline-flex items-center gap-0.5">
+          <SymbolIcon name="goods" label={t('art.goods')} />
+          {player.goods}/{END_GOODS}
+        </span>
+        <span>{t('compound.built', { count: player.compound.length, limit: END_COMPOUND })}</span>
+      </p>
+      <ul aria-label={t('players.compound')} className="grid grid-cols-5 gap-1">
+        {spaces.map((built, i) => (
+          <li key={built?.card ?? i} className="h-7.5 min-w-0">
+            {built ? (
+              <button
+                type="button"
+                className={`flex h-full w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg px-0.5 font-ff-title text-[11px] leading-[1.05] font-semibold ${TYPE_BANNERS[blueprintOf(built.card).type]}`}
+                aria-label={cardLine(built.card)}
+                {...(shown === built.card && { 'aria-describedby': tooltip })}
+                onMouseEnter={() => setShown(built.card)}
+                onMouseLeave={() => setShown(null)}
+                onFocus={() => setShown(built.card)}
+                onBlur={() => setShown(null)}
+                onClick={() => setShown(built.card)}
+                onKeyDown={(event) => event.key === 'Escape' && setShown(null)}
+              >
+                <span className="line-clamp-2">{cardName(built.card)}</span>
+              </button>
+            ) : (
+              <div className="h-full rounded-lg border border-dashed border-[#aab4bf]" />
+            )}
+          </li>
+        ))}
+      </ul>
+      {shown && at >= 0 && (
+        <div
+          id={tooltip}
+          role="tooltip"
+          className={`pointer-events-none absolute right-full z-20 mr-3 w-46.75 rounded-[14px] bg-ff-ink p-1.5 shadow-xl ${below ? 'top-0' : 'bottom-0'}`}
+        >
+          <BlueprintCard
+            kind={kindOf(shown)}
+            {...(kindOf(shown) === 'beacon' && { prestige: prestige[at] })}
+          />
+        </div>
+      )}
+    </li>
+  );
+}
 
 export function Players({ view, presence }: { view: TableView; presence: SeatPresence | null }) {
   const { t } = useTranslation('fantastic-factories');
   return (
-    <Section title={t('players.title')}>
-      <ul className="flex flex-col gap-3 text-sm">
-        {view.seats.map((seat) => {
-          const player = view.players[seat] as PlayerState;
-          const status =
-            view.phase === 'market'
-              ? view.market?.seat === seat
-                ? t('players.turn')
-                : ''
-              : view.phase === 'work'
-                ? player.done
-                  ? t('players.done')
-                  : t('players.working')
-                : '';
-          const compound = player.compound
-            .map((built) =>
-              built.activated
-                ? t('players.activatedMark', { name: cardName(built.card) })
-                : cardName(built.card),
-            )
-            .join(', ');
-          const dice = player.dice
-            .map((die) => (die.place ? `${die.value} (${placeText(die.place)})` : `${die.value}`))
-            .join(', ');
-          return (
-            <li key={seat} aria-label={seatName(presence, seat)} className="flex flex-col gap-0.5">
-              <span className="font-medium">
-                {seatName(presence, seat)} {seat === view.you && t('board.you')}
-                {status && ` · ${status}`}
-              </span>
-              <span>
-                {t('players.line', {
-                  metal: player.metal,
-                  energy: player.energy,
-                  goods: player.goods,
-                  cards: view.handCounts[seat] ?? 0,
-                  score: scoreOf(view, seat),
-                })}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {t('players.compound', { cards: compound || t('board.none') })}
-              </span>
-              {player.dice.length > 0 && (
-                <span className="text-xs text-muted-foreground">{t('players.dice', { dice })}</span>
-              )}
-            </li>
-          );
-        })}
+    <section aria-label={t('players.title')} className="font-ff-text text-ff-ink">
+      <ul className="flex flex-col gap-2">
+        {view.seats
+          .filter((seat) => seat !== view.you)
+          .map((seat, i) => (
+            <Opponent key={seat} view={view} seat={seat} presence={presence} below={i < 2} />
+          ))}
       </ul>
-    </Section>
+    </section>
   );
 }

@@ -5,7 +5,7 @@ import { agentMove } from './random-play';
 import { hand, newGame } from './test-utils';
 import { SEATS, type GameState, type SeatId } from './types';
 import { outcome } from './outcome';
-import { gameViewFor, rankingInView, viewFor } from './views';
+import { gameViewFor, rankingInView, standingsInView, viewFor } from './views';
 
 const cardIds = (value: unknown): string[] =>
   JSON.stringify(value).match(/(?<=")[a-z][a-z-]*-\d+(?=")/g) ?? [];
@@ -126,5 +126,27 @@ describe('canActInView and legalMoves', () => {
       }
     }
     expect(compared).toBeGreaterThan(1000);
+  });
+});
+
+describe('standingsInView', () => {
+  it('counts the hands it cannot see, in the order of the ranking', () => {
+    const state = newGame(3);
+    state.phase = 'over';
+    state.market = null;
+    state.hands.p2 = hand(state, 'p2').slice(0, 1);
+    const view = gameViewFor(state, 'p1');
+    const lines = standingsInView(view);
+    expect(lines.map((l) => l.seat)).toEqual(rankingInView(view).flat());
+    expect(Object.fromEntries(lines.map((l) => [l.seat, l.cards]))).toEqual({
+      p1: 4,
+      p2: 1,
+      p3: 4,
+    });
+    expect(lines.map((l) => [l.seat, l.place, l.tieBreak])).toEqual([
+      ['p1', 1, null],
+      ['p3', 1, 'shared'],
+      ['p2', 3, 'cards'],
+    ]);
   });
 });

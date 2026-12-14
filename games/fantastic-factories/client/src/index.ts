@@ -3,6 +3,7 @@ import type { FactoriesView } from '@factories/rules';
 import type { FactoriesLobby, FactoriesMove } from '@factories/rules/definition';
 import type { GameClientModule } from '@platform/ui/game';
 import { Board } from './Board';
+import './fonts.css';
 import { locales, NS } from './i18n';
 import { errorText } from './messages';
 import { connectPlatform } from './platform';

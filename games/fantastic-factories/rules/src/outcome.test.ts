@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BlueprintId } from './cards';
-import { isLastRound, outcome, scoreOf } from './outcome';
+import { isLastRound, outcome, scoreOf, standingsOf } from './outcome';
 import { hand, newGame, play, player, setCompound, setHand, toWork, why } from './test-utils';
 import type { GameState, SeatId } from './types';
 
@@ -159,5 +159,73 @@ describe('scoring', () => {
 
   it('has no outcome before the game is over', () => {
     expect(outcome(newGame())).toBeNull();
+  });
+
+  describe('standingsOf', () => {
+    const standings = (rows: [number, number, number, number][]) => {
+      const state = finished(rows);
+      const sizes = Object.fromEntries(state.seats.map((s) => [s, hand(state, s).length]));
+      return standingsOf(state, sizes);
+    };
+
+    it('splits each score into goods and prestige', () => {
+      const state = finished([
+        [5, 1, 2, 3],
+        [2, 0, 0, 0],
+      ]);
+      setCompound(state, 'p2', ['megalith-1', 'beacon-1', 'beacon-2']);
+      expect(standingsOf(state, { p1: 3, p2: 0 })).toEqual([
+        {
+          seat: 'p2',
+          place: 1,
+          score: 10,
+          goods: 2,
+          prestige: 8,
+          metal: 0,
+          energy: 0,
+          cards: 0,
+          tieBreak: null,
+        },
+        {
+          seat: 'p1',
+          place: 2,
+          score: 5,
+          goods: 5,
+          prestige: 0,
+          metal: 1,
+          energy: 2,
+          cards: 3,
+          tieBreak: null,
+        },
+      ]);
+    });
+
+    it('names what broke each tie', () => {
+      const lines = standings([
+        [4, 1, 1, 1],
+        [4, 3, 0, 0],
+        [4, 1, 2, 0],
+        [4, 1, 1, 2],
+      ]);
+      expect(lines.map((l) => [l.seat, l.place, l.tieBreak])).toEqual([
+        ['p2', 1, null],
+        ['p3', 2, 'metal'],
+        ['p4', 3, 'energy'],
+        ['p1', 4, 'cards'],
+      ]);
+    });
+
+    it('gives shared places one number and skips the next', () => {
+      const lines = standings([
+        [4, 2, 3, 2],
+        [1, 0, 0, 0],
+        [4, 2, 3, 2],
+      ]);
+      expect(lines.map((l) => [l.seat, l.place, l.tieBreak])).toEqual([
+        ['p1', 1, null],
+        ['p3', 1, 'shared'],
+        ['p2', 3, null],
+      ]);
+    });
   });
 });

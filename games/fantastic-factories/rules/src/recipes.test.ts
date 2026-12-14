@@ -19,6 +19,7 @@ import {
   toWork,
   why,
 } from './test-utils';
+import { madeBy } from './recipes';
 import type { GameState } from './types';
 
 const SPARE: BlueprintId[] = ['obelisk-1', 'obelisk-2', 'obelisk-3'];
@@ -231,5 +232,52 @@ describe('activating', () => {
     state = play(state, 'p1', { type: 'build', card: 'biolab-1', discard: 'foundry-1' });
     state = play(state, 'p1', { type: 'activate', card: 'biolab-1', dice: [0] });
     expect(player(state).goods).toBe(1);
+  });
+});
+
+describe('what a card made (BuiltCard.made)', () => {
+  const made = (state: GameState) => player(state).compound[0]!.made;
+
+  it('keeps the gain with X resolved, and only what is above 0', () => {
+    const state = play(ready('power-plant', [5]), 'p1', {
+      type: 'activate',
+      card: 'power-plant-1',
+      dice: [0],
+    });
+    expect(made(state)).toEqual({ energy: 5 });
+    expect(madeBy({ goods: 0, metal: 'X', draw: 'X' }, 0)).toEqual({});
+    expect(madeBy({ goods: 2, metal: 'X', energy: 1, draw: 'X' }, 3)).toEqual({
+      goods: 2,
+      metal: 3,
+      energy: 1,
+      draw: 3,
+    });
+  });
+
+  it('keeps the chosen recipe’s gain', () => {
+    for (const [option, gain] of [
+      [0, { metal: 4 }],
+      [1, { energy: 7 }],
+    ] as const) {
+      const state = play(ready('harvester', [2, 2]), 'p1', {
+        type: 'activate',
+        card: 'harvester-1',
+        dice: [0, 1],
+        option,
+      });
+      expect(made(state)).toEqual(gain);
+    }
+  });
+
+  it('is absent before an activation and cleared when the round ends', () => {
+    let state = ready('power-plant', [5]);
+    Object.assign(player(state), { metal: 0, energy: 0 });
+    expect(made(state)).toBeUndefined();
+    state = play(state, 'p1', { type: 'activate', card: 'power-plant-1', dice: [0] });
+    state = play(state, 'p1', { type: 'done' });
+    expect(made(state)).toEqual({ energy: 5 });
+    state = play(state, 'p2', { type: 'done' });
+    expect(state.phase).toBe('market');
+    expect(player(state).compound[0]).toEqual({ card: 'power-plant-1', activated: false });
   });
 });

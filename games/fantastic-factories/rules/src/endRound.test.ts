@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discardOwed } from './endRound';
+import { discardOwed, resourcesOf } from './endRound';
 import {
   allBlueprints,
   EVERY_BLUEPRINT,
@@ -104,5 +104,14 @@ describe('the end of the work phase', () => {
     }
     expect(player(state).compound[0]!.activated).toBe(false);
     expect(player(state).goods).toBe(1);
+  });
+});
+
+describe('resourcesOf', () => {
+  it('counts metal and energy together, not goods', () => {
+    const state = over(7, 6, 0);
+    player(state).goods = 9;
+    expect(resourcesOf(player(state))).toBe(13);
+    expect(discardOwed(player(state), hand(state)).resources).toBe(1);
   });
 });
