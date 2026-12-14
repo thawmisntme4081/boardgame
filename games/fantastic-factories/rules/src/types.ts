@@ -1,0 +1,136 @@
+// The game's state and constants. State is plain JSON (it is saved and replayed), and the rules
+// in the other files are pure functions over it.
+import type { BlueprintId, Tool } from './cards';
+import type { ContractorId } from './contractors';
+
+export type SeatId = 'p1' | 'p2' | 'p3' | 'p4' | 'p5';
+
+/** Every seat, in table order ("clockwise" is this order). */
+export const SEATS: readonly SeatId[] = ['p1', 'p2', 'p3', 'p4', 'p5'];
+
+/** A value per seated player (a game has 2 to 5 seats, so not every seat has one). */
+export type PerSeat<T> = Partial<Record<SeatId, T>>;
+
+// Constants from the rulebook.
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 5;
+export const START_HAND = 4;
+export const START_METAL = 1;
+export const START_ENERGY = 2;
+export const DICE_PER_PLAYER = 4;
+export const MARKET_SPACES = 4;
+/** Metal and energy together kept at the end of a work phase. */
+export const RESOURCE_LIMIT = 12;
+/** Cards kept in hand at the end of a work phase. */
+export const HAND_LIMIT = 10;
+/** Goods that trigger the end of the game. */
+export const END_GOODS = 12;
+/** Cards in a compound that trigger the end of the game. */
+export const END_COMPOUND = 10;
+/** Workers per Headquarters floor. */
+export const FLOOR_SLOTS = 3;
+
+/** The Headquarters floors. */
+export const FLOORS = ['research', 'generate', 'mine'] as const;
+export type Floor = (typeof FLOORS)[number];
+
+/** Where a die was placed this work phase. */
+export type DiePlace = { kind: 'hq'; floor: Floor } | { kind: 'card'; card: BlueprintId };
+
+/** One die of a player: its value this round and where it went (`null` while unplaced). */
+export interface Die {
+  value: number;
+  place: DiePlace | null;
+}
+
+/** A card in a compound, in build order. */
+export interface BuiltCard {
+  card: BlueprintId;
+  /** Activated this round (each card at most once per round). */
+  activated: boolean;
+}
+
+/** Everything about a player that the whole table sees (the hand is apart: `hands`). */
+export interface PlayerState {
+  metal: number;
+  energy: number;
+  goods: number;
+  /** The built cards, in the order they were built. */
+  compound: BuiltCard[];
+  /** This round's dice (empty in the market phase: they are rolled when the work phase starts). */
+  dice: Die[];
+  /** Pressed "Done" in this work phase. */
+  done: boolean;
+}
+
+/** The two marketplace rows: a space is `null` when its deck and discard pile ran out. */
+export interface Marketplace {
+  blueprints: (BlueprintId | null)[];
+  contractors: (ContractorId | null)[];
+}
+
+/** The current market turn. */
+export interface MarketTurn {
+  /** Whose turn it is. */
+  seat: SeatId;
+  /** Turns already played in this market phase (0 for the first player's). */
+  played: number;
+  /** The row was already refreshed this turn (once per turn, before the choice). */
+  refreshed: boolean;
+}
+
+/**
+ * What every player sees and what the rule checks read: the same fields in the state and in a
+ * view (`hands` holds every hand in the state, only the viewer's in a view). Checks that need
+ * only this can run on the client (`canActInView`).
+ */
+export interface Board {
+  phase: 'market' | 'work' | 'over';
+  /** Players in table order. */
+  seats: SeatId[];
+  round: number;
+  firstPlayer: SeatId;
+  /** The market turn (only in the market phase). */
+  market: MarketTurn | null;
+  marketplace: Marketplace;
+  /** The tool above each contractor space; the same for the whole game. */
+  tools: Tool[];
+  players: PerSeat<PlayerState>;
+  hands: PerSeat<BlueprintId[]>;
+  blueprintDiscard: BlueprintId[];
+  contractorDiscard: ContractorId[];
+  /**
+   * The round in which a player first reached 12 goods or 10 cards; the game ends after the
+   * round that follows it. `null` until then.
+   */
+  endTriggered: number | null;
+}
+
+/** The whole game (only the server holds it). */
+export interface GameState extends Board {
+  blueprintDeck: BlueprintId[];
+  contractorDeck: ContractorId[];
+  rngState: number;
+}
+
+/** Before the game: players take their seats until the chosen number is seated. */
+export interface WaitingState {
+  phase: 'waiting';
+  seated: SeatId[];
+  players: number;
+  seed: number;
+}
+
+export type FactoriesState = WaitingState | GameState;
+
+/** Whether a move is allowed, and if not, a code saying why. */
+export type Check = { ok: true } | { ok: false; reason: string };
+
+export const ok: Check = { ok: true };
+export const fail = (reason: string): Check => ({ ok: false, reason });
+
+/** The seat after `seat` in table order ("clockwise"). */
+export function nextSeat(seats: readonly SeatId[], seat: SeatId): SeatId {
+  const index = seats.indexOf(seat);
+  return seats[(index + 1) % seats.length] as SeatId;
+}

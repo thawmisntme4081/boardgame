@@ -1,0 +1,23 @@
+{
+  "name": "@factories/rules",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./definition": "./src/definition.ts",
+    "./random-play": "./src/random-play.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "random-play": "tsx scripts/random-play.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "@platform/engine": "workspace:*",
+    "zod": "^4.6.5"
+  }
+}
