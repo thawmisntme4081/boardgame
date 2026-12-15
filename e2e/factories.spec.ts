@@ -917,6 +917,7 @@ test('the last round, with a seat taken over, ends in a shared place', async ({
 
   // Ben leaves in the work phase: the table waits for someone to take the seat.
   await button(ben.page, 'Leave').click();
+  await ben.page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
   await expect(ana.page.getByText('Players (2 of 3)')).toBeVisible();
   const dee = await newPlayer(browser, device, 'Dee');
   await dee.page.goto(`/r/${code}`);
@@ -977,6 +978,7 @@ for (const count of [2, 5]) {
       const gone = players.at(-1)!;
       await gone.page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
       await button(gone.page, 'Leave').click();
+      await gone.page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
       for (const { page } of staying) {
         await expect(page.getByText(`${gone.name} left the game.`)).toBeVisible();
         await expect(page.getByRole('dialog', { name: 'Final scores' })).toContainText(gone.name);

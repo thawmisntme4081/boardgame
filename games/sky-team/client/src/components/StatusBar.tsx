@@ -1,18 +1,8 @@
 import type { PlayerView, Presence } from '@sky/rules';
-import { LogOut, WifiOff } from 'lucide-react';
+import { WifiOff } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { leaveGame } from '../api';
-import { Button } from '@platform/ui/components/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@platform/ui/components/dialog';
+import { GameHeader } from '@platform/ui/GameHeader';
 import { formatNumber } from '../i18n';
 import { SEAT_STYLE } from '../lib/seatStyle';
 import { useNextTurnLeft } from '../lib/useNextTurn';
@@ -21,7 +11,6 @@ import { cn } from '@platform/ui/utils';
 import { seatName } from '../messages';
 import { partnerOf } from '../partner';
 import type { Connection } from '@platform/ui/game';
-import { LanguageSwitch } from '@platform/ui/LanguageSwitch';
 import { NextTurnCountdown } from './NextTurnCountdown';
 import { RoundCountdown } from './RoundCountdown';
 
@@ -50,41 +39,6 @@ function TurnPill({ view, partnerName }: { view: PlayerView; partnerName: string
   );
 }
 
-/** Gives up your seat, after a confirmation; your partner's game restarts. */
-function LeaveButton({ partnerName }: { partnerName: string }) {
-  const { t } = useTranslation('sky-team');
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-11 hover:bg-danger hover:text-white"
-          aria-label={t('leave.button')}
-        >
-          <LogOut />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('leave.title')}</DialogTitle>
-          <DialogDescription>{t('leave.body', { name: partnerName })}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="gap-2">
-          <DialogClose asChild>
-            <Button variant="outline" className="h-11">
-              {t('leave.stay')}
-            </Button>
-          </DialogClose>
-          <Button variant="destructive" className="h-11" onClick={() => void leaveGame()}>
-            {t('leave.button')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function StatusBar({
   view,
   presence,
@@ -101,17 +55,19 @@ export function StatusBar({
   const pausing = view.phase === 'strategy' && pauseLeft !== null;
 
   return (
-    <header className="flex flex-col gap-2 border-b bg-background px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
-      {connection !== 'online' && (
-        <p
-          className="flex items-center gap-2 rounded-md bg-danger/10 px-3 py-1 text-sm text-danger"
-          role="alert"
-        >
-          <WifiOff className="size-4" aria-hidden="true" />
-          {connection === 'connecting' ? t('status.reconnecting') : t('status.offline')}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+    <GameHeader
+      banner={
+        connection !== 'online' && (
+          <p
+            className="flex items-center gap-2 rounded-md bg-danger/10 px-3 py-1 text-sm text-danger"
+            role="alert"
+          >
+            <WifiOff className="size-4" aria-hidden="true" />
+            {connection === 'connecting' ? t('status.reconnecting') : t('status.offline')}
+          </p>
+        )
+      }
+      info={
         <div className="flex min-w-0 items-start gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold tabular-nums">
@@ -163,33 +119,29 @@ export function StatusBar({
             </p>
           </div>
         </div>
-        {/*
-          The right box. Phones: Leave on top, the turn label and buttons under it.
-          From tablet up: one row, Leave last.
-        */}
-        <div className="ml-auto flex flex-col items-end tablet:flex-row tablet:items-center md:gap-2">
-          <div className="flex items-center tablet:hidden">
-            <LanguageSwitch />
-            <LeaveButton partnerName={partnerName} />
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {!pausing && <TurnPill view={view} partnerName={partnerName} />}
-            {/* Dice are rolled (or Total Trust): silence until the round ends, as at the table. */}
-            {(view.phase === 'placing' ||
-              (view.autoRoll && view.phase === 'strategy' && !pausing)) && (
-              <p className="rounded-full bg-danger px-3 py-1 text-sm font-semibold whitespace-nowrap text-white">
-                {t('status.noTalking')}
-              </p>
-            )}
-            {view.phase === 'placing' && <RoundCountdown />}
-            {view.phase === 'strategy' && <NextTurnCountdown />}
-            <div className="hidden items-center tablet:flex">
-              <LanguageSwitch />
-              <LeaveButton partnerName={partnerName} />
-            </div>
-          </div>
-        </div>
-      </div>
-    </header>
+      }
+      status={
+        <>
+          {!pausing && <TurnPill view={view} partnerName={partnerName} />}
+          {/* Dice are rolled (or Total Trust): silence until the round ends, as at the table. */}
+          {(view.phase === 'placing' ||
+            (view.autoRoll && view.phase === 'strategy' && !pausing)) && (
+            <p className="rounded-full bg-danger px-3 py-1 text-sm font-semibold whitespace-nowrap text-white">
+              {t('status.noTalking')}
+            </p>
+          )}
+          {view.phase === 'placing' && <RoundCountdown />}
+          {view.phase === 'strategy' && <NextTurnCountdown />}
+        </>
+      }
+      // Your partner's game restarts.
+      leave={{
+        button: t('leave.button'),
+        title: t('leave.title'),
+        body: t('leave.body', { name: partnerName }),
+        stay: t('leave.stay'),
+        onLeave: () => void leaveGame(),
+      }}
+    />
   );
 }

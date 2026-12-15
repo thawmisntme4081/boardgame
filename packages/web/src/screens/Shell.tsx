@@ -12,14 +12,7 @@ import { NAME_MAX } from '../session';
 import { AccountButton } from './Account';
 
 /** The site's header: the brand (a link home inside the router), the language and the account. */
-export function SiteHeader({
-  account = false,
-  extra,
-}: {
-  account?: boolean;
-  /** A game's own part of the header (who is online, leaving), left of the language. */
-  extra?: ReactNode;
-}) {
+export function SiteHeader({ account = false }: { account?: boolean }) {
   const { t } = useTranslation();
   const inRouter = Boolean(useRouter({ warn: false }));
   const brand = (
@@ -39,7 +32,6 @@ export function SiteHeader({
           <span className={brandClass}>{brand}</span>
         )}
         <div className="flex min-w-0 items-center gap-3">
-          {extra}
           <LanguageSwitch />
           {account && <AccountButton />}
         </div>

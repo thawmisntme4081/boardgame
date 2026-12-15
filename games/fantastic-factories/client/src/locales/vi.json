@@ -1,4 +1,10 @@
 {
+  "leave": {
+    "button": "Rời đi",
+    "title": "Rời ván chơi?",
+    "body": "Chỗ của bạn được để trống; nhà máy của bạn vẫn ở lại bàn cho người vào thay.",
+    "stay": "Ở lại"
+  },
   "lobby": {
     "players": "Số người chơi",
     "waitingForPlayers_other": "Đang chờ thêm {{count}} người chơi",
@@ -17,7 +23,6 @@
     "endTriggered": "Ván chơi kết thúc sau vòng {{last}}.",
     "lastRound": "Đây là vòng cuối.",
     "seat": "Ghế {{n}}",
-    "leave": "Rời đi",
     "stillWorking": "Còn đang làm: {{names}}.",
     "phases": "Giai đoạn",
     "phaseName": {

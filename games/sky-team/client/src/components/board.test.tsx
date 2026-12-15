@@ -742,14 +742,12 @@ describe('StatusBar', () => {
 describe('Leave game', () => {
   it('asks for confirmation before giving up the seat', async () => {
     render(<StatusBar view={makeView('pilot')} presence={presence()} connection="online" />);
-    // One Leave button per layout (phone row, tablet+ row); CSS shows one of them.
-    expect(screen.getAllByRole('button', { name: 'Leave game' })).toHaveLength(2);
-    await userEvent.click(screen.getAllByRole('button', { name: 'Leave game' })[0]!);
+    await userEvent.click(screen.getByRole('button', { name: 'Leave game' }));
     const dialog = screen.getByRole('dialog', { name: 'Leave this game?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
     expect(api.leaveGame).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getAllByRole('button', { name: 'Leave game' })[1]!);
+    await userEvent.click(screen.getByRole('button', { name: 'Leave game' }));
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave game' }),
     );

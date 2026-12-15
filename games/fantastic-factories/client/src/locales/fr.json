@@ -1,4 +1,10 @@
 {
+  "leave": {
+    "button": "Quitter",
+    "title": "Quitter la partie ?",
+    "body": "Votre place se libère ; votre usine reste sur la table pour la personne qui la prendra.",
+    "stay": "Rester"
+  },
   "lobby": {
     "players": "Joueurs",
     "waitingForPlayers_one": "En attente de 1 joueur de plus",
@@ -19,7 +25,6 @@
     "endTriggered": "La partie s’arrête après le tour {{last}}.",
     "lastRound": "C’est le dernier tour.",
     "seat": "Place {{n}}",
-    "leave": "Quitter",
     "stillWorking": "Encore au travail : {{names}}.",
     "phases": "Phases",
     "phaseName": {

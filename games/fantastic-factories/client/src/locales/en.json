@@ -1,4 +1,10 @@
 {
+  "leave": {
+    "button": "Leave",
+    "title": "Leave the game?",
+    "body": "Your seat is freed; your factory stays on the table for whoever takes it.",
+    "stay": "Stay"
+  },
   "lobby": {
     "players": "Players",
     "waitingForPlayers_one": "Waiting for 1 more player",
@@ -19,7 +25,6 @@
     "endTriggered": "The game ends after round {{last}}.",
     "lastRound": "This is the last round.",
     "seat": "Seat {{n}}",
-    "leave": "Leave",
     "stillWorking": "Still working: {{names}}.",
     "phases": "Phases",
     "phaseName": {
