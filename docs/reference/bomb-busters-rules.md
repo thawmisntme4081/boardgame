@@ -1,0 +1,238 @@
+# Bomb Busters: rules reference
+
+[← Master plan](../PLAN.md) · [Bomb Busters epic](../epics/bomb-busters/EPIC.md)
+
+Written from the rulebook `docs/rulebooks/BombBusters.pdf` ("Complete guide to not explode", US edition v1.0, Pegasus Spiele North America with permission from Cocktail Games, © 2024; 8 pages; kept out of git) before any code exists. It records only what the rulebook says, with its page numbers. Much of the game is printed only on the cards (the 8 training Mission cards, the 12 Equipment cards, the 5 Character cards) and on the board (the detonator dial), and those are shown in the rulebook only as small pictures: what can be read in them is listed under [Read from the pictures](#read-from-the-pictures-not-data) and is **not** data until the user checks it against the physical pieces. The points the user has settled are under [Settled with the user](#settled-with-the-user-2026-12-15); every point still open is listed under [Not settled by the rulebook](#not-settled-by-the-rulebook) and in the phase files' Open questions, marked "Assumption (to confirm)" or "Question". The "Files" table is written with the code (Bomb Busters 01).
+
+## Files (`games/bomb-busters/rules/src`)
+
+Written in Bomb Busters 01.
+
+## Components (page 1)
+
+| Component | Count |
+| --- | --- |
+| Board, with a detonator dial (installed before the first game) | 1 |
+| Blue wire tiles, "1" to "12", 4 of each | 48 |
+| Red wire tiles, "1.5" to "11.5" | 11 |
+| Yellow wire tiles, "1.1" to "11.1" | 11 |
+| Wire tiles in all | 70 |
+| Tile stands | 5 |
+| Equipment cards | 12 |
+| Character cards (one of them the "Captain") | 5 |
+| Info tokens, 2 of them yellow | 26 |
+| Validation tokens | 12 |
+| "=" token, "≠" token | 1 + 1 |
+| Markers: 4 yellow, 3 red (one side blank, the other with a "?") | 7 |
+| Large Mission cards (the training missions 1-8) | 8 |
+| "Surprise" boxes, to open later | 5 |
+| Resealable bags | 8 |
+| Bomb Busters standee ("You will need it for mission 66!") | 1 |
+
+The rulebook does not say how the 24 non-yellow Info tokens are numbered (the pictures show tokens "1", "6" and "10"), nor whether the token supply is a limit. Settled with the user (2026-12-15): the supply is unlimited online; a token is always placed.
+
+## Terms
+
+| Term | Meaning |
+| --- | --- |
+| Bomb disposal expert | A player. All players are one team (cooperative) |
+| Captain | The player who starts; holds the "Captain" character card |
+| Active bomb disposal expert | The player whose turn it is |
+| Hand | The wires on a player's tile stand, or on both stands for a player with two (page 3) |
+| Cut | A wire taken out of play: placed faceup in front of its stand, at its position (page 5) |
+| Info token | A token in front of a wire that shows that wire's value (page 4, page 5) |
+| Validation token | Placed on a number of the board once all 4 wires of that value are cut (page 6) |
+| Detonator dial | The board's dial; it advances 1 space on each failed cut; the bomb explodes when it reaches the skull (page 5) |
+
+## Aim (page 2)
+
+Cooperative: the team defuses the mission's bomb together. The bomb explodes if a red wire is cut or if the detonator dial reaches the end (the skull).
+
+## Setup (pages 2-4)
+
+1. **Choose a Mission card.** Missions get harder; playing them in order is "strongly recommended" but not required (page 2). The 8 training missions: Novice 1-3 (the basics), Intermediate 4-7 (more advanced concepts), Expert 8 (the "final exam"; winning it opens the 9-19 Mission box).
+2. **Captain:** at random for the first mission, then the role passes **to the left** before each later mission. The Captain takes the "Captain" character card; everyone else places a character card **of their choice** faceup in front of them (page 2).
+3. The Captain reads the Mission card aloud and places it, flipped over, at the bottom left of the board. Front: the mission's setup instructions (with a line of changes to the setup for 2 players). Back: the mission's special rules; "each mission may introduce new rules not found in this rulebook" (page 2).
+4. **Tile stands** by number of players (page 2):
+
+   | Players | Stands for the Captain | Stands for each other player |
+   | --- | --- | --- |
+   | 2 | 2 | 2 |
+   | 3 | 2 | 1 |
+   | 4 | 1 | 1 |
+   | 5 | 1 | 1 |
+
+5. **Wire tiles** (page 3):
+   - A. All 48 blue wires, "except for training missions 1, 2 & 3".
+   - B. The number of red and yellow wires the Mission card shows, drawn at random.
+   - C. Look at the red and yellow tiles drawn and place a red or yellow marker, blank side up, on the board's space for each of their values.
+   - D. Shuffle all the wire tiles (blue, red, yellow) together facedown.
+   - **"1 out of 2", "1 out of 3", "2 out of 3":** the wires are only partly known. For "2 out of 3 yellow": reveal 3 yellow tiles, place 3 yellow markers on their values with the "?" side up, shuffle the 3 tiles facedown, add 2 of them facedown to the blue tiles and set the third aside, out of play, unrevealed. The same for the other forms and for red (page 3).
+6. **Deal** all wires facedown "as equally as possible among all the tile stands. Some stands may have more tiles than others" (page 3). Which stands get the extra tiles is not said; settled with the user (2026-12-15): the tiles are dealt one at a time starting with the Captain's (first) stand, clockwise, so the first stands get one more.
+7. Each player places the dealt wires in their stand, values facing themselves, **sorted left to right in ascending order**. A player with 2 stands deals, places and sorts each stand **separately**; during the game both stands together are that player's hand "for purposes of equipment, Info tokens, specific rules, etc." (page 3).
+   - The decimal values of red (x.5) and yellow (x.1) wires are used only for sorting; in play they have no value and are simply "RED" or "YELLOW" (page 3).
+8. **On the board** (page 4): as many Equipment cards as there are players, faceup over the checkmark (they cannot be used yet; "this is the only equipment available for this game"); the detonator dial set to the section for the number of players (see [The detonator dial](#the-detonator-dial-settled-with-the-user-2026-12-15)); all Info tokens and the 12 Validation tokens in their spaces. How the Equipment cards are chosen is not said (Q2).
+9. **First Info tokens** (page 4): starting with the Captain and going clockwise, each player places an Info token of their choice in front of their stand, pointing to one of their **blue** wires with that value. Not a yellow token during setup. A player with 2 stands places only 1 token (in front of the stand and blue wire of their choice).
+
+The rulebook has three empty frames, "A new rule will soon appear here..." marked (A) on page 2 and (B), (C) on page 4: rules added later by the Surprise boxes. Their content is unknown (Q19).
+
+## A turn (pages 5-6)
+
+Starting with the Captain and going clockwise, each player takes a turn. The active player **must** do one of three actions: Dual Cut, Solo Cut, or Reveal Your Red Wires (page 5).
+
+### Dual Cut (page 5)
+
+The active player cuts 2 identical wires: 1 of their own and 1 of a teammate's. They point to a specific wire of a teammate and state its value ("This wire is a 9"). The quick reference (page 8) adds that the value is one "on a tile in your hand".
+
+- **Correct:** the teammate places that wire faceup in front of their stand, without changing its position; then the active player places their identical wire (or one of them, if they have several) faceup in front of their own stand.
+- **Wrong:**
+  - the wire pointed at is **red**: the bomb explodes, the mission fails;
+  - it is **blue or yellow**: the detonator dial advances 1 space (the bomb explodes if it reaches the skull), and the teammate places an Info token in front of that wire showing its real value. The quick reference (page 8) places the token only "if it hasn't reached the skull". Settled with the user (2026-12-15): when the needle reaches the skull the mission ends at once and no Info token is placed; the end screen may reveal every wire.
+- The active player does not show where in their own hand the wire they wanted to cut is.
+- Settled with the user (2026-12-15): the wire pointed at may already show an Info token.
+- Settled with the user (2026-12-15): when the active player holds several wires of the value named, they choose which one is cut, and name it in the Dual Cut move itself (used only on success; nothing about it is shown on failure).
+
+### The detonator dial (settled with the user, 2026-12-15)
+
+The rulebook does not describe the dial; the user read it from the board. Its sections, clockwise: the 5-bunny section, then 4, 3, 2, one empty section, and the skull. The needle starts on the section for the number of players. Each failed cut moves it 1 section clockwise; the bomb explodes when it reaches the skull. So with N players the Nth mistake explodes: with 2 players the needle starts on "2", the 1st mistake moves it to the empty section next to "2", and the 2nd reaches the skull and loses the mission at once; with 5 players it takes 5 mistakes.
+
+### Solo Cut (page 6)
+
+If the last identical wires still in the game are all in the active player's hand, they may cut them on their own, "in pairs (either 2 or 4)": all 4 at once if they hold a full set, or the remaining 2 if a pair of that value was cut already. The cut wires go faceup in front of the stand. The quick reference (page 8): "Reveal the 2 or 4 remaining wires of the same value". Whether a player holding all 4 may cut only 2 is not said; settled with the user (2026-12-15): a Solo Cut cuts every remaining wire of the value (2 or 4).
+
+### Reveal Your Red Wires (page 6)
+
+Only when **all** of the active player's remaining uncut wires are red: they reveal them, faceup in front of their stand.
+
+### Yellow wires (page 6)
+
+Cut like blue wires (Dual or Solo Cut), but every yellow wire has the same value, "YELLOW". To cut one, the active player must hold a yellow wire, point to a teammate's wire and say "This wire is yellow". Correct: both wires are cut. Wrong: as for blue, an Info token with the wire's real value is placed and the dial advances 1 space; when the wire pointed at is yellow (and was guessed wrong), the token is a yellow Info token. A Solo Cut of yellow wires needs a player who holds **all** the remaining yellow wires. Settled with the user (2026-12-15): that is so whether 1, 2 or 3 yellow wires remain (with 3 split 2 + 1, a player Dual Cuts two of them first, then the holder of the last one Solo Cuts it alone); yellow counts are normally even.
+
+### Red wires (pages 3, 8)
+
+All red wires have the same value, "RED". A red wire cut in a Dual Cut makes the bomb explode; a player whose wires are all red reveals them with the third action. The rulebook does not say whether a Dual Cut may name "red"; settled with the user (2026-12-15): it may not, and red wires leave a hand only through Reveal Your Red Wires.
+
+### Validation tokens (page 6)
+
+As soon as all 4 wires of a value are cut, place 1 Validation token on that number of the board: a reminder only.
+
+### No more wires (page 7)
+
+A player whose stand is empty is skipped; turns go on clockwise with the players who still have wires. Settled with the user (2026-12-15): a player left with no allowed action is skipped the same way.
+
+### Communication (page 7)
+
+- Forbidden: talking about the wires in one's hand, implying their value, recalling information from previous turns, sharing guesses and assumptions aloud.
+- Allowed at any time: general tactics, the use of equipment, recalling special rules, reminding a teammate to use their Double Detector or other equipment.
+
+## Equipment cards (pages 4, 6)
+
+- As many cards as players are placed faceup over the board's checkmarks during setup; they are the only equipment of the mission (page 4).
+- A card becomes usable **the first time 2 wires of the value in its top-left corner have been cut**: slide it up to show the green checkmark (page 6, page 8).
+- Every card is used **once**; flip it facedown afterwards.
+- Each card's text says when it may be used. "Most can be used at any time by anyone, even not during their turn." A player may use several cards in a row.
+- The X or Y Ray card can be combined with the Double, Triple or Super Detector "(to indicate 2 values along with several wires!)" (page 6).
+
+The rulebook does not print the cards' texts, values or how they are chosen for the board (Q2, Q3).
+
+## Character cards and the Double Detector (page 7)
+
+Each player may use the personal equipment on their character card **once per mission** (the quick reference says "once per game"); flip the card facedown afterwards.
+
+**Double Detector:** during a Dual Cut, the active player states a value and points to **2 wires in a teammate's stand** instead of 1.
+
+- **Either wire matches:** success. If both match, the teammate shares no details and chooses which of the 2 to cut.
+- **Neither matches:** failure. The dial advances 1 space and the teammate places 1 Info token in front of one of the 2 wires (their choice).
+- **Exactly 1 of the 2 wires is red** (and the cut fails): the bomb does not explode; the teammate shares no details and places the Info token in front of the wire that is not red.
+
+The rulebook describes no other personal equipment; the pictures show "Double Detector" on every character card visible (Q4).
+
+## End of the game (pages 7-8)
+
+- **Success:** all players' tile stands are empty.
+- **Failure:** a red wire is cut, or the detonator dial reaches the skull. Change the Captain and restart the mission.
+- After winning mission 8, open the first Surprise box (missions 9-19); the table on the back of the box tracks wins and losses per mission (page 7).
+
+## Missions (pages 1-3, 7-8)
+
+- **In the base box:** the 8 training missions on large Mission cards (Novice 1-3, Intermediate 4-7, Expert 8).
+- **Surprise boxes:** 5 boxes "to open later". The rulebook names the "9-19 Mission box"; the component picture shows boxes labeled "20-30", "31-42" and "55-66"; the fifth box's range is not shown (Q20). The standee is for mission 66 (page 1).
+- Some Mission cards carry a QR code to an audio file (also at `www.pegasusna.com/bombbusters-en`; page 8).
+- Training missions 1, 2 and 3 do not use all 48 blue wires (page 3); which ones they use is on their cards (Q18).
+- Settled with the user (2026-12-15): every mission has its own setup and its own special rules. The user gives them one mission at a time; each is written here and in the mission data as it arrives (Q18 stays open until all are in).
+
+## Hidden and open information
+
+What each player sees at the table, from the rules above (the online views follow this; see Bomb Busters 01):
+
+- **Own hand:** every uncut wire's value (decimal values of red and yellow included).
+- **A teammate's hand:** the number of wires on each stand and their positions (the stands are sorted, so a position says something), which positions are cut (and their values, faceup at that position), and every Info token with the wire it points to. Never an uncut wire's value.
+- **Open to all:** the Mission card, the red and yellow markers on the board (blank or "?"), the Validation tokens, the Equipment cards and which are usable or used, each character card's state, the detonator dial, the value stated in each Dual Cut and its target.
+- **Hidden from all:** the tile set aside in an "x out of y" setup, the deal, the seed.
+
+## Read from the pictures (not data)
+
+These lines come from the small pictures in the rulebook. They are partly legible, may belong to a different printing, and must be checked by the user against the physical cards before any of them becomes data.
+
+**Mission cards**
+
+- Mission 1, "TRAINING, Day 1", "Lesson 1: How to cut a wire?" (page 2): the setup seems to use only the blue wires numbered 1 to 6 and says not to put Equipment cards on the board ("None are available for this mission"); it repeats the setup steps "for all future missions".
+- Mission 5, "TRAINING: Second Day in the Field" (page 2): the setup seems to use yellow wires "x2 out of 3", with a line "2 players:" changing the counts.
+- A mission back (page 2) seems to read: "NEW: '2 out of 3': 2 yellow wires have to be cut together, and those 2 wires could have 3 possible values. Reminder: As soon as you feel ready to pass the test with your team, move on to mission #8!"
+- A mission back (page 4) seems to read: equipment "becomes possible after cutting 2 wires matching the value shown on the card"; "There are 2 yellow wires to cut together (with 2 players, there are a total of 4, to be cut 2 by 2)"; "There is 1 red wire that must be avoided and not cut during the mission. It can be revealed only when it is the last wire left in a player's hand."
+- Mission 8, "FINAL EXAM" (pages 1, 3): yellow "x2 out of 3", and seemingly a red "1 out of 2"; its back mentions a FAILURE text ("Luckily, it was a fake bomb...") and a SUCCESS text that sends the team to the "Missions 9-19" box.
+- Mission 9, "A Sense of Priorities" (page 3, setup example): 1 red and 2 yellow wires.
+
+**Equipment cards** (the number is the value in the top-left corner)
+
+- 1, "Label ≠": put the ≠ token in front of 2 adjacent wires of different values; "Can be used at any time".
+- 2, "Walkie-Talkies": swap 2 wires (three numbered steps, not legible); "Can be used at any time".
+- 3, "Triple Detector": during a Dual Cut, state a value (seemingly "but not a yellow") and point to 3 wires on a teammate's stand; "To use on your turn".
+- 9, "Stabilizer": play it BEFORE a Dual Cut, during your turn: if the action fails, the dial does not move; if a red wire is cut, the bomb does not explode.
+- Named in the text but not shown: "X or Y Ray", "Super Detector". The "=" token suggests a card that uses it.
+
+**Character cards**
+
+- Three cards are shown (one is the Captain); each says "Personal Equipment: Double Detector".
+
+**Board**
+
+- Five Equipment spaces above the number track 1-12; the dial has colored sections with player-count symbols and a skull section (its sections are now settled from the user's photo of the board: see [The detonator dial](#the-detonator-dial-settled-with-the-user-2026-12-15)).
+
+## Settled with the user (2026-12-15)
+
+The questions of [Bomb Busters 01](../epics/bomb-busters/phase-01-rules-core.md); the numbers stay as they were asked.
+
+- **Q1 The detonator dial:** clockwise, the 5-bunny section, 4, 3, 2, one empty section, the skull; the needle starts on the player count's section and moves 1 section per failed cut, so the Nth mistake explodes with N players (see [The detonator dial](#the-detonator-dial-settled-with-the-user-2026-12-15)).
+- **Q5 Info tokens:** the supply is unlimited online; a token is always placed. (How the physical tokens are numbered no longer matters.)
+- **Q6 The deal:** one tile at a time, starting with the Captain's (first) stand and going clockwise, so the first stands get one more when the tiles do not divide evenly.
+- **Q7 Naming red:** a Dual Cut may not name "red".
+- **Q8 A wire with an Info token:** a Dual Cut may point at it (naming the token's value then always succeeds).
+- **Q9 Solo Cut:** it cuts every remaining wire of the value, 2 or 4; a player holding all 4 cannot cut only 2.
+- **Q10 Yellow Solo Cut:** allowed when the player holds all the remaining yellow wires, whether 1, 2 or 3; yellow counts are normally even.
+- **Q13 No legal action:** a player left with no allowed action is skipped, like a player with an empty stand.
+- **Q14 Clockwise and "to the left":** clockwise is the seat order `p1`, `p2`, … in which players joined; the Captain passes to the next seat in that order.
+- **Q15 No blue wire at setup:** that player places no setup Info token.
+- **Q16 The active player's own wire:** the active player chooses which of their identical wires is cut and names it in the Dual Cut move.
+- **Q17 The skull:** the mission ends at once and no Info token is placed; the end screen may reveal every wire.
+- **Q18 Missions (partly):** every mission has its own setup and special rules; the user gives them one mission at a time, and each is added as it arrives (the data itself stays open).
+
+## Not settled by the rulebook
+
+Each question is repeated, with a recommendation, in the phase where it is needed ([01](../epics/bomb-busters/phase-01-rules-core.md), [04](../epics/bomb-busters/phase-04-double-detector.md), [05](../epics/bomb-busters/phase-05-equipment.md), [06](../epics/bomb-busters/phase-06-setup-missions-and-history.md), [08](../epics/bomb-busters/phase-08-missions-9-19.md)).
+
+| # | Question | Where |
+| --- | --- | --- |
+| Q2 | Which Equipment cards go on the board (at random? the mission says?) | 05 |
+| Q3 | The 12 Equipment cards: values, names, full texts, when each may be used | 05 |
+| Q4 | The 5 character cards: is every personal equipment a Double Detector in the base box? | 04 |
+| Q11 | Double Detector: both wires red; naming "yellow"; what the failure token shows | 04 |
+| Q12 | Equipment while a Double Detector answer (or any answer) is pending | 04, 05 |
+| Q18 | The training missions' setup data and special rules (wires, red and yellow counts, "x out of y", 2-player changes, equipment, special rules), given by the user one mission at a time | 01, 06 |
+| Q19 | The rules (A), (B), (C) added by the Surprise boxes | 08 |
+| Q20 | The Surprise boxes: their ranges and contents | 08 |
+| Q21 | Equipment card values: all blue 1-12? What unlocks a card whose value is not blue? | 05 |
+
+## Outside the rulebook (unverified)
+
+A web search (2026-12-15) found, without checking a copy: the French edition by Cocktail Games (2024, the publisher's own; the game is "Bomb Squad" in Japan), 66 missions in all (8 in the base box, 58 in the five Surprise boxes), a separate "kit" of 11 more missions, and the French rulebook as a PDF on cocktailgames.com. None of it is used as data until the user confirms it.

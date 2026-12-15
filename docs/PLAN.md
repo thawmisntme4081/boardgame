@@ -4,7 +4,7 @@ Restructured into **epics**: one per game, plus one for the shared platform. Eac
 
 ## Vision
 
-A private web platform, like Board Game Arena, where friends play board games together, each on their own device (phone, tablet or desktop). It starts with **Sky Team** (a cooperative 2-player game: a pilot and a co-pilot land a plane by placing dice in silence) and grows to more games: Pandemic first, then Fantastic Factories, Isle of Skye and Twilight Struggle. The Node server is the referee: it holds the real game state, validates every move and sends each player only what they may see.
+A private web platform, like Board Game Arena, where friends play board games together, each on their own device (phone, tablet or desktop). It starts with **Sky Team** (a cooperative 2-player game: a pilot and a co-pilot land a plane by placing dice in silence) and grows to more games: Pandemic first, then Fantastic Factories, Bomb Busters, Isle of Skye and Twilight Struggle. The Node server is the referee: it holds the real game state, validates every move and sends each player only what they may see.
 
 **Principles**
 
@@ -25,6 +25,7 @@ This is a personal/learning project on a private, invite-only site: if it is eve
 | [Scale-out](epics/scale-out/EPIC.md) | Several server instances, only when metrics or a public site ask for it (01); a fast monorepo with many games: Turborepo, per-game CSS, a `new-game` generator (02, around the third or fourth game) | 01–02 | ⏳ Only when needed | Platform 01–06 |
 | [Pandemic](epics/pandemic/EPIC.md) | Pandemic, 2–4 players co-op; the second game, proving the platform | 01–08 base game, 09–14 expansions | 🚧 Base game and 08 (drawn map and cards) done · expansions ⏸ on hold | Platform |
 | [Fantastic Factories](epics/fantastic-factories/EPIC.md) | Fantastic Factories, 2–5 players, competitive dice placement and engine building (solo mode against The Machine later) | 01–07 base game, 08 solo (on hold) | 🚧 Base game (01–07) done · solo mode (08) ⏸ on hold | Platform, Pandemic |
+| [Bomb Busters](epics/bomb-busters/EPIC.md) | Bomb Busters, 2-5 players co-op: cut a teammate's hidden wire by naming its value; the 8 training missions (the Surprise boxes, missions 9 and later, only when wanted) | 01-07 base game (training missions), 08 missions 9-19 (on hold) | ⏳ Not started; product decisions and card data to settle first | Platform, Pandemic, Fantastic Factories |
 | [Isle of Skye](epics/isle-of-skye/EPIC.md) | Isle of Skye, 2–5 players | planned | ⏳ Not started | Platform, Pandemic |
 | [Twilight Struggle](epics/twilight-struggle/EPIC.md) | Twilight Struggle, 2 players, long games | planned | ⏳ Not started | Platform, Pandemic |
 
@@ -34,9 +35,9 @@ Status legend: ✅ done · 🚧 in progress · ⏳ not started.
 
 **Epics:**
 
-![Epic order: Sky Team and Platform done, Pandemic base game done, then Fantastic Factories, then Isle of Skye and Twilight Struggle; Scale-out only if needed](diagrams/epics.svg)
+![Epic order: Sky Team and Platform done, Pandemic base game done, then Fantastic Factories, then Bomb Busters, Isle of Skye and Twilight Struggle; Scale-out only if needed](diagrams/epics.svg)
 
-Fantastic Factories' base game is done; its solo mode is on hold. The order of the other large games is open; each comes after Pandemic, which proves the platform.
+Fantastic Factories' base game is done; its solo mode is on hold. The order of the other games (Bomb Busters, Isle of Skye, Twilight Struggle) is open; each comes after Pandemic, which proves the platform. Bomb Busters is planned (its epic and phase files are written) but not started: its product decisions and the data printed only on its cards must be settled first (see its [EPIC.md](epics/bomb-busters/EPIC.md)); the recommendation is to take it next, as it is small and needs almost no platform change.
 
 **Current epic: [Fantastic Factories](epics/fantastic-factories/EPIC.md):**
 
@@ -49,7 +50,7 @@ The diagrams are SVG pictures in `docs/diagrams/`. Update `fantastic-factories-p
 - **Platform 01–03 are a refactor:** Sky Team must play exactly as before at the end of each.
 - **Large games** come one epic at a time, after Pandemic has proved the platform: Fantastic Factories first, the order of the others is open.
 
-Suggested next steps: Pandemic's base game is done and its expansions (09–14) are on hold → Fantastic Factories' base game is done and its solo mode (08) is on hold → the other large games (Scale-out only if metrics ask). (Sky Team is done and live; follow-up: check the first month's Fly bill.)
+Suggested next steps: Pandemic's base game is done and its expansions (09–14) are on hold → Fantastic Factories' base game is done and its solo mode (08) is on hold → Bomb Busters once its product decisions and card data are settled (or another game, your choice) → the other large games (Scale-out only if metrics ask). (Sky Team is done and live; follow-up: check the first month's Fly bill.)
 
 ## Game epic template
 
@@ -82,6 +83,7 @@ A new epic gets a folder `epics/<game>/` with an `EPIC.md` and a row in the tabl
 - [Architecture](reference/architecture.md): stack, data flow, repository layout, handler pattern.
 - [Game state and rules](reference/game-rules.md): Sky Team's files, numbers, modules, abilities, placeholders, assumptions.
 - [Fantastic Factories rules](reference/fantastic-factories-rules.md): the rulebook's setup, round, cards and solo mode, with the points it leaves open.
+- [Bomb Busters rules](reference/bomb-busters-rules.md): the rulebook's setup, turn, equipment, Double Detector and missions, what the pictures show, and the points it leaves open.
 - [Socket.IO protocol](reference/protocol.md): events, acks, hidden information, idempotency.
 - [Responsive UI](reference/ui.md): layouts per screen size, touch and mobile behavior.
 - [Testing strategy](reference/testing.md): test layers, rules for tests, device checks.
