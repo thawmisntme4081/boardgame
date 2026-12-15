@@ -4,7 +4,7 @@ Restructured into **epics**: one per game, plus one for the shared platform. Eac
 
 ## Vision
 
-A private web platform, like Board Game Arena, where friends play board games together, each on their own device (phone, tablet or desktop). It starts with **Sky Team** (a cooperative 2-player game: a pilot and a co-pilot land a plane by placing dice in silence) and grows to more games: Pandemic first, then Fantastic Factories, Isle of Skye and Twilight Struggle. The Node server is the referee: it holds the real game state, validates every move and sends each player only what they may see.
+A private web platform, like Board Game Arena, where friends play board games together, each on their own device (phone, tablet or desktop). It starts with **Sky Team** (a cooperative 2-player game: a pilot and a co-pilot land a plane by placing dice in silence) and grows to more games: Pandemic first, then Fantastic Factories, Bomb Busters, Isle of Skye and Twilight Struggle. The Node server is the referee: it holds the real game state, validates every move and sends each player only what they may see.
 
 **Principles**
 
@@ -83,6 +83,7 @@ A new epic gets a folder `epics/<game>/` with an `EPIC.md` and a row in the tabl
 - [Architecture](reference/architecture.md): stack, data flow, repository layout, handler pattern.
 - [Game state and rules](reference/game-rules.md): Sky Team's files, numbers, modules, abilities, placeholders, assumptions.
 - [Fantastic Factories rules](reference/fantastic-factories-rules.md): the rulebook's setup, round, cards and solo mode, with the points it leaves open.
+- [Bomb Busters rules](reference/bomb-busters-rules.md): the rulebook's setup, turn, equipment, Double Detector and missions, what the pictures show, and the points it leaves open.
 - [Socket.IO protocol](reference/protocol.md): events, acks, hidden information, idempotency.
 - [Responsive UI](reference/ui.md): layouts per screen size, touch and mobile behavior.
 - [Testing strategy](reference/testing.md): test layers, rules for tests, device checks.
