@@ -1,0 +1,134 @@
+// Bomb Busters behind the engine contract: the platform sees only this definition. It wraps the
+// rule functions as they are; the server calls nothing else to change a game.
+import type {
+  Actor,
+  GameDefinition,
+  MoveContext,
+  Outcome,
+  Result,
+  TableMove,
+  Viewer,
+} from '@platform/engine';
+import { z } from 'zod';
+import { DEFAULT_MISSION, MISSION_IDS } from './missions';
+import { applyMove, checkMove, type BombBustersMove } from './moves';
+import { checkJoin, openTable, seatJoined, seatLeft } from './table';
+import {
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  SEATS,
+  type BombBustersState,
+  type GameState,
+  type SeatId,
+} from './types';
+import { viewFor, type BombBustersView } from './views';
+
+/** A wire by its place (`p2:1:4`: seat, stand, position), never by its tile. */
+const wire = z.string().regex(/^p[1-5]:[1-9]:[1-9][0-9]?$/);
+/** A value as a player may name it; "red" passes the shape and is refused by the rules. */
+const value = z.union([z.number().int().min(1).max(12), z.enum(['yellow', 'red'])]);
+
+/** Every move a player may send. */
+export const bombBustersMoveSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('place-info'), wire }),
+  z.object({ type: z.literal('dual-cut'), target: wire, value, own: wire }),
+  z.object({ type: z.literal('solo-cut'), value }),
+  z.object({ type: z.literal('reveal-red') }),
+]) as unknown as z.ZodType<BombBustersMove>;
+
+const mission = z.enum(MISSION_IDS);
+
+export const bombBustersConfigSchema = z.object({
+  /** Players at the table (2 to 5); the wires are dealt once that many are seated. */
+  players: z.number().int().min(MIN_PLAYERS).max(MAX_PLAYERS).default(MIN_PLAYERS),
+  mission: mission.default(DEFAULT_MISSION),
+});
+export type BombBustersConfig = z.infer<typeof bombBustersConfigSchema>;
+
+/** What a player may choose in the lobby: the number of players and the mission. */
+export const bombBustersLobbySchema = z
+  .object({ players: z.number().int().min(MIN_PLAYERS).max(MAX_PLAYERS), mission })
+  .partial();
+export type BombBustersLobby = z.infer<typeof bombBustersLobbySchema>;
+export type { BombBustersMove };
+
+type AnyMove = BombBustersMove | TableMove;
+
+const fail = (reason: string): Result => ({ ok: false, reason });
+const isSeat = (value: string): value is SeatId => SEATS.includes(value as SeatId);
+
+function check(state: BombBustersState, move: AnyMove, { by }: MoveContext): Result {
+  if (move.type === 'table:join') {
+    return by === 'system' && isSeat(move.seat) ? checkJoin(state, move.seat) : fail('not-allowed');
+  }
+  if (move.type === 'table:leave') return by === 'system' ? { ok: true } : fail('not-allowed');
+  // "Clockwise" is the order players joined in, so nobody chooses a seat.
+  if (move.type === 'table:choose-seat') return fail('not-allowed');
+  if (by === 'system') return fail('not-allowed');
+  if (state.phase === 'waiting') return fail('not-started');
+  if (!isSeat(by) || !state.seats.includes(by)) return fail('not-seated');
+  return checkMove(state, by, move);
+}
+
+/** Who must act now: the seat placing its setup Info token, then the turn's seat. */
+function actors(state: BombBustersState): Actor[] {
+  if (state.phase === 'info' || state.phase === 'playing') {
+    return [{ seat: state.turn, kind: 'turn' }];
+  }
+  return [];
+}
+
+/** How the mission ended: defused (won), or lost to a red wire or to the detonator. */
+export function outcome(state: GameState): Outcome | null {
+  if (!state.ended) return null;
+  return state.ended.won
+    ? { kind: 'coop', won: true, reasons: [] }
+    : { kind: 'coop', won: false, reasons: [state.ended.reason] };
+}
+
+export const bombBusters: GameDefinition<
+  BombBustersState,
+  AnyMove,
+  BombBustersView,
+  BombBustersConfig
+> = {
+  id: 'bomb-busters',
+  version: 1,
+  // A player who leaves frees the seat, not the wires: the mission waits for whoever joins next.
+  meta: {
+    seats: SEATS,
+    minPlayers: MIN_PLAYERS,
+    maxPlayers: MAX_PLAYERS,
+    mode: 'coop',
+    leave: 'hold',
+  },
+  configSchema: bombBustersConfigSchema,
+  moveSchema: bombBustersMoveSchema,
+
+  // The mission waits until the number of players chosen in the lobby is seated, then is dealt.
+  // A new mission after one was played: whoever is still seated (2 or more) plays it, with the
+  // Captain drawn anew from the new seed (the rotation comes in Bomb Busters 06). Nobody seated
+  // is ever left out of the deal.
+  setup({ config, seats, seed, previous }) {
+    const again = previous !== undefined && previous.phase !== 'waiting';
+    const players =
+      again && seats.length >= MIN_PLAYERS ? seats.length : Math.max(config.players, seats.length);
+    return openTable({ seats: seats as SeatId[], players, mission: config.mission, seed });
+  },
+  actors,
+  validate: check,
+  apply(state, move, ctx) {
+    const result = check(state, move, ctx);
+    if (!result.ok) throw new Error(result.reason);
+    if (move.type === 'table:join') return seatJoined(state, move.seat as SeatId);
+    if (move.type === 'table:leave') return seatLeft(state, move.seat as SeatId);
+    if (move.type === 'table:choose-seat' || state.phase === 'waiting') {
+      throw new Error('not-started');
+    }
+    return applyMove(state, ctx.by as SeatId, move);
+  },
+  view: (state, viewer: Viewer) => viewFor(state, viewer),
+  // True once the wires are dealt.
+  started: (state) => state.phase !== 'waiting',
+  outcome: (state): Outcome | null => (state.phase === 'waiting' ? null : outcome(state)),
+};
