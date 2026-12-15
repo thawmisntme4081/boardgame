@@ -17,6 +17,7 @@ import { Preflight } from './components/Preflight';
 import { MapPieces } from './components/MapPieces';
 import { MapTracks } from './components/MapTracks';
 import { HandCards } from './components/HandCards';
+import { Header } from './components/Header';
 import { Hands } from './components/Hands';
 import { GameOverDialog } from './components/GameOverDialog';
 import { EpidemicSteps } from './components/EpidemicSteps';
@@ -58,7 +59,13 @@ export function Board({ view: live, presence, rematch }: BoardProps<TableView>) 
   // The last seat can be taken a moment before the game is dealt: nothing to show yet. Then the
   // "before the game" step: turn order, roles, confirm.
   if (view.status === 'waiting') return null;
-  if (view.status === 'setup') return <Preflight view={view} presence={presence} />;
+  if (view.status === 'setup')
+    return (
+      <div className="flex h-dvh flex-col">
+        <Header view={live} presence={presence} />
+        <Preflight view={view} presence={presence} />
+      </div>
+    );
   const { you } = view;
   const pawn = movingPawn ?? (you ? actingPawn(view, you) : null);
   // Playing an event that needs a city: the map offers its targets instead of the move menu.
@@ -93,83 +100,86 @@ export function Board({ view: live, presence, rematch }: BoardProps<TableView>) 
   };
   const mapRatio = MAP_WIDTH / (MAP_HEIGHT + (you ? layout.bandHeight : 0));
   return (
-    <main className="mx-auto flex min-h-0 w-full flex-1 flex-col gap-3 overflow-hidden px-3 py-3">
-      <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(16rem,34rem)] justify-center gap-3">
-        <div className="flex min-h-0 flex-col gap-3">
-          <div
-            className="h-full min-h-0 max-w-[calc(100dvw-22rem)]"
-            style={{ aspectRatio: mapRatio }}
-          >
-            <WorldMap
-              cures={view.cures}
-              onSelect={
-                targets
-                  ? (city) => targets.has(city) && chooseTarget(city)
-                  : canMoveNow
-                    ? (city) => reachable.has(city) && selectCity(selected === city ? null : city)
-                    : undefined
-              }
-              onBackgroundClick={() => selectCity(null)}
-              selected={targets ? null : selected}
-              highlight={hoverCity}
-              reachable={targets ?? reachable}
-              hand={
-                you ? (
-                  <HandCards
-                    cards={view.hands[you] ?? []}
-                    discard={view.playerDiscard}
-                    layout={layout}
-                    // Over the hand limit: pick a card here to discard it.
-                    onPick={
-                      view.pending?.kind === 'discard' && view.pending.seat === you
-                        ? (card) => void platform().send({ type: 'discard', card })
-                        : undefined
-                    }
-                  />
-                ) : undefined
-              }
-              handHeight={layout.bandHeight}
-            >
-              <MapTracks view={view} deal={deal} />
-              <MapPieces view={view} presence={presence} />
-              {!targets && canMoveNow && selected && you && (
-                <MoveMenu
-                  view={view}
-                  you={you}
-                  pawn={pawn ?? you}
-                  city={selected}
-                  presence={presence}
-                  onDone={() => selectCity(null)}
-                />
-              )}
-            </WorldMap>
-          </div>
-        </div>
-        <aside className="flex min-h-0 flex-col gap-3 overflow-auto">
-          <RoleCards view={view} presence={presence} />
-          <Prompts view={view} presence={presence} />
-          <ForecastDialog view={view} />
-          <PilesDialog view={view} />
-          {view.status !== 'playing' && (
+    <div className="flex h-dvh flex-col">
+      <Header view={live} presence={presence} />
+      <main className="mx-auto flex min-h-0 w-full flex-1 flex-col gap-3 overflow-hidden px-3 py-3">
+        <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(16rem,34rem)] justify-center gap-3">
+          <div className="flex min-h-0 flex-col gap-3">
             <div
-              role="alert"
-              className="rounded-lg border border-yellow-400 bg-yellow-100 p-3 text-sm text-yellow-950"
+              className="h-full min-h-0 max-w-[calc(100dvw-22rem)]"
+              style={{ aspectRatio: mapRatio }}
             >
-              <p className="font-semibold">
-                {view.status === 'won'
-                  ? t('board.won')
-                  : t('board.lost', {
-                      reason: view.lossReason ? t(`board.lossReason.${view.lossReason}`) : '',
-                    })}
-              </p>
+              <WorldMap
+                cures={view.cures}
+                onSelect={
+                  targets
+                    ? (city) => targets.has(city) && chooseTarget(city)
+                    : canMoveNow
+                      ? (city) => reachable.has(city) && selectCity(selected === city ? null : city)
+                      : undefined
+                }
+                onBackgroundClick={() => selectCity(null)}
+                selected={targets ? null : selected}
+                highlight={hoverCity}
+                reachable={targets ?? reachable}
+                hand={
+                  you ? (
+                    <HandCards
+                      cards={view.hands[you] ?? []}
+                      discard={view.playerDiscard}
+                      layout={layout}
+                      // Over the hand limit: pick a card here to discard it.
+                      onPick={
+                        view.pending?.kind === 'discard' && view.pending.seat === you
+                          ? (card) => void platform().send({ type: 'discard', card })
+                          : undefined
+                      }
+                    />
+                  ) : undefined
+                }
+                handHeight={layout.bandHeight}
+              >
+                <MapTracks view={view} deal={deal} />
+                <MapPieces view={view} presence={presence} />
+                {!targets && canMoveNow && selected && you && (
+                  <MoveMenu
+                    view={view}
+                    you={you}
+                    pawn={pawn ?? you}
+                    city={selected}
+                    presence={presence}
+                    onDone={() => selectCity(null)}
+                  />
+                )}
+              </WorldMap>
             </div>
-          )}
-          <EpidemicSteps view={view} />
-          <GameOverDialog view={view} presence={presence} rematch={rematch} />
-          <Hands view={view} presence={presence} />
-          {view.status === 'playing' && !dealing && <ActionBar view={view} presence={presence} />}
-        </aside>
-      </div>
-    </main>
+          </div>
+          <aside className="flex min-h-0 flex-col gap-3 overflow-auto">
+            <RoleCards view={view} presence={presence} />
+            <Prompts view={view} presence={presence} />
+            <ForecastDialog view={view} />
+            <PilesDialog view={view} />
+            {view.status !== 'playing' && (
+              <div
+                role="alert"
+                className="rounded-lg border border-yellow-400 bg-yellow-100 p-3 text-sm text-yellow-950"
+              >
+                <p className="font-semibold">
+                  {view.status === 'won'
+                    ? t('board.won')
+                    : t('board.lost', {
+                        reason: view.lossReason ? t(`board.lossReason.${view.lossReason}`) : '',
+                      })}
+                </p>
+              </div>
+            )}
+            <EpidemicSteps view={view} />
+            <GameOverDialog view={view} presence={presence} rematch={rematch} />
+            <Hands view={view} presence={presence} />
+            {view.status === 'playing' && !dealing && <ActionBar view={view} presence={presence} />}
+          </aside>
+        </div>
+      </main>
+    </div>
   );
 }

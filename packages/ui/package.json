@@ -10,6 +10,7 @@
     "./i18n": "./src/i18n.ts",
     "./game": "./src/game.ts",
     "./LanguageSwitch": "./src/LanguageSwitch.tsx",
+    "./GameHeader": "./src/GameHeader.tsx",
     "./GameOver": "./src/GameOver.tsx",
     "./locales/*": "./src/locales/*"
   },

@@ -1,6 +1,7 @@
 // The board: the top bar, then the main column (marketplace or Headquarters by phase, compound,
 // hand) and the opponents column. Every button is enabled by the shared `canActInView`. Desktop
-// only: it fits 1440x840 and, tighter below 1440px, 1280x800 (the work phase may scroll while
+// only: it fits 1440x840 and, below 1440px, drawn at 90% so it is no wider than the header
+// (72rem at 1280px), 1280x800 (the work phase may scroll while
 // the marketplace is shown, or Replicator's pick of a marketplace card).
 import type { FactoriesView } from '@factories/rules';
 import type { BoardProps } from '@platform/ui/game';
@@ -25,8 +26,8 @@ export function Board({ view, presence, rematch }: BoardProps<FactoriesView>) {
   const copying = you ? choosingCopy(view, you, choices) : null;
   return (
     <div className="min-h-dvh w-full bg-[#d3dae2] text-ff-ink">
-      <main className="mx-auto flex w-full max-w-360 flex-col gap-2.5 px-4 py-3 max-[1439px]:py-2">
-        <TopBar view={view} presence={presence} />
+      <TopBar view={view} presence={presence} />
+      <main className="max-[1439px]:zoom-[0.9] mx-auto flex w-full max-w-360 flex-col gap-2.5 px-4 py-3 max-[1439px]:max-w-320 max-[1439px]:py-2">
         {view.phase === 'over' && <GameOver view={view} presence={presence} rematch={rematch} />}
         {view.engineer && view.phase !== 'over' && (
           <EngineerBox view={view} presence={presence} engineer={view.engineer} />

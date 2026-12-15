@@ -155,12 +155,15 @@ describe('the top bar', () => {
 
   it('opens the short rules, and leaves through the platform', async () => {
     show(work());
-    await click(button('Leave'));
-    expect(leave).toHaveBeenCalled();
     await click(button('Rules'));
     const rules = screen.getByRole('dialog', { name: 'Rules in short' });
     expect(rules).toHaveTextContent('Keep at most 12 metal and energy together and 10 cards.');
     expect(rules).toHaveTextContent('Once a player has 12 goods or 10 cards built');
+    await click(within(rules).getByRole('button', { name: 'Close' }));
+    await click(button('Leave'));
+    const confirm = screen.getByRole('dialog', { name: 'Leave the game?' });
+    await click(within(confirm).getByRole('button', { name: 'Leave' }));
+    expect(leave).toHaveBeenCalled();
   });
 });
 

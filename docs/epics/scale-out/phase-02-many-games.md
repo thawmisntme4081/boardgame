@@ -21,7 +21,7 @@ Independent of [Scale-out 01](phase-01-scale-out.md) (that one is about traffic;
 - **CSS:** the shell's `index.css` imports every game's `styles.css`, so the first page carries every game's styles.
 - **Hand-kept lists:** a new game means edits in the server registry (`packages/server/src/games.ts`), the client list (`packages/web/src/games.ts`), `index.css`, the platform texts and the docs.
 - **Art in git:** Pandemic alone has about 100 card pictures; many games' art makes the repository slow to clone.
-- **The contract:** once many games use the engine and `GameClientModule`, every change to them touches all games: keep the contract small, add optional slots (as `HeaderExtra`), keep the engine test kit as the gate.
+- **The contract:** once many games use the engine and `GameClientModule`, every change to them touches all games: keep the contract small, add optional slots (as `History`), keep the engine test kit as the gate.
 - **One process:** a crash in one game's rules (an uncaught exception, not a refused move) can take the server down for every room.
 
 ## Technical tasks

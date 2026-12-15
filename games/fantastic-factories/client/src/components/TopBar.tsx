@@ -1,5 +1,5 @@
-// The top bar: round, the two phases, what is going on, who goes first, the end condition (or
-// the "final round" banner), "Rules" (a short summary) and "Leave".
+// The header: the shared game bar with the round, the two phases, what is going on, who goes
+// first, the end condition (or the "final round" banner) and "Rules" (a short summary).
 import {
   END_COMPOUND,
   END_GOODS,
@@ -9,14 +9,14 @@ import {
   type PlayerState,
   type TableView,
 } from '@factories/rules';
+import { Button } from '@platform/ui/components/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@platform/ui/components/dialog';
+import { GameHeader } from '@platform/ui/GameHeader';
 import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
 import { seatName } from '../lib/text';
 import { platform } from '../platform';
 
-const BUTTON =
-  'h-8.5 cursor-pointer rounded-[7px] border border-white/40 px-3 text-sm font-semibold hover:bg-white/10';
 const LIMITS = {
   goods: END_GOODS,
   built: END_COMPOUND,
@@ -29,7 +29,11 @@ function Rules() {
   const { t } = useTranslation('fantastic-factories');
   return (
     <Dialog>
-      <DialogTrigger className={BUTTON}>{t('rules.button')}</DialogTrigger>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="h-9">
+          {t('rules.button')}
+        </Button>
+      </DialogTrigger>
       <DialogContent
         className="max-h-[85vh] overflow-y-auto font-ff-text text-ff-ink sm:max-w-xl"
         aria-describedby={undefined}
@@ -62,42 +66,56 @@ export function TopBar({ view, presence }: { view: TableView; presence: SeatPres
           })}`
         : t('board.phase.over');
   return (
-    <header className="flex min-h-13 items-center gap-4 rounded-[10px] bg-ff-ink px-4 py-1.5 font-ff-text text-sm text-white">
-      <h1 className="sr-only">{t('board.title')}</h1>
-      <span className="font-ff-title text-xl leading-none font-bold whitespace-nowrap">
-        {t('board.round', { round: view.round })}
-      </span>
-      <ol aria-label={t('board.phases')} className="flex gap-1">
-        {(['market', 'work'] as const).map((phase, i) => (
-          <li
-            key={phase}
-            className={`rounded-md px-2.5 py-1 font-semibold whitespace-nowrap ${view.phase === phase ? 'bg-[#f2b705] text-ff-ink' : 'text-white/70'}`}
-            {...(view.phase === phase && { 'aria-current': 'step' as const })}
-          >
-            {i + 1} {t(`board.phaseName.${phase}`)}
-          </li>
-        ))}
-      </ol>
-      <p role="status" className="line-clamp-2 min-w-0 flex-1 leading-tight font-semibold">
-        {status}
-      </p>
-      <span className="whitespace-nowrap">
-        {t('board.firstPlayer', { name: seatName(presence, view.firstPlayer) })}
-      </span>
-      {/* Once the end is triggered, the "final round" banner takes the end condition's place. */}
-      {view.endTriggered === null || view.phase === 'over' ? (
-        <span className="text-white/70">{t('board.endsAt', LIMITS)}</span>
-      ) : (
-        <span className="rounded-md bg-ff-utility px-2.5 py-1 font-bold text-ff-ink">
-          {isLastRound(view)
-            ? t('board.lastRound')
-            : t('board.endTriggered', { last: view.endTriggered + 1 })}
-        </span>
-      )}
-      <Rules />
-      <button type="button" className={BUTTON} onClick={() => void platform().leave()}>
-        {t('board.leave')}
-      </button>
-    </header>
+    <GameHeader
+      contentClassName="min-[1440px]:max-w-352"
+      info={
+        <div className="flex items-center gap-3 font-ff-text text-sm">
+          <h1 className="sr-only">{t('board.title')}</h1>
+          <span className="font-ff-title text-xl leading-none font-bold whitespace-nowrap">
+            {t('board.round', { round: view.round })}
+          </span>
+          <ol aria-label={t('board.phases')} className="flex gap-1">
+            {(['market', 'work'] as const).map((phase, i) => (
+              <li
+                key={phase}
+                className={`rounded-md px-2.5 py-1 font-semibold whitespace-nowrap ${view.phase === phase ? 'bg-[#f2b705] text-ff-ink' : 'text-muted-foreground'}`}
+                {...(view.phase === phase && { 'aria-current': 'step' as const })}
+              >
+                {i + 1} {t(`board.phaseName.${phase}`)}
+              </li>
+            ))}
+          </ol>
+        </div>
+      }
+      status={
+        <div className="flex min-w-0 flex-1 items-center gap-4 font-ff-text text-sm">
+          <p role="status" className="line-clamp-2 min-w-0 flex-1 leading-tight font-semibold">
+            {status}
+          </p>
+          <span className="whitespace-nowrap">
+            {t('board.firstPlayer', { name: seatName(presence, view.firstPlayer) })}
+          </span>
+          {/* Once the end is triggered, the "final round" banner takes the end condition's place. */}
+          {view.endTriggered === null || view.phase === 'over' ? (
+            <span className="text-muted-foreground">{t('board.endsAt', LIMITS)}</span>
+          ) : (
+            <span className="rounded-md bg-ff-utility px-2.5 py-1 font-bold text-ff-ink">
+              {isLastRound(view)
+                ? t('board.lastRound')
+                : t('board.endTriggered', { last: view.endTriggered + 1 })}
+            </span>
+          )}
+        </div>
+      }
+      actions={<Rules />}
+      // The factory stays on the table for whoever takes the seat (`meta.leave: 'hold'`).
+      leave={{
+        button: t('leave.button'),
+        title: t('leave.title'),
+        body: t('leave.body'),
+        stay: t('leave.stay'),
+        onLeave: () => void platform().leave(),
+      }}
+    />
   );
 }
