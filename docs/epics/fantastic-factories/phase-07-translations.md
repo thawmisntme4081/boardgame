@@ -99,6 +99,8 @@ For your review: the **Vietnamese** column. French: ✔ = the term is in the pub
 | Score / final scores | Điểm / điểm chung cuộc | Score ✔ / décompte ✔ |
 | Tie / shared place | Hòa / đồng hạng | Égalité ✔ / place partagée |
 | End of the game | Kết thúc ván | Fin de partie ✔ |
+| The Machine (solo opponent) | Cỗ máy | La Machine (our own; feminine: "Elle joue") |
+| Difficulty: Easy / Medium / Hard / Insane | Dễ / Trung bình / Khó / Cực khó | Facile / Moyen / Difficile / Insensé (our own) |
 
 ## Open questions
 

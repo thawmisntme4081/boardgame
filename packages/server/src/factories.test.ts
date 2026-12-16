@@ -101,9 +101,15 @@ describe('the registry entry (task 1)', () => {
     });
   });
 
-  it('takes 2 to 5 players from the lobby and refuses anything else', () => {
+  it('takes 1 (solo) to 5 players from the lobby and refuses anything else', () => {
     const rooms = manager();
-    for (const config of [{ players: 1 }, { players: 6 }, { players: 2.5 }, { players: '3' }]) {
+    for (const config of [
+      { players: 0 },
+      { players: 6 },
+      { players: 2.5 },
+      { players: '3' },
+      { solo: 'nightmare' },
+    ]) {
       expect(rooms.create('Ana', 's0', 'ip', { game: GAME, config })).toEqual({
         ok: false,
         error: 'bad-request',
@@ -369,5 +375,145 @@ describe('a held seat (task 5)', () => {
     expect(taken.player).toMatchObject({ seat: 'p2', seq: 0 });
     unwrap(rooms.play(any(room), taken.player, 1, { type: 'done' }));
     expect(game(room)).toMatchObject({ phase: 'market', round: 2 });
+  });
+});
+
+describe('a one-player room: solo against The Machine (Fantastic Factories 08)', () => {
+  const solo = (rooms: RoomManager, difficulty = 'medium') =>
+    unwrap(rooms.create('Ana', 's0', 'ip', { game: GAME, config: { solo: difficulty } }))
+      .room as Room<FactoriesState>;
+
+  it('starts at once when its creator sits, with The Machine at the chosen difficulty', () => {
+    const rooms = manager();
+    const room = solo(rooms, 'hard');
+    expect(room.config).toEqual({ players: 2, solo: 'hard' });
+    expect(game(room)).toMatchObject({ phase: 'market', seats: ['p1'], round: 1 });
+    expect(game(room).machine).toMatchObject({ difficulty: 'hard', goods: 0 });
+    expect(game(room).machine?.compound).toHaveLength(4);
+    // One seat, no empty seat to show or take.
+    expect(rooms.presence(any(room))).toEqual({ p1: { name: 'Ana', online: true, creator: true } });
+    expect(rooms.join(room.code, 'Ben', 's1')).toEqual({ ok: false, error: 'room-full' });
+  });
+
+  it('starts at once with `players: 1` too, and a 2-player room still waits', () => {
+    const rooms = manager();
+    const { room } = unwrap(
+      rooms.create('Ana', 's0', 'ip', { game: GAME, config: { players: 1 } }),
+    );
+    expect(game(room as Room<FactoriesState>)).toMatchObject({ phase: 'market', seats: ['p1'] });
+    expect(game(room as Room<FactoriesState>).machine).toBeUndefined();
+    const two = unwrap(rooms.create('Cy', 's9', 'ip2', { game: GAME, config: { players: 2 } }));
+    expect((two.room.game as FactoriesState).phase).toBe('waiting');
+  });
+
+  it('plays The Machine as a system move once the player is done, logged like any move', () => {
+    const store = new MemoryMatchStore();
+    let now = 5000;
+    const rooms = manager({ store, now: () => now });
+    const room = solo(rooms);
+    unwrap(rooms.move(any(room), 'p1', { type: 'take-blueprint', position: 0 }));
+    expect(game(room).phase).toBe('work');
+    expect(rooms.runDue(any(room))).toEqual([]);
+    unwrap(rooms.move(any(room), 'p1', { type: 'done' }));
+    // The round waits for The Machine; the scheduler makes its move.
+    expect(game(room)).toMatchObject({ phase: 'work', round: 1 });
+    expect(game(room).machine?.dice).toEqual([]);
+    const played = rooms.runDue(any(room));
+    expect(played.map(({ move, by }) => [(move as { type: string }).type, by])).toEqual([
+      ['machine-turn', 'system'],
+    ]);
+    expect(game(room)).toMatchObject({ phase: 'market', round: 2 });
+    expect(game(room).machine?.dice).toHaveLength(5);
+    const moves = store.loadMatch(room.match.id)!.moves;
+    expect(moves.at(-1)).toMatchObject({ by: 'system', move: { type: 'machine-turn' } });
+    now += 1;
+    expect(rooms.runDue(any(room))).toEqual([]);
+  });
+
+  it('refuses The Machine’s move from a player, whatever the moment', () => {
+    const rooms = manager();
+    const room = solo(rooms);
+    unwrap(rooms.move(any(room), 'p1', { type: 'take-blueprint', position: 0 }));
+    unwrap(rooms.move(any(room), 'p1', { type: 'done' }));
+    const version = room.match.version;
+    expect(rooms.move(any(room), 'p1', { type: 'machine-turn' })).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
+    expect(room.match.version).toBe(version);
+  });
+
+  it('arms its timer: the scheduler is what plays The Machine', async () => {
+    const rooms = manager();
+    const room = solo(rooms);
+    const played = new Promise<void>((resolve) => {
+      rooms.onScheduled = () => resolve();
+    });
+    unwrap(rooms.move(any(room), 'p1', { type: 'take-blueprint', position: 0 }));
+    unwrap(rooms.move(any(room), 'p1', { type: 'done' }));
+    rooms.arm(any(room));
+    await played;
+    expect(game(room)).toMatchObject({ phase: 'market', round: 2 });
+  });
+
+  it('plays a whole game to a win or a loss, stored as a ranking with The Machine', () => {
+    const store = new MemoryMatchStore();
+    const rooms = manager({ store });
+    const room = solo(rooms, 'easy');
+    let x = 31;
+    const random = () => (x = (x * 48271) % 2147483647) / 2147483647;
+    for (let step = 0; step < 10_000 && game(room).phase !== 'over'; step++) {
+      const next = agentMove(room.game, random);
+      if (next.by === 'system') {
+        expect(rooms.runDue(any(room))).toHaveLength(1);
+      } else {
+        unwrap(rooms.move(any(room), next.by as SeatId, next.move));
+      }
+    }
+    expect(game(room).phase).toBe('over');
+    const outcome = fantasticFactories.outcome(room.game);
+    expect(outcome).toMatchObject({
+      kind: 'competitive',
+      opponents: [{ id: 'machine', name: 'the-machine' }],
+    });
+    const stored = store.loadMatch(room.match.id)!.match;
+    expect(stored).toMatchObject({ status: 'over', outcome });
+    if (outcome?.kind !== 'competitive') throw new Error('competitive outcome expected');
+    expect(outcome.ranking.flat().sort()).toEqual(['machine', 'p1']);
+    const scores = outcome.scores as Record<string, number>;
+    expect(outcome.ranking[0]).toEqual(scores.p1! > scores.machine! ? ['p1'] : ['machine']);
+  });
+
+  it('starts a rematch alone at once, with a new Machine of the same difficulty', () => {
+    const rooms = manager();
+    const room = solo(rooms, 'insane');
+    const over = structuredClone(game(room));
+    over.phase = 'over';
+    over.market = null;
+    rooms.replaceGame(any(room), over);
+    const first = room.match.id;
+    unwrap(rooms.requestRematch(any(room), first, 'p1'));
+    expect(room.match.number).toBe(2);
+    expect(game(room)).toMatchObject({ phase: 'market', round: 1, seats: ['p1'] });
+    expect(game(room).machine).toMatchObject({ difficulty: 'insane', goods: 0 });
+    expect(game(room).machine?.compound).toHaveLength(5);
+  });
+
+  it('is restored from its log mid-turn and goes on to The Machine’s move', () => {
+    const store = new MemoryMatchStore();
+    const rooms = manager({ store });
+    const room = solo(rooms);
+    unwrap(rooms.move(any(room), 'p1', { type: 'take-blueprint', position: 0 }));
+    unwrap(rooms.move(any(room), 'p1', { type: 'done' }));
+    rooms.save(any(room));
+    rooms.flush();
+    const next = manager({ store });
+    const restored = next.get(room.code) as Room<FactoriesState>;
+    expect(restored.game).toEqual(room.game);
+    expect(next.runDue(any(restored))).toHaveLength(1);
+    expect(game(restored)).toMatchObject({ phase: 'market', round: 2 });
+    // The same turn as the one the first manager would make.
+    expect(rooms.runDue(any(room))).toHaveLength(1);
+    expect(game(restored)).toEqual(game(room));
   });
 });

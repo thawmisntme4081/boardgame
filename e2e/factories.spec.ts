@@ -2,7 +2,8 @@
 // position, a whole basic game, the Training cards, extra dice and waiting contractors through to
 // the final scores, the cards that trigger on their own with Black Market, Replicator and the
 // Engineer, the end of a game with a seat taken over, and the board's fit on the two
-// desktop sizes of the design, and every card's text inside its card in each language.
+// desktop sizes of the design, every card's text inside its card in each language, and a solo
+// game against The Machine from the lobby to its result.
 import {
   BLUEPRINT_IDS,
   BLUEPRINT_KINDS,
@@ -11,6 +12,7 @@ import {
   contractorKindOf,
   kindOf,
   legalMoves,
+  machineScoreOf,
   scoreOf,
   type BlueprintId,
   type FactoriesMove,
@@ -1174,3 +1176,125 @@ for (const [language, texts] of [
     expect(ana.errors).toEqual([]);
   });
 }
+
+/** Ana creates a solo game against The Machine at `difficulty`; the board is there at once. */
+async function soloSeat(
+  browser: Browser,
+  device: ReturnType<typeof deviceOptions>,
+  difficulty: string,
+) {
+  const ana = await newPlayer(browser, device, 'Ana');
+  await ana.page.goto('/play/fantastic-factories');
+  await ana.page.getByLabel('Your name').fill('Ana');
+  await ana.page.getByRole('radio', { name: 'The Machine (solo)' }).click();
+  await expect(ana.page.getByRole('radiogroup', { name: 'Players' })).toBeHidden();
+  await ana.page.getByRole('radio', { name: difficulty, exact: true }).click();
+  await ana.page.getByRole('button', { name: 'Create a game' }).click();
+  // No waiting room: the game is dealt as soon as its creator sits.
+  await expect(region(ana.page, 'Marketplace')).toBeVisible();
+  await expect.poll(() => ana.view?.you).toBe('p1');
+  return ana;
+}
+
+const machineBox = (page: Page) =>
+  region(page, 'Players').getByRole('listitem', { name: 'The Machine', exact: true });
+
+test('a solo game starts at once at each difficulty, with that many cards for The Machine', async ({
+  browser,
+}, testInfo) => {
+  const cards = { Easy: 2, Medium: 3, Hard: 4, Insane: 5 };
+  for (const [difficulty, count] of Object.entries(cards)) {
+    const ana = await soloSeat(browser, deviceOptions(testInfo.project.use), difficulty);
+    await expect(machineBox(ana.page)).toContainText(difficulty);
+    await expect(machineBox(ana.page)).toContainText(`${count} cards`);
+    await expect(machineBox(ana.page)).toContainText('It plays after your work phase.');
+    expect(ana.view!.machine!.difficulty).toBe(difficulty.toLowerCase());
+    expect(ana.view!.machine!.compound).toHaveLength(count);
+    // None of its start cards is a Monument.
+    expect(ana.view!.machine!.compound.every((card) => blueprintOf(card).type !== 'monument')).toBe(
+      true,
+    );
+    expect(ana.view!.seats).toEqual(['p1']);
+    await expect(ana.page.getByText(/^First player/)).toBeHidden();
+    expect(ana.errors).toEqual([]);
+  }
+});
+
+test('one player plays a whole game against The Machine, to a result', async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const ana = await soloSeat(browser, deviceOptions(testInfo.project.use), 'Medium');
+  const players = [ana];
+  const tried = new Set<string>();
+  let turns = 0;
+  let white = false;
+  // Read afresh each time: the page's view changes as moves are made.
+  const phase = () => ana.view!.phase;
+  for (let i = 0; i < 1500 && phase() !== 'over'; i++) {
+    const round = ana.view!.round;
+    // The player's dice are white in a solo game (The Machine has the colored ones).
+    if (!white && phase() === 'work') {
+      white = true;
+      const dice = ana.page.getByRole('list', { name: 'Your dice' }).getByRole('img');
+      await expect(dice.first()).toBeVisible();
+      for (const die of await dice.all()) await expect(die).toHaveAccessibleName(/^White die/);
+    }
+    const move = await step(players, tried);
+    if (move.type !== 'done') continue;
+    // The server plays The Machine itself: the next round (or the end) follows, with no click.
+    await expect
+      .poll(() => phase() === 'over' || ana.view!.round > round, { timeout: 15_000 })
+      .toBe(true);
+    turns++;
+    const { machine } = ana.view!;
+    expect(machine!.dice.map((die) => die.color)).toEqual([
+      'red',
+      'blue',
+      'purple',
+      'yellow',
+      'green',
+    ]);
+    expect(machine!.last!.round).toBe(round);
+    if (phase() === 'over') break;
+    const box = machineBox(ana.page);
+    await expect(box).toContainText(`Its turn in round ${round}`);
+    await expect(box.getByRole('img', { name: /^Green die showing \d$/ })).toBeVisible();
+  }
+
+  const view = ana.view!;
+  expect(view.phase).toBe('over');
+  expect(view.endTriggered).not.toBeNull();
+  // The Machine played once after each of the player's work phases.
+  expect(turns).toBe(view.round);
+  testInfo.annotations.push({ type: 'rounds', description: String(view.round) });
+
+  const mine = scoreOf(view, 'p1');
+  const theirs = machineScoreOf(view.machine!);
+  const scores = ana.page.getByRole('dialog', { name: 'Final scores' });
+  await expect(scores).toBeVisible();
+  const result =
+    mine > theirs
+      ? 'You beat The Machine!'
+      : mine === theirs
+        ? 'Equal points: The Machine wins.'
+        : 'The Machine wins.';
+  await expect(scores.getByRole('status')).toHaveText(result);
+  const lines = scores.getByRole('list', { name: 'Final scores' }).getByRole('listitem');
+  await expect(lines).toHaveCount(2);
+  await expect(lines.first()).toContainText(mine > theirs ? 'Ana' : 'The Machine');
+  await expect(lines.nth(1)).toContainText(mine > theirs ? 'The Machine' : 'Ana');
+  await expect(scores).toContainText(`${mine} ${mine === 1 ? 'point' : 'points'}`);
+  await expect(scores).toContainText(`${theirs} ${theirs === 1 ? 'point' : 'points'}`);
+  await expect(scores).not.toContainText('Shared place');
+
+  // A rematch alone starts at once, against a new Machine of the same difficulty.
+  const matchId = ana.matchId;
+  await ana.page.getByRole('button', { name: 'Play again' }).click();
+  await expect(ana.page.getByText('Round 1', { exact: true })).toBeVisible();
+  await expect(ana.page.getByRole('dialog')).toBeHidden();
+  await expect.poll(() => ana.matchId !== matchId).toBe(true);
+  expect(ana.view!.machine).toMatchObject({ difficulty: 'medium', goods: 0, dice: [] });
+  await expect(machineBox(ana.page)).toContainText('3 cards');
+  expect(ana.errors).toEqual([]);
+});

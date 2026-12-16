@@ -92,9 +92,11 @@ export function TopBar({ view, presence }: { view: TableView; presence: SeatPres
           <p role="status" className="line-clamp-2 min-w-0 flex-1 leading-tight font-semibold">
             {status}
           </p>
-          <span className="whitespace-nowrap">
-            {t('board.firstPlayer', { name: seatName(presence, view.firstPlayer) })}
-          </span>
+          {!view.machine && (
+            <span className="whitespace-nowrap">
+              {t('board.firstPlayer', { name: seatName(presence, view.firstPlayer) })}
+            </span>
+          )}
           {/* Once the end is triggered, the "final round" banner takes the end condition's place. */}
           {view.endTriggered === null || view.phase === 'over' ? (
             <span className="text-muted-foreground">{t('board.endsAt', LIMITS)}</span>
