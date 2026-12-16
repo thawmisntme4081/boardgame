@@ -294,6 +294,30 @@ Fantastic Factories is the first competitive game: up to 5 seats, a work phase i
 - **Presence toasts (`packages/web/src/presence.ts`).** `partnerChanges` lists every seat that changed in one presence update (`partnerChange` returns the first); the notifier goes through all of them, so with five seats two changes in one update give two toasts.
 - **Client wiring.** `@factories/client` is a lazy `GameClientModule` (chunk `assets/fantastic-factories-*.js`) in `packages/web/src/games.ts`, with its stylesheet in `index.css`, its namespace in the shell's `i18next.d.ts`, and `games.fantastic-factories` in the platform's texts (English, Vietnamese, French). Its own texts are English only until Fantastic Factories 07 (Vietnamese and French fall back to English).
 
+### 4.9 What solo mode changed (Fantastic Factories 08)
+
+Solo mode puts one player against "The Machine", an opponent run by the rules that holds no seat. Its result is a ranking with The Machine in it (settled with the user, 2026-12-16), so the competitive outcome learned to name contenders that are not seats.
+
+**The outcome with a non-seat opponent (`@platform/engine`).**
+
+```ts
+interface Opponent { id: string; name: string } // name: a code, e.g. 'the-machine'
+type Contender = SeatId | Opponent['id'];
+type Outcome =
+  | { kind: 'coop'; won: boolean; reasons: string[] }
+  | {
+      kind: 'competitive';
+      ranking: Contender[][]; // first place first; equal contenders share a place
+      scores?: Record<Contender, number>;
+      opponents?: Opponent[]; // the non-seat contenders; absent when all are seats
+    };
+```
+
+- An opponent's `id` sits in `ranking` and `scores` beside the seats and never equals a seat id; `name` is a code, as everything the server sends, which the game's client turns into text.
+- Equal points between seats are a shared place (one inner list). Against The Machine equal points are a loss for the player: a solo win is `[[seat], [machine]]` and a loss (also on equal points) `[[machine], [seat]]`.
+- Backward compatible: `opponents` is optional and `Contender` is a string like `SeatId`, so Sky Team, Pandemic and the multi-player Fantastic Factories outcome are unchanged, and outcomes already stored read as before.
+- Nothing else moved: no platform code reads an outcome's kind; it goes through `rooms.ts`, `endInLog` and the match log (`matches.outcome`, JSON) as it is. The `flight_log` table and `flightRecord` are untouched (Fantastic Factories writes no Flight Log). The game's board shows the ranking from its own view, as in 4.8.
+
 ## 5. Scaling path
 
 Scale in stages, each triggered by a measurement rather than a guess.

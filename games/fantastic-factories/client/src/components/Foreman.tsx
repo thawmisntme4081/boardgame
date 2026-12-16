@@ -46,7 +46,7 @@ export function ForemanPicker({ view, you }: { view: TableView; you: SeatId }) {
                 ?
               </span>
             ) : (
-              <Die value={value} color={dieColor(you)} size={56} />
+              <Die value={value} color={dieColor(you, false, !!view.machine)} size={56} />
             )}
           </span>
           <span className="flex gap-1">

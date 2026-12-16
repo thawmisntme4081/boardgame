@@ -698,8 +698,9 @@ describe('game over', () => {
 
   it('shows the ranking with shared places', () => {
     show(over());
+    // Every line holding a shared place says so, the first one too.
     expect(lines()).toEqual([
-      ['1.Ana12 points', '12 goods + 0 prestige'],
+      ['1.Ana12 points', '12 goods + 0 prestige', 'Shared place'],
       ['1.Ben12 points', '12 goods + 0 prestige', 'Shared place'],
       ['3.Cy5 points', '5 goods + 0 prestige'],
     ]);
@@ -776,7 +777,11 @@ describe('refusal texts', () => {
 
   it('are there for every reason the rules refuse a move with', () => {
     expect(codes.length).toBeGreaterThan(25);
-    const missing = codes.filter((code) => !factories.errorText!(code));
+    // `not-machine-turn` only refuses the platform's own move (The Machine's turn): no player is
+    // ever shown it, so it has no text.
+    const missing = codes.filter(
+      (code) => code !== 'not-machine-turn' && !factories.errorText!(code),
+    );
     expect(missing).toEqual([]);
     expect(factories.errorText!('no-such-code')).toBeUndefined();
   });

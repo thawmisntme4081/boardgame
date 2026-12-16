@@ -60,7 +60,9 @@ describe('createGame', () => {
     const state = createGame({ seats: ['p1', 'p2', 'p3'], seed: 1, firstPlayer: 'p3' });
     expect(state.firstPlayer).toBe('p3');
     expect(state.market?.seat).toBe('p3');
-    expect(() => createGame({ seats: ['p1'], seed: 1 })).toThrow();
+    expect(() => createGame({ seats: [], seed: 1 })).toThrow();
+    // One player alone is a game (against The Machine in solo mode).
+    expect(createGame({ seats: ['p1'], seed: 1 }).seats).toEqual(['p1']);
     expect(() => createGame({ seats: [...SEATS, 'p1'], seed: 1 })).toThrow();
     expect(() => createGame({ seats: ['p1', 'p2'], seed: 1, firstPlayer: 'p3' })).toThrow();
   });

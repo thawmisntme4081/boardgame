@@ -183,7 +183,7 @@ The tool needed to hire a contractor is the token above its marketplace space, n
   - **Market (green die):** 1–4 take the marketplace blueprint at that position (1 = left-most) into its compound; 5 reveal the top blueprint of the deck into its compound, then discard all marketplace blueprints; 6 the same, then discard all marketplace contractors. Then refill the marketplace.
   - **Work (other dice):** red = Training, blue = Production, purple = Special, yellow = Utility. For each, if the value is at most the number of cards of that type in its compound, The Machine manufactures 1 good.
 - **End:** the player triggers the end as usual (12 goods or 10 cards); The Machine only with 12 goods. Both then play one more round.
-- **Score:** the player as usual. The Machine: 1 per good, 1 per card in its compound (prestige ignored), 1 more per Monument card. The player wins with **more** points than The Machine.
+- **Score:** the player as usual. The Machine: 1 per good, 1 per card in its compound (prestige ignored), 1 more per Monument card. The player wins with **more** points than The Machine; equal points are a loss for the player, with no tie break (settled with the user).
 
 ## Settled with the user (2026-12-14)
 

@@ -4,6 +4,7 @@
 import type { NextMove } from '@platform/engine/testing';
 import { blueprintOf } from './cards';
 import { legalMoves } from './legal';
+import { machineTurnDue, type MachineMove } from './machine';
 import type { FactoriesMove } from './moves';
 import { sourceOf } from './recipes';
 import type { FactoriesState, GameState, PlayerState, SeatId } from './types';
@@ -45,8 +46,14 @@ function workMove(state: GameState, seat: SeatId, random: () => number): Factori
   return done.length > 0 && random() < 0.9 ? pick(done, random) : pick(moves, random);
 }
 
-/** The next move of a random game: the market turn's seat, or any seat still working. */
-export function agentMove(table: FactoriesState, random: () => number): NextMove<FactoriesMove> {
+/**
+ * The next move of a random game: the market turn's seat, or any seat still working; in a solo
+ * game, The Machine's turn (the system's) once the player is done.
+ */
+export function agentMove(
+  table: FactoriesState,
+  random: () => number,
+): NextMove<FactoriesMove | MachineMove> {
   if (table.phase === 'waiting') throw new Error('random play needs every seat taken');
   if (table.phase === 'over') throw new Error('the game is over');
   const state: GameState = table;
@@ -54,6 +61,7 @@ export function agentMove(table: FactoriesState, random: () => number): NextMove
     const by = state.market.seat;
     return { by, move: marketMove(state, by, random) };
   }
+  if (machineTurnDue(state)) return { by: 'system', move: { type: 'machine-turn' } };
   const working = state.seats.filter((seat) => !(state.players[seat] as PlayerState).done);
   const by = pick(working, random);
   return { by, move: workMove(state, by, random) };

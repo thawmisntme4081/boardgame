@@ -63,12 +63,34 @@ export interface ScheduledMove<M> {
   move: M;
 }
 
+/**
+ * An opponent in a ranking who holds no seat: an automated player run by the rules (Fantastic
+ * Factories' solo "Machine"). Its `id` appears in `ranking` and `scores` beside the seats and
+ * must differ from every seat id; `name` is a code (never a sentence) the game's client turns
+ * into text.
+ */
+export interface Opponent {
+  id: string;
+  name: string;
+}
+
+/** Someone who can be ranked: a seat, or the `id` of an `Opponent` listed in the outcome. */
+export type Contender = SeatId | Opponent['id'];
+
 /** How a finished game ended. */
 export type Outcome =
   /** Cooperative: everyone wins or loses together; `reasons` are codes. */
   | { kind: 'coop'; won: boolean; reasons: string[] }
-  /** Competitive: seats from first place down; ties share a place. */
-  | { kind: 'competitive'; ranking: SeatId[][]; scores?: Record<SeatId, number> };
+  /**
+   * Competitive: contenders from first place down; equal ones share a place (one inner list).
+   * `opponents` names the non-seat contenders (absent when every contender is a seat).
+   */
+  | {
+      kind: 'competitive';
+      ranking: Contender[][];
+      scores?: Record<Contender, number>;
+      opponents?: Opponent[];
+    };
 
 export interface GameMeta {
   /** Every seat, in table order. */

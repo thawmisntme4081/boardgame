@@ -70,7 +70,7 @@ export function DiceTray({ view, you }: { view: TableView; you: SeatId }) {
           !training ||
           selected ||
           canActInView(view, you, powerMove(training, changes ? [i] : [...training.dice, i], null));
-        const color = dieColor(you, die.extra);
+        const color = dieColor(you, die.extra, !!view.machine);
         return (
           <Fragment key={i}>
             <li>

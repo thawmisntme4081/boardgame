@@ -8,11 +8,14 @@ export type SeatId = 'p1' | 'p2' | 'p3' | 'p4' | 'p5';
 /** Every seat, in table order ("clockwise" is this order). */
 export const SEATS: readonly SeatId[] = ['p1', 'p2', 'p3', 'p4', 'p5'];
 
-/** A value per seated player (a game has 2 to 5 seats, so not every seat has one). */
+/** A value per seated player (a game has 1 to 5 seats, so not every seat has one). */
 export type PerSeat<T> = Partial<Record<SeatId, T>>;
 
 // Constants from the rulebook.
+/** Fewest players in a game against other players; one player alone plays against The Machine. */
 export const MIN_PLAYERS = 2;
+/** A game with one player alone (solo mode). */
+export const SOLO_PLAYERS = 1;
 export const MAX_PLAYERS = 5;
 export const START_HAND = 4;
 export const START_METAL = 1;
@@ -36,6 +39,21 @@ export const HIRED_HANDS_DICE = 2;
 /** The lowest and highest die values. */
 export const DIE_MIN = 1;
 export const DIE_MAX = 6;
+
+/** The Machine's difficulty, and the non-Monument blueprints it starts with. */
+export const DIFFICULTIES = ['easy', 'medium', 'hard', 'insane'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+export const MACHINE_START_CARDS: Readonly<Record<Difficulty, number>> = {
+  easy: 2,
+  medium: 3,
+  hard: 4,
+  insane: 5,
+};
+/** The Machine's id wherever it sits beside the seats (state, views, the outcome). */
+export const MACHINE_ID = 'machine';
+/** The Machine's dice, one per color; the green die picks its market action. */
+export const MACHINE_COLORS = ['red', 'blue', 'purple', 'yellow', 'green'] as const;
+export type MachineColor = (typeof MACHINE_COLORS)[number];
 
 /** The Headquarters floors. */
 export const FLOORS = ['research', 'generate', 'mine'] as const;
@@ -124,6 +142,39 @@ export interface Marketplace {
   contractors: (ContractorId | null)[];
 }
 
+/**
+ * The automated opponent of a solo game (not a seat). All of it is public: its dice are shown as
+ * they are rolled. It has no metal, energy or hand.
+ */
+export interface MachineState {
+  difficulty: Difficulty;
+  /** Its blueprints, grouped by type (types in `CARD_TYPES` order, build order within a type). */
+  compound: BlueprintId[];
+  goods: number;
+  /**
+   * The five dice of its last turn, in `MACHINE_COLORS` order (empty before its first turn);
+   * `value` 1 to 6. Kept through the next round, until its next turn rolls them again.
+   */
+  dice: { color: MachineColor; value: number }[];
+  /** What its last turn did (absent before its first turn); kept as long as `dice`. */
+  last?: MachineTurn;
+}
+
+/** What one turn of The Machine did, for the board to show. */
+export interface MachineTurn {
+  /** The round it was played in. */
+  round: number;
+  /**
+   * The blueprint the green die put into its compound: the marketplace's at the die's position
+   * (1 to 4), or the top of the deck (5, 6). `null` when that space or the deck was empty.
+   */
+  took: BlueprintId | null;
+  /** The marketplace row the green die discarded after the take (5: blueprints, 6: contractors). */
+  discarded: 'blueprints' | 'contractors' | null;
+  /** The colors whose die manufactured a good, in `MACHINE_COLORS` order. */
+  made: MachineColor[];
+}
+
 /** The current market turn. */
 export interface MarketTurn {
   /** Whose turn it is. */
@@ -159,6 +210,8 @@ export interface Board {
    * round that follows it. `null` until then.
    */
   endTriggered: number | null;
+  /** The Machine, in a solo game only (absent otherwise). */
+  machine?: MachineState;
   /** Engineer's reveals, when it was hired this round (cleared at the end of the round). */
   engineer?: EngineerReveal;
 }
@@ -173,6 +226,11 @@ export interface GameState extends Board {
    * only the viewer's); cleared at the end of the round.
    */
   laboratoryDraws?: PerSeat<BlueprintId>;
+  /**
+   * Solo: when The Machine's turn falls due (the time of the player's last "Done" of the work
+   * phase); set while that turn waits, so `schedule` makes it at once. Never in a view.
+   */
+  machineDue?: number;
 }
 
 /** Before the game: players take their seats until the chosen number is seated. */
@@ -181,6 +239,8 @@ export interface WaitingState {
   seated: SeatId[];
   players: number;
   seed: number;
+  /** Solo: the Machine's difficulty. */
+  solo?: Difficulty;
 }
 
 export type FactoriesState = WaitingState | GameState;

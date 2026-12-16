@@ -10,7 +10,17 @@
     "waitingForPlayers_one": "En attente de 1 joueur de plus",
     "waitingForPlayers_other": "En attente de {{count}} joueurs de plus",
     "playerCount_one": "Une partie à {{count}} joueur",
-    "playerCount_other": "Une partie à {{count}} joueurs"
+    "playerCount_other": "Une partie à {{count}} joueurs",
+    "mode": "Adversaire",
+    "withPlayers": "D’autres joueurs",
+    "solo": "La Machine (en solo)",
+    "difficulty": "Difficulté",
+    "difficulties": {
+      "easy": "Facile",
+      "medium": "Moyen",
+      "hard": "Difficile",
+      "insane": "Insensé"
+    }
   },
   "board": {
     "title": "Fantastic Factories",
@@ -331,6 +341,7 @@
     "close": "Fermer"
   },
   "gameOver": {
+    "machine": "La Machine",
     "title": "Décompte final",
     "playAgain": "Rejouer",
     "offered": "{{name}} veut rejouer.",
@@ -344,6 +355,12 @@
       "energy": "Égalité départagée à l’énergie : {{energy}}",
       "cards": "Égalité départagée aux plans en main : {{cards}}",
       "shared": "Place partagée"
+    },
+    "machineParts": "Marchandises {{goods}} + enceinte {{prestige}}",
+    "result": {
+      "win": "Vous battez la Machine !",
+      "lose": "La Machine l’emporte.",
+      "loseTie": "Égalité de points : la Machine gagne."
     }
   },
   "errors": {
@@ -508,5 +525,32 @@
       "title": "Fin de partie",
       "text": "Dès qu’un joueur a {{goods}} marchandises ou {{built}} cartes bâties, on termine le tour et on en joue un de plus. Le score le plus élevé l’emporte. Égalité : le plus de métal, puis d’énergie, puis de plans en main ; sinon la place est partagée."
     }
+  },
+  "machine": {
+    "name": "La Machine",
+    "difficulty": {
+      "easy": "Facile",
+      "medium": "Moyen",
+      "hard": "Difficile",
+      "insane": "Insensé"
+    },
+    "compound": "Enceinte de la Machine",
+    "cards_one": "{{count}} carte",
+    "cards_other": "{{count}} cartes",
+    "points_one": "{{count}} point",
+    "points_other": "{{count}} points",
+    "made": "a fabriqué 1 marchandise",
+    "noGood": "aucune marchandise",
+    "noCards": "Aucune carte",
+    "took": "A pris {{name}}",
+    "tookNothing": "N’a pris aucun plan",
+    "discarded": {
+      "blueprints": "A défaussé la rangée de plans",
+      "contractors": "A défaussé la rangée de prestataires"
+    },
+    "lastTurn": "A joué au tour {{round}}",
+    "notYet": "Elle joue après votre phase de travail.",
+    "cardPoints_one": "Compte {{count}} point pour la Machine",
+    "cardPoints_other": "Compte {{count}} points pour la Machine"
   }
 }

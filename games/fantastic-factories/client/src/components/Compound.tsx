@@ -191,7 +191,7 @@ export function Compound({ view, you }: { view: TableView; you: SeatId }) {
     if (built.activated) {
       const dice = player.dice.flatMap((die) =>
         die.place?.kind === 'card' && die.place.card === card
-          ? [{ value: die.value, color: dieColor(you, die.extra) }]
+          ? [{ value: die.value, color: dieColor(you, die.extra, !!view.machine) }]
           : [],
       );
       return { state: 'used', dice };
@@ -202,7 +202,7 @@ export function Compound({ view, you }: { view: TableView; you: SeatId }) {
       if (power && slotsOnCard(power) === 0) return { state: 'picked' };
       const dice = act.dice.map((i) => ({
         value: player.dice[i]?.value ?? 0,
-        color: dieColor(you, player.dice[i]?.extra),
+        color: dieColor(you, player.dice[i]?.extra, !!view.machine),
       }));
       if (picked === null || !act.canAddDie(picked)) return { state: 'picked', dice };
       return {

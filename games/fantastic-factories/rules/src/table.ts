@@ -1,19 +1,30 @@
 // The table before the game: players take seats, and once the number the creator chose in the
 // lobby is seated (never earlier with fewer) the game is dealt.
 import { createGame } from './setup';
-import { SEATS, fail, ok, type Check, type FactoriesState, type SeatId } from './types';
+import {
+  SEATS,
+  fail,
+  ok,
+  type Check,
+  type Difficulty,
+  type FactoriesState,
+  type SeatId,
+} from './types';
 
 /** A table for `players` players: the game is dealt if they are all seated. */
 export function openTable(options: {
   seats: readonly SeatId[];
   players: number;
   seed: number;
+  /** Solo: the Machine's difficulty (the table is then for one player). */
+  solo?: Difficulty;
 }): FactoriesState {
-  const { seats, players, seed } = options;
+  const { seats, seed, solo } = options;
+  const players = solo ? 1 : options.players;
   if (seats.length >= players) {
-    return createGame({ seats: [...seats].sort().slice(0, players), seed });
+    return createGame({ seats: [...seats].sort().slice(0, players), seed, solo });
   }
-  return { phase: 'waiting', seated: [...seats], players, seed };
+  return { phase: 'waiting', seated: [...seats], players, seed, ...(solo && { solo }) };
 }
 
 /**
@@ -42,5 +53,5 @@ export function seatLeft(state: FactoriesState, seat: SeatId): FactoriesState {
 export function seatJoined(state: FactoriesState, seat: SeatId): FactoriesState {
   if (state.phase !== 'waiting') return state;
   const seated = [...state.seated, seat];
-  return openTable({ seats: seated, players: state.players, seed: state.seed });
+  return openTable({ seats: seated, players: state.players, seed: state.seed, solo: state.solo });
 }

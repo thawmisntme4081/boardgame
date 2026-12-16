@@ -88,7 +88,11 @@ function Room({ view, you, floor }: { view: TableView; you: SeatId; floor: Floor
           return (
             <li key={i} className={SPACE}>
               {worker ? (
-                <Die value={worker.value} color={dieColor(you, worker.extra)} size={54} />
+                <Die
+                  value={worker.value}
+                  color={dieColor(you, worker.extra, !!view.machine)}
+                  size={54}
+                />
               ) : next !== undefined && i === workers.length ? (
                 <button
                   type="button"

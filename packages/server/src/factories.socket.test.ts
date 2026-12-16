@@ -3,6 +3,7 @@
 import {
   BLUEPRINT_IDS,
   blueprintOf,
+  rankingInView,
   type BlueprintId,
   type FactoriesView,
   type GameState,
@@ -297,5 +298,60 @@ describe('Fantastic Factories over sockets', () => {
     for (const s of [ana, cy]) {
       expect(latest(s)).toMatchObject({ phase: 'market', round: 1, seats: ['p1', 'p3'] });
     }
+  });
+});
+
+describe('a solo game over a socket (Fantastic Factories 08)', () => {
+  async function solo(difficulty = 'medium') {
+    server = await startTestServer(new RoomManager({ seed: () => 5 }), { e2eHooks: true });
+    const ana = await connect();
+    const created = await send<JoinResult>(ana.client, 'room:create', {
+      name: 'Ana',
+      game: 'fantastic-factories',
+      config: { solo: difficulty },
+    });
+    if (!created.ok) throw new Error('create failed');
+    await until(() => ana.views.length > 0);
+    const room = server.rooms.get(created.code)! as unknown as Room<GameState>;
+    return { ana, room, matchId: created.matchId };
+  }
+
+  it('starts at once, with no waiting room, and shows The Machine to its player', async () => {
+    const { ana } = await solo('hard');
+    expect(latest(ana)).toMatchObject({ phase: 'market', you: 'p1', seats: ['p1'] });
+    expect(latest(ana).machine).toMatchObject({ difficulty: 'hard', goods: 0, dice: [] });
+    expect(latest(ana).machine?.compound).toHaveLength(4);
+    expectNoLeaks([ana]);
+  });
+
+  it('plays The Machine itself after the player’s Done, and refuses it from the client', async () => {
+    const { ana, room, matchId } = await solo();
+    expect(await move(ana, matchId, { type: 'take-blueprint', position: 0 })).toEqual({ ok: true });
+    expect(await move(ana, matchId, { type: 'done' })).toEqual({ ok: true });
+    // The server's scheduler plays its turn with no client asking.
+    await until(() => latest(ana).round === 2 && latest(ana).phase === 'market');
+    expect(latest(ana).machine?.dice).toHaveLength(5);
+    expect(latest(ana).machine?.last?.round).toBe(1);
+    expect(room.game.phase).toBe('market');
+
+    const version = room.match.version;
+    for (const m of [{ type: 'machine-turn' }, { type: 'machine-turn', by: 'system' }]) {
+      expect(await move(ana, matchId, m)).toEqual({ ok: false, error: 'bad-request' });
+    }
+    expect(room.match.version).toBe(version);
+    expectNoLeaks([ana]);
+  });
+
+  it('shows the finished game with The Machine as an opponent in the stored outcome', async () => {
+    const { ana, room } = await solo('easy');
+    const res = await fetch(`${server!.url}/__e2e/rooms/${room.code}/game`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phase: 'over', market: null }),
+    });
+    expect(res.ok).toBe(true);
+    await until(() => latest(ana).phase === 'over');
+    expect(latest(ana).machine).toBeDefined();
+    expect(rankingInView(latest(ana)).flat().sort()).toEqual(['machine', 'p1']);
   });
 });

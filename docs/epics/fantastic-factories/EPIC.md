@@ -1,6 +1,6 @@
 # Epic: Fantastic Factories
 
-[← Master plan](../../PLAN.md) · **Status: ✅ Base game done (01–07); 08, solo mode, on hold** · Effort: **high overall; every task low or medium**
+[← Master plan](../../PLAN.md) · **Status: ✅ Done (01–08)** · Effort: **high overall; every task low or medium**
 
 ## Goal
 
@@ -18,7 +18,7 @@ The rules reference, written from the rulebook, is [`docs/reference/fantastic-fa
 
 **Licensing:** a published, trademarked game (Metafactory Games). Fine for the private, invite-only site; a public site needs the publisher's permission or an original game. The cards are drawn in SVG from their data (as Pandemic 08 did). We do not use the rulebook's pictures (see the [product decisions](#product-decisions)).
 
-**Epic done when:** 2–5 players finish a game on desktop, with every blueprint and contractor in play and all rules tested (phases 01–07). Solo mode (08) is on hold, for later.
+**Epic done when:** 2–5 players finish a game on desktop, with every blueprint and contractor in play and all rules tested (phases 01–07). Solo mode (08) was added afterwards, at the user's request.
 
 ## Phases
 
@@ -33,7 +33,7 @@ The rules reference, written from the rulebook, is [`docs/reference/fantastic-fa
 | 05 | [Special cards and the last contractor](phase-05-special-cards.md): Scrap Yard, Solar Array, Laboratory, Black Market, Replicator; Engineer | ✅ Done | Medium-high | 8 |
 | 06 | [Setup and variants](phase-06-setup-and-variants.md): lobby, first player, rematch; the epic's check | ✅ Done | Medium | 4 |
 | 07 | [Translations](phase-07-translations.md): EN, VI, FR | ✅ Done | Medium | 5 |
-| 08 | [Solo mode: The Machine](phase-08-solo-mode.md) (optional, only if wanted) | ⏸ On hold | Medium-high | 8 |
+| 08 | [Solo mode: The Machine](phase-08-solo-mode.md) (optional) | ✅ Done | Medium-high | 8 |
 
 The rulebook is the spec (`docs/rulebooks/fantastic-factories.pdf`, 16 pages, kept out of git). Every unclear rule goes into the phase file's Open questions, marked "Assumption (to confirm)". The product questions are answered below.
 
@@ -49,7 +49,7 @@ The rulebook is the spec (`docs/rulebooks/fantastic-factories.pdf`, 16 pages, ke
 Settled with the user (2026-12-14):
 
 1. **Devices:** desktop only, like Pandemic: no phone or tablet layout, no iPhone or Pixel runs.
-2. **Solo mode** against The Machine: later; phase 08 is on hold.
+2. **Solo mode** against The Machine: phase 08 was resumed on 2026-12-16.
 3. **Flight Log:** none for now.
 4. **Languages:** EN, VI and FR.
 5. **A player who leaves mid-game:** the seat is held (`meta.leave: 'hold'`).
