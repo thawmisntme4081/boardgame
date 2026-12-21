@@ -1,15 +1,20 @@
 // The player's action panel: the setup Info token, then Dual Cut (point at a teammate's wire,
-// name a value you hold, confirm; with the Double Detector toggled on the character card, two
-// wires of one teammate), Solo Cut and Reveal Red Wires; a waiting note out of turn. While a
-// Double Detector waits, the teammate asked answers here and everyone else waits. Every button is
-// enabled by `canActInView`.
+// name a value you hold, confirm; with a detector switched on, the Double Detector on the
+// character card or the Triple or Super Detector, several wires of one teammate; with the X or Y
+// Ray, a second value), Solo Cut and Reveal Red Wires; a waiting note out of turn. While a
+// detector or the Walkie-Talkies wait, the teammate asked answers here and everyone else waits.
+// An Equipment card picked in the Equipment row (from any seat) shows its flow here: its choices,
+// then "Use". Every button is enabled by `canActInView`.
 import {
+  EQUIPMENT,
   canActInView,
   slotAt,
   wiresOf,
   type AnswerMove,
+  type ChooseSwapMove,
   type NamedValue,
-  type PendingAnswer,
+  type PendingDetector,
+  type PendingSwap,
   type PlaceInfoMove,
   type SeatId,
   type TableView,
@@ -19,15 +24,29 @@ import { Button } from '@platform/ui/components/button';
 import type { SeatPresence } from '@platform/ui/game';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { t as tr } from '../i18n';
+import {
+  canPickFlowSeat,
+  canRadar,
+  dualCutCardReady,
+  flowSeats,
+  legalFlowMove,
+  pickFlowSeat,
+  picksWires,
+  type Flow,
+} from '../lib/equipment';
 import {
   canName,
+  canNameRay,
+  detectorOf,
   detectorReady,
   dualCutOf,
   firstOwnOf,
   parseValue,
+  pointedOf,
   valuesToName,
 } from '../lib/picks';
-import { faceLabel, seatName, valueLabel, wireLabel } from '../lib/text';
+import { faceLabel, pointedLabel, seatName, valueLabel, wireLabel, wiresLabel } from '../lib/text';
 import { useBombBusters } from '../store';
 import { DetectorToggle } from './CharacterCard';
 
@@ -41,7 +60,7 @@ function Panel({
   aside,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
 }) {
@@ -125,8 +144,50 @@ function ValueChip({
   );
 }
 
+/** A small toggle chip (a seat, a number, an Equipment card in the Dual Cut). */
+function Chip({
+  testId,
+  label,
+  picked,
+  enabled,
+  onPick,
+  children,
+}: {
+  testId: string;
+  label?: string;
+  picked: boolean;
+  enabled: boolean;
+  onPick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-label={label}
+      aria-pressed={picked}
+      disabled={!enabled}
+      onClick={onPick}
+      className={`h-7 min-w-8 rounded-md border-[1.5px] px-2 text-[13px] font-semibold disabled:cursor-default disabled:opacity-35 ${
+        picked
+          ? 'border-bb-pointed bg-[#fff1eb] text-[#b23a0b]'
+          : 'border-bb-ink/25 bg-white text-bb-ink'
+      } ${enabled ? 'cursor-pointer hover:brightness-95' : ''}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The value or values a detector named: "7", or "7 or 9" with the X or Y Ray. */
+function namedText(value: NamedValue, ray: NamedValue | undefined): string {
+  return ray === undefined
+    ? valueLabel(value)
+    : tr('actions.valueOr', { value: valueLabel(value), ray: valueLabel(ray) });
+}
+
 /**
- * A Double Detector waiting for the teammate's answer: the teammate picks one of the two wires
+ * A detector waiting for the teammate's answer: the teammate picks one of the wires pointed at
  * (the one to cut, or the one for the Info token); everyone else sees who answers.
  */
 function AnswerPanel({
@@ -138,13 +199,14 @@ function AnswerPanel({
   view: TableView;
   presence: SeatPresence | null;
   you: SeatId;
-  pending: PendingAnswer;
+  pending: PendingDetector;
 }) {
   const { t } = useTranslation('bomb-busters');
   const send = useBombBusters((s) => s.send);
   const busy = useBombBusters((s) => s.busy);
   const by = seatName(presence, pending.by);
-  const value = valueLabel(pending.value);
+  const value = namedText(pending.value, pending.ray);
+  const detector = t(`detectors.${pending.detector}`);
   const prompt = pending.seat === you ? pending.prompt : undefined;
   if (!prompt) {
     return (
@@ -152,21 +214,23 @@ function AnswerPanel({
         <p data-testid="answer-waiting" className="font-medium">
           {t('actions.waitingAnswer', {
             by,
+            detector,
             name: seatName(presence, pending.seat),
             value,
-            first: wireLabel(view, presence, pending.wires[0]),
-            second: wireLabel(view, presence, pending.wires[1]),
+            wires: pointedLabel(view, presence, pending.detector, pending.wires),
           })}
         </p>
         <p className="text-bb-muted">{t('actions.waitingAnswerHint')}</p>
       </Panel>
     );
   }
+  // With many wires (the Super Detector) the buttons go two by two, smaller.
+  const many = pending.wires.length > 3;
   return (
-    <Panel title={t('actions.headingAnswer')}>
-      <p className="font-medium">{t('actions.answerAsked', { name: by, value })}</p>
+    <Panel title={t('actions.headingAnswer', { detector })}>
+      <p className="font-medium">{t('actions.answerAsked', { name: by, detector, value })}</p>
       <p className="text-bb-muted">{t(`actions.answerHint.${prompt}`)}</p>
-      <div className="flex flex-col gap-1.5">
+      <div className={many ? 'grid grid-cols-2 gap-1.5' : 'flex flex-col gap-1.5'}>
         {pending.wires.map((wire) => {
           const move: AnswerMove = { type: prompt, wire };
           const face = slotAt(view, wire)?.slot.face;
@@ -174,7 +238,7 @@ function AnswerPanel({
             <Button
               key={wire}
               data-testid={`answer-${wire}`}
-              className={PRIMARY}
+              className={many ? `${PRIMARY} h-8 px-2 text-[13px]` : PRIMARY}
               disabled={busy || !canActInView(view, you, move)}
               onClick={() => void send(move)}
             >
@@ -190,6 +254,172 @@ function AnswerPanel({
   );
 }
 
+/**
+ * The Walkie-Talkies waiting for the teammate's wire: they tap one of their uncut wires and give
+ * it; everyone else sees who swaps with whom (places only, never a value).
+ */
+function SwapPanel({
+  view,
+  presence,
+  you,
+  pending,
+}: {
+  view: TableView;
+  presence: SeatPresence | null;
+  you: SeatId;
+  pending: PendingSwap;
+}) {
+  const { t } = useTranslation('bomb-busters');
+  const choices = useBombBusters((s) => s.choices);
+  const send = useBombBusters((s) => s.send);
+  const busy = useBombBusters((s) => s.busy);
+  const by = seatName(presence, pending.by);
+  const wire = wireLabel(view, presence, pending.give);
+  if (pending.seat !== you || !pending.prompt) {
+    return (
+      <Panel title={t('actions.headingWaiting')}>
+        <p data-testid="swap-waiting" className="font-medium">
+          {t('actions.swapWaiting', { by, wire, name: seatName(presence, pending.seat) })}
+        </p>
+        <p className="text-bb-muted">{t('actions.waitingAnswerHint')}</p>
+      </Panel>
+    );
+  }
+  const move: ChooseSwapMove | null = choices.swap
+    ? { type: 'choose-swap', wire: choices.swap as WireId }
+    : null;
+  return (
+    <Panel title={t('actions.headingSwap')}>
+      <p className="font-medium">{t('actions.swapAsked', { by, wire })}</p>
+      <p data-testid="swap-pick">
+        {choices.swap ? (
+          t('actions.swapPicked', { wire: wireLabel(view, presence, choices.swap) })
+        ) : (
+          <span className="text-bb-muted">{t('actions.swapNone')}</span>
+        )}
+      </p>
+      <Button
+        data-testid="swap-confirm"
+        className={PRIMARY}
+        disabled={busy || !move || !canActInView(view, you, move)}
+        onClick={() => move && void send(move)}
+      >
+        {t('actions.swapConfirm')}
+      </Button>
+    </Panel>
+  );
+}
+
+/** An Equipment card's flow: its choices (own wires, seats, a number), then "Use". */
+function FlowPanel({
+  view,
+  presence,
+  you,
+  flow,
+}: {
+  view: TableView;
+  presence: SeatPresence | null;
+  you: SeatId;
+  flow: Flow;
+}) {
+  const { t } = useTranslation('bomb-busters');
+  const setFlow = useBombBusters((s) => s.setFlow);
+  const send = useBombBusters((s) => s.send);
+  const busy = useBombBusters((s) => s.busy);
+  const name = t(`equipment.names.${flow.card}`);
+  const move = legalFlowMove(view, you, flow);
+  const seats = flowSeats(view, you, flow.card);
+  return (
+    <Panel
+      title={name}
+      aside={
+        <Button
+          variant="outline"
+          data-testid="flow-cancel"
+          className="h-8 px-3 text-[13px] font-semibold"
+          onClick={() => setFlow(null)}
+        >
+          {t('flow.cancel')}
+        </Button>
+      }
+    >
+      <p data-testid="flow-hint" className="text-bb-muted">
+        {t(`equipment.text.${flow.card}`)}
+      </p>
+      {picksWires(flow.card) && (
+        <p data-testid="flow-picked">
+          {flow.wires.length > 0 ? (
+            t('flow.picked', { list: wiresLabel(view, presence, flow.wires) })
+          ) : (
+            <span className="text-bb-muted">{t('flow.pickedNone')}</span>
+          )}
+        </p>
+      )}
+      {seats.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p>
+            {t(
+              flow.card === 'emergency-batteries'
+                ? 'flow.characters'
+                : flow.card === 'coffee-mug'
+                  ? 'flow.next'
+                  : 'flow.teammate',
+            )}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {seats.map((seat) => {
+              const seatText =
+                flow.card === 'emergency-batteries'
+                  ? t('flow.seatCard', { name: seatName(presence, seat) })
+                  : seatName(presence, seat);
+              return (
+                <Chip
+                  key={seat}
+                  testId={`flow-seat-${seat}`}
+                  picked={flow.seats.includes(seat)}
+                  enabled={!busy && canPickFlowSeat(view, you, flow, seat)}
+                  onPick={() => setFlow(pickFlowSeat(flow, seat))}
+                >
+                  {seatText}
+                </Chip>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {flow.card === 'general-radar' && (
+        <div className="flex flex-col gap-1">
+          <p>{t('flow.number')}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((value) => (
+              <Chip
+                key={value}
+                testId={`radar-${value}`}
+                picked={flow.value === value}
+                enabled={!busy && canRadar(view, you, value)}
+                onPick={() => setFlow({ ...flow, value: flow.value === value ? null : value })}
+              >
+                {value}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      )}
+      <Button
+        data-testid="flow-confirm"
+        className={PRIMARY}
+        disabled={busy || !move}
+        onClick={() => move && void send(move)}
+      >
+        {t('flow.confirm', { card: name })}
+      </Button>
+    </Panel>
+  );
+}
+
+/** The cards that change a Dual Cut, as chips in its panel, while they are ready. */
+const CUT_CARDS = ['triple-detector', 'super-detector', 'x-or-y-ray'] as const;
+
 export function Actions({
   view,
   presence,
@@ -204,9 +434,18 @@ export function Actions({
   const choose = useBombBusters((s) => s.choose);
   const send = useBombBusters((s) => s.send);
   const busy = useBombBusters((s) => s.busy);
+  const flow = useBombBusters((s) => s.flow);
+  const toggleDetector = useBombBusters((s) => s.toggleDetector);
+  const toggleRay = useBombBusters((s) => s.toggleRay);
   if (view.phase === 'over') return null;
-  if (view.pending) {
+  if (view.pending?.kind === 'detector') {
     return <AnswerPanel view={view} presence={presence} you={you} pending={view.pending} />;
+  }
+  if (view.pending?.kind === 'swap') {
+    return <SwapPanel view={view} presence={presence} you={you} pending={view.pending} />;
+  }
+  if (flow && view.phase === 'playing') {
+    return <FlowPanel view={view} presence={presence} you={you} flow={flow} />;
   }
   const mine = view.turn === you;
   const turnName = seatName(presence, view.turn);
@@ -253,6 +492,11 @@ export function Actions({
     return (
       <Panel title={t('actions.headingWaiting')}>
         <p className="text-bb-muted">{t('actions.waitingTurn', { name: turnName })}</p>
+        {view.stabilized && (
+          <p data-testid="stabilizer-armed" className="font-medium text-bb-good">
+            {t('actions.stabilizerOther', { name: turnName })}
+          </p>
+        )}
         <div className="flex gap-2">
           <SideButton testId="dual-cut" enabled={false}>
             {t('actions.dualCut')}
@@ -272,14 +516,63 @@ export function Actions({
 
   const values = valuesToName(view, you);
   const picked = parseValue(choices.value);
+  const rayPicked = parseValue(choices.rayValue);
   const dual = dualCutOf(choices);
   const solo = values.filter((value) => canActInView(view, you, { type: 'solo-cut', value }));
   const character = view.characters[you];
-  const detector = !!choices.detector;
-  const pointed = [choices.target, choices.second].filter((wire): wire is string => !!wire);
+  const detector = detectorOf(choices);
+  const ray = !!choices.ray;
+  const pointed = pointedOf(choices);
+  const cutCards = CUT_CARDS.filter((card) =>
+    view.equipment.some((onBoard) => onBoard.id === card && onBoard.unlocked && !onBoard.used),
+  );
+  const cardOn = (card: (typeof CUT_CARDS)[number]) =>
+    card === 'x-or-y-ray' ? ray : detector === (card === 'triple-detector' ? 'triple' : 'super');
+  const heading = detector
+    ? {
+        double: t('actions.headingDetector'),
+        triple: t('actions.headingTriple'),
+        super: t('actions.headingSuper'),
+      }[detector]
+    : ray
+      ? t('actions.headingRay')
+      : t('actions.headingDual');
+  const step = {
+    none: t('actions.stepPoint'),
+    double: t('actions.stepPointTwo'),
+    triple: t('actions.stepPointThree'),
+    super: t('actions.stepPointStand'),
+  }[detector ?? 'none'];
+  const buttonName = detector ? t(`detectors.${detector}`) : t('actions.dualCut');
+  // With the X or Y Ray the same chips name both values: the first pick, then the second.
+  const pickValue = (value: NamedValue) => {
+    const named = String(value);
+    if (ray && picked === value) {
+      // The second value, if any, becomes the first.
+      choose('value', choices.rayValue ?? null);
+      choose('own', choices.rayOwn ?? null);
+      choose('rayValue', null);
+      choose('rayOwn', null);
+    } else if (ray && rayPicked === value) {
+      choose('rayValue', null);
+      choose('rayOwn', null);
+    } else if (ray && picked !== null) {
+      choose('rayValue', named);
+      choose('rayOwn', firstOwnOf(view, you, value));
+    } else {
+      choose('value', named);
+      // The first wire of the value is cut unless the player picks another of theirs.
+      const own = choices.own && picked === value ? choices.own : null;
+      choose('own', own ?? firstOwnOf(view, you, value));
+    }
+  };
+  const valueEnabled = (value: NamedValue) =>
+    !ray || picked === null
+      ? canName(view, you, value, choices)
+      : picked === value || rayPicked === value || canNameRay(view, you, value, choices);
   return (
     <Panel
-      title={t(detector ? 'actions.headingDetector' : 'actions.headingDual')}
+      title={heading}
       aside={
         character && (
           <span
@@ -287,7 +580,7 @@ export function Actions({
             title={t(
               character.used
                 ? 'actions.detectorUsedHint'
-                : detector
+                : detector === 'double'
                   ? 'actions.detectorOnHint'
                   : 'actions.detectorHint',
             )}
@@ -296,49 +589,87 @@ export function Actions({
               seat={you}
               captain={character.captain}
               used={character.used}
-              on={detector}
+              on={detector === 'double'}
               enabled={!busy && detectorReady(view, you)}
-              onToggle={() => {
-                choose('detector', detector ? null : '1');
-                choose('second', null);
-              }}
+              onToggle={() => toggleDetector('double')}
             />
           </span>
         )
       }
     >
+      {(cutCards.length > 0 || view.stabilized) && (
+        <div
+          role="group"
+          aria-label={t('actions.equipmentInCut')}
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {cutCards.map((card) => {
+            const name = t(`equipment.names.${card}`);
+            return (
+              <Chip
+                key={card}
+                testId={`cut-${card}`}
+                label={t('actions.useCard', { card: name })}
+                picked={cardOn(card)}
+                enabled={!busy && dualCutCardReady(view, you, card)}
+                onPick={() =>
+                  card === 'x-or-y-ray'
+                    ? toggleRay()
+                    : toggleDetector(card === 'triple-detector' ? 'triple' : 'super')
+                }
+              >
+                <span className="mr-1 font-bb-num">{EQUIPMENT[card].value}</span>
+                {name}
+              </Chip>
+            );
+          })}
+          {view.stabilized && (
+            <span
+              data-testid="stabilizer-armed"
+              title={t('actions.stabilizerOnHint')}
+              className="rounded-full border border-bb-good/40 bg-bb-good-fill px-2 py-0.5 text-[12px] font-semibold text-bb-good"
+            >
+              {t('actions.stabilizerOn')}
+            </span>
+          )}
+        </div>
+      )}
       <p data-testid="dual-cut-target">
-        {t(detector ? 'actions.stepPointTwo' : 'actions.stepPoint')}{' '}
+        {step}{' '}
         {pointed.length > 0 ? (
           <span className="font-semibold text-bb-pointed">
-            {pointed.map((wire) => wireLabel(view, presence, wire)).join(t('actions.and'))}
+            {detector === 'super'
+              ? pointedLabel(view, presence, 'super', pointed)
+              : pointed.map((wire) => wireLabel(view, presence, wire)).join(t('actions.and'))}
           </span>
         ) : (
           <span className="text-bb-muted">{t('actions.stepPointNone')}</span>
         )}
       </p>
       <div className="flex flex-col gap-1.5">
-        <p>{t('actions.stepValue')}</p>
+        <p>{t(ray ? 'actions.stepValueRay' : 'actions.stepValue')}</p>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('actions.valueLabel')}>
           {values.map((value) => (
             <ValueChip
               key={value}
               value={value}
-              picked={picked === value}
-              enabled={canName(view, you, value, choices)}
-              onPick={() => {
-                choose('value', String(value));
-                // The first wire of the value is cut unless the player picks another of theirs.
-                const own = choices.own && picked === value ? choices.own : null;
-                choose('own', own ?? firstOwnOf(view, you, value));
-              }}
+              picked={picked === value || (ray && rayPicked === value)}
+              enabled={valueEnabled(value)}
+              onPick={() => pickValue(value)}
             />
           ))}
         </div>
         <p data-testid="dual-cut-own" className="text-xs text-bb-muted">
-          {choices.own
-            ? t('actions.own', { wire: wireLabel(view, presence, choices.own) })
-            : t('actions.ownNone')}
+          {ray && choices.own && choices.rayOwn && picked !== null && rayPicked !== null
+            ? t('actions.ownBoth', {
+                own: wireLabel(view, presence, choices.own),
+                value: valueLabel(picked),
+                rayOwn: wireLabel(view, presence, choices.rayOwn),
+                ray: valueLabel(rayPicked),
+              })
+            : choices.own
+              ? t('actions.own', { wire: wireLabel(view, presence, choices.own) })
+              : t('actions.ownNone')}
         </p>
       </div>
       <div className="flex gap-2">
@@ -349,9 +680,10 @@ export function Actions({
           onClick={() => dual && void send(dual)}
         >
           {picked === null
-            ? t(detector ? 'actions.detectorCut' : 'actions.dualCut')
-            : t(detector ? 'actions.detectorCutValue' : 'actions.dualCutValue', {
-                value: valueLabel(picked),
+            ? buttonName
+            : t('actions.cutWith', {
+                name: buttonName,
+                value: namedText(picked, ray && rayPicked !== null ? rayPicked : undefined),
               })}
         </Button>
         <Button

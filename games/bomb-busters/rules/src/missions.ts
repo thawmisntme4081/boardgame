@@ -30,8 +30,8 @@ export type WireCount = (
  * Equipment cards on the board: none, or one per player drawn at random (from mission 3 on), a
  * drawn card whose number is in `redraw` being discarded and replaced by a new card. `redraw` is
  * per mission: only mission 3's card names cards to replace (2 and 12); later missions have none
- * unless their card says so. The board is data only for now: phase 05 (`equipment.ts`, its
- * task 1) deals the cards from this field.
+ * unless their card says so. `createGame` deals the cards from this field (`equipmentOnBoard`
+ * in `equipment.ts`).
  */
 export type EquipmentSetup = { kind: 'none' } | { kind: 'per-player'; redraw: readonly number[] };
 

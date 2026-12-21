@@ -41,7 +41,7 @@ async function seat(
   return { pages, code, errors };
 }
 
-type Face = '1' | '2' | '5' | '3.5';
+type Face = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '3.5';
 const slot = (face: Face, status: 'uncut' | 'cut' = 'uncut') => ({ face, status, info: null });
 
 /** A mission near its end, p1 to move; the stands are the full state (every face known). */
@@ -363,6 +363,214 @@ test('a Double Detector with exactly one red wire: no explosion, the token goes 
   await expect(ben.getByTestId('wire-p2:1:2')).toHaveAttribute('data-status', 'uncut');
   await expect(ana.getByTestId('wire-p1:1:1')).toHaveAttribute('data-status', 'uncut');
   await expect(ben.getByTestId('turn-status')).toHaveText('Your turn');
+  expect(errors).toEqual([]);
+});
+
+/** An Equipment card on the board, unlocked and unused. */
+const card = (id: string) => ({ id, unlocked: true, used: false, usedBy: null });
+
+test('a card used outside its user`s turn: the others see it at once', async ({
+  browser,
+  request,
+}, testInfo) => {
+  const { pages, code, errors } = await seat(browser, deviceOptions(testInfo.project.use));
+  const [ana, ben, cleo] = pages as [Page, Page, Page];
+
+  // Ana is on turn; Ben and Cleo hold a wire each, and two cards are ready (the dial is at 2).
+  await setGame(request, code, {
+    ...position(
+      {
+        p1: [[slot('1'), slot('2')]],
+        p2: [[slot('3' as never), slot('4' as never)]],
+        p3: [[slot('5'), slot('6' as never)]],
+      },
+      { blue: [1, 2, 3, 4, 5, 6], red: 0 },
+      [],
+    ),
+    dial: 3,
+    equipment: [card('general-radar'), card('rewinder')],
+    equipmentLog: [],
+    labels: [],
+  });
+  await expect(ana.getByTestId('turn-status')).toHaveText('Your turn');
+  await expect(ben.getByTestId('turn-status')).toHaveText("Ana's turn");
+  for (const page of pages) {
+    await expect(page.locator('[data-card="general-radar"]')).toHaveAttribute('data-ready', 'true');
+    await expect(page.locator('[data-card="rewinder"]')).toHaveAttribute('data-ready', 'true');
+  }
+  await expect(ana.getByTestId('dial-drawing')).toHaveAttribute('data-section', '2');
+
+  // Ben, not on turn, asks the General Radar about 5: only Cleo holds one.
+  await ben.getByTestId('use-general-radar').click();
+  await ben.getByTestId('radar-5').click();
+  await ben.getByTestId('flow-confirm').click();
+  for (const page of pages) {
+    await expect(page.getByTestId('radar-result')).toContainText('General Radar 5');
+    await expect(page.getByTestId('radar-result')).toContainText('Yes: Cleo');
+    await expect(page.locator('[data-card="general-radar"]')).toHaveAttribute('data-used', 'true');
+    await expect(page.locator('[data-card="general-radar"]')).toContainText('Ben');
+  }
+  // It is no action: the turn stays with Ana, and the other card is still ready.
+  await expect(ana.getByTestId('turn-status')).toHaveText('Your turn');
+  await expect(cleo.getByTestId('use-rewinder')).toBeEnabled();
+
+  // Cleo, not on turn either, moves the needle back one section.
+  await cleo.getByTestId('use-rewinder').click();
+  await cleo.getByTestId('flow-confirm').click();
+  for (const page of pages) {
+    await expect(page.getByTestId('dial-drawing')).toHaveAttribute('data-section', '3');
+    await expect(page.locator('[data-card="rewinder"]')).toHaveAttribute('data-used', 'true');
+    await expect(page.locator('[data-card="rewinder"]')).toContainText('Cleo');
+    await expect(page.getByTestId('use-rewinder')).toHaveCount(0);
+  }
+  await expect(ana.getByTestId('turn-status')).toHaveText('Your turn');
+  expect(errors).toEqual([]);
+});
+
+test('a Triple Detector: three wires, the teammate chooses the wire to cut', async ({
+  browser,
+  request,
+}, testInfo) => {
+  const { pages, code, errors } = await seat(browser, deviceOptions(testInfo.project.use));
+  const [ana, ben, cleo] = pages as [Page, Page, Page];
+
+  // Ana names 3; Ben's three wires hold two 3s, so he is asked which to cut.
+  await setGame(request, code, {
+    ...position(
+      {
+        p1: [[slot('3' as never), slot('7' as never)]],
+        p2: [[slot('3' as never), slot('3' as never), slot('5')]],
+        p3: [[slot('7' as never)]],
+      },
+      { blue: [3, 5, 7], red: 0 },
+      [],
+    ),
+    equipment: [card('triple-detector')],
+    equipmentLog: [],
+    labels: [],
+  });
+  await expect(ana.getByTestId('turn-status')).toHaveText('Your turn');
+  // Only Ana, on turn, may switch the card on; Ben's button is off.
+  await expect(ben.getByTestId('use-triple-detector')).toBeDisabled();
+  await ana.getByTestId('cut-triple-detector').click();
+  for (const id of ['p2:1:1', 'p2:1:2', 'p2:1:3']) await ana.getByTestId(`wire-${id}`).click();
+  await ana.getByTestId('value-3').click();
+  await expect(ana.getByTestId('dual-cut')).toBeEnabled();
+  await ana.getByTestId('dual-cut').click();
+
+  // Ben is asked, Ana and Cleo wait; nothing is cut yet and the card lies facedown.
+  await expect(ben.getByTestId('answer-p2:1:1')).toBeEnabled();
+  await expect(ben.getByTestId('answer-p2:1:2')).toBeEnabled();
+  await expect(ben.getByTestId('answer-p2:1:3')).toBeDisabled();
+  for (const page of [ana, cleo]) {
+    await expect(page.getByTestId('answer-waiting')).toBeVisible();
+    await expect(page.getByTestId('answer-p2:1:1')).toHaveCount(0);
+  }
+  for (const page of pages) {
+    await expect(page.locator('[data-card="triple-detector"]')).toHaveAttribute(
+      'data-used',
+      'true',
+    );
+  }
+  await expect(ana.getByTestId('wire-p1:1:1')).toHaveAttribute('data-status', 'uncut');
+
+  await ben.getByTestId('answer-p2:1:2').click();
+  for (const page of pages) {
+    await expect(page.getByTestId('wire-p2:1:2')).toHaveAttribute('data-status', 'cut');
+    await expect(page.getByTestId('wire-p2:1:1')).toHaveAttribute('data-status', 'uncut');
+    await expect(page.getByTestId('wire-p1:1:1')).toHaveAttribute('data-status', 'cut');
+    await expect(page.getByTestId('answer-waiting')).toHaveCount(0);
+    await expect(page.getByTestId('dial-drawing')).toHaveAttribute('data-section', '3');
+  }
+  await expect(ben.getByTestId('turn-status')).toHaveText('Your turn');
+  expect(errors).toEqual([]);
+});
+
+test('an X or Y Ray names two values on one wire', async ({ browser, request }, testInfo) => {
+  const { pages, code, errors } = await seat(browser, deviceOptions(testInfo.project.use));
+  const [ana, ben] = pages as [Page, Page, Page];
+
+  // Ana holds a 3 and a 7; Ben's wire is a 7, the second value she names.
+  await setGame(request, code, {
+    ...position(
+      {
+        p1: [[slot('3' as never), slot('7' as never)]],
+        p2: [[slot('7' as never), slot('5')]],
+        p3: [[slot('3' as never), slot('5')]],
+      },
+      { blue: [3, 5, 7], red: 0 },
+      [],
+    ),
+    equipment: [card('x-or-y-ray')],
+    equipmentLog: [],
+    labels: [],
+  });
+  await expect(ana.getByTestId('turn-status')).toHaveText('Your turn');
+  await ana.getByTestId('cut-x-or-y-ray').click();
+  await ana.getByTestId('wire-p2:1:1').click();
+  await ana.getByTestId('value-3').click();
+  await ana.getByTestId('value-7').click();
+  await expect(ana.getByTestId('dual-cut')).toBeEnabled();
+  await ana.getByTestId('dual-cut').click();
+
+  for (const page of pages) {
+    await expect(page.getByTestId('wire-p2:1:1')).toHaveAttribute('data-status', 'cut');
+    // The 7 matched, so Ana's own 7 is cut and her 3 stays.
+    await expect(page.getByTestId('wire-p1:1:2')).toHaveAttribute('data-status', 'cut');
+    await expect(page.getByTestId('wire-p1:1:1')).toHaveAttribute('data-status', 'uncut');
+    await expect(page.locator('[data-card="x-or-y-ray"]')).toHaveAttribute('data-used', 'true');
+    await expect(page.getByTestId('dial-drawing')).toHaveAttribute('data-section', '3');
+  }
+  await expect(ben.getByTestId('turn-status')).toHaveText('Your turn');
+  expect(errors).toEqual([]);
+});
+
+test('Walkie-Talkies: the teammate answers, and each wire goes to its sorted place', async ({
+  browser,
+  request,
+}, testInfo) => {
+  const { pages, code, errors } = await seat(browser, deviceOptions(testInfo.project.use));
+  const [ana, ben, cleo] = pages as [Page, Page, Page];
+
+  await setGame(request, code, {
+    ...position(
+      {
+        p1: [[slot('2'), slot('5'), slot('7' as never)]],
+        p2: [[slot('4' as never), slot('6' as never)]],
+        p3: [[slot('1')]],
+      },
+      { blue: [1, 2, 4, 5, 6, 7], red: 0 },
+      [],
+    ),
+    equipment: [card('walkie-talkies')],
+    equipmentLog: [],
+    labels: [],
+  });
+  await expect(ana.getByTestId('turn-status')).toHaveText('Your turn');
+
+  // Ben offers his 4 to Ana (it is Ana's turn, not his).
+  await ben.getByTestId('use-walkie-talkies').click();
+  await ben.getByTestId('wire-p2:1:1').click();
+  await ben.getByTestId('flow-seat-p1').click();
+  await ben.getByTestId('flow-confirm').click();
+  await expect(ana.getByTestId('swap-confirm')).toBeDisabled();
+  for (const page of [ben, cleo]) await expect(page.getByTestId('swap-waiting')).toBeVisible();
+
+  // Ana gives back her 5.
+  await ana.getByTestId('wire-p1:1:2').click();
+  await ana.getByTestId('swap-confirm').click();
+  await expect(ana.getByTestId('wire-p1:1:2')).toHaveText('4');
+  await expect(ana.getByTestId('wire-p1:1:3')).toHaveText('7');
+  await expect(ben.getByTestId('wire-p2:1:1')).toHaveText('5');
+  await expect(ben.getByTestId('wire-p2:1:2')).toHaveText('6');
+  // Cleo sees no value of either stand, and everyone's swap card lies facedown.
+  await expect(cleo.getByTestId('wire-p1:1:2')).toHaveText('?');
+  await expect(cleo.getByTestId('wire-p2:1:1')).toHaveText('?');
+  for (const page of pages) {
+    await expect(page.locator('[data-card="walkie-talkies"]')).toHaveAttribute('data-used', 'true');
+    await expect(page.getByTestId('swap-waiting')).toHaveCount(0);
+  }
+  await expect(ana.getByTestId('turn-status')).toHaveText('Your turn');
   expect(errors).toEqual([]);
 });
 

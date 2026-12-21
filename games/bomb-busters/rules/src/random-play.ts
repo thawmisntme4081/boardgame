@@ -2,9 +2,13 @@
 // the full state): a Solo Cut or Reveal Your Red Wires when allowed, else the Dual Cut its view
 // makes most likely (Info tokens, and the range between the known wires around a hidden one on
 // a sorted stand), and now and then a plain guess, so games reach success and both failures.
-// Now and then it uses its Double Detector on the likeliest pair, and a teammate asked to answer
-// one picks either legal wire (never the red one for the Info token).
+// Now and then it plays its likeliest cut with a detector or the X or Y Ray (the Double Detector,
+// and the Triple and Super Detectors and the X or Y Ray once unlocked), and a teammate asked to
+// answer one picks any legal wire (never a red one for the Info token). The Stabilizer and the
+// Walkie-Talkies come with the other Equipment cards, now and then; the teammate asked for a
+// swap gives back any of their uncut wires.
 import type { NextMove } from '@platform/engine/testing';
+import { pointedWires } from './detector';
 import { inPlayCount, uncutElsewhere } from './hand';
 import { legalMoves } from './legal';
 import type { BombBustersMove, DualCutMove } from './moves';
@@ -14,8 +18,13 @@ import { BLUE_VALUES, tileOf, type NamedValue } from './wires';
 
 /** How often the agent guesses instead of playing its best Dual Cut. */
 const GUESS_RATE = 0.1;
-/** How often the agent uses its Double Detector (once per mission) while it still can. */
+/**
+ * How often the agent cuts with a detector or the X or Y Ray (each once per mission) while it
+ * still can.
+ */
 const DETECTOR_RATE = 0.25;
+/** How often a step is an Equipment card from a random seat, when one is usable. */
+const EQUIPMENT_RATE = 0.2;
 
 const pick = <T>(items: readonly T[], random: () => number): T =>
   items[Math.floor(random() * items.length)] as T;
@@ -74,8 +83,9 @@ function likelihood(view: Board, seat: SeatId, target: string, value: NamedValue
 }
 
 /**
- * The Dual Cut the view makes most likely to succeed (ties broken at random); a Double Detector
- * succeeds when either wire matches. Each wire's likelihood is worked out once per value.
+ * The Dual Cut the view makes most likely to succeed (ties broken at random); with a detector it
+ * succeeds when any wire pointed at matches, with the X or Y Ray when the wire is either value.
+ * Each wire's likelihood is worked out once per value.
  */
 function likelyDualCut(
   view: Board,
@@ -96,9 +106,13 @@ function likelyDualCut(
   let best: DualCutMove[] = [];
   let bestScore = -1;
   for (const cut of cuts) {
-    const value = cut.value as NamedValue;
-    const first = chance(cut.target, value);
-    const score = cut.second ? 1 - (1 - first) * (1 - chance(cut.second, value)) : first;
+    const values = [cut.value, ...(cut.ray ? [cut.ray.value] : [])] as NamedValue[];
+    const wires = cut.detector ? pointedWires(view, cut) : [cut.target];
+    const miss = wires.reduce<number>((product, wire) => {
+      const hit = values.reduce<number>((sum, value) => sum + chance(wire, value), 0);
+      return product * (1 - Math.min(1, hit));
+    }, 1);
+    const score = 1 - miss;
     if (score > bestScore + 1e-9) {
       best = [cut];
       bestScore = score;
@@ -110,8 +124,8 @@ function likelyDualCut(
 }
 
 /**
- * The next move of a random game: the seat whose turn it is, or the teammate answering its
- * Double Detector.
+ * The next move of a random game: the seat whose turn it is, or the teammate answering a
+ * detector or the Walkie-Talkies; now and then an Equipment card from any seat.
  */
 export function agentMove(
   table: BombBustersState,
@@ -125,6 +139,27 @@ export function agentMove(
     if (answers.length === 0) throw new Error(`no answer for ${by}`);
     return { by, move: pick(answers, random) };
   }
+  // Equipment from any seat, whoever's turn it is (the cards allowed at any time, and the turn's
+  // seat's own).
+  if (random() < EQUIPMENT_RATE) {
+    const user = pick(table.seats, random);
+    const uses = legalMoves(gameViewFor(table, user), user).filter(
+      (move) => move.type === 'use-equipment',
+    );
+    // A card first, then one of its choices, so a card with many (the Walkie-Talkies, the Labels)
+    // is not picked more often than the others.
+    const cards = [...new Set(uses.map((move) => move.card))];
+    if (cards.length > 0) {
+      const card = pick(cards, random);
+      return {
+        by: user,
+        move: pick(
+          uses.filter((move) => move.card === card),
+          random,
+        ),
+      };
+    }
+  }
   const by = table.turn;
   const view = gameViewFor(table, by);
   const moves = legalMoves(view, by);
@@ -133,10 +168,10 @@ export function agentMove(
   const sure = moves.filter((move) => move.type === 'solo-cut' || move.type === 'reveal-red');
   if (sure.length > 0) return { by, move: pick(sure, random) };
   const all = moves.filter((move): move is DualCutMove => move.type === 'dual-cut');
-  const doubles = all.filter((move) => move.detector === 'double');
-  const cuts = all.filter((move) => move.detector === undefined);
-  if (doubles.length > 0 && random() < DETECTOR_RATE) {
-    return { by, move: likelyDualCut(view, by, doubles, random) };
+  const special = all.filter((move) => move.detector !== undefined || move.ray !== undefined);
+  const cuts = all.filter((move) => move.detector === undefined && move.ray === undefined);
+  if (special.length > 0 && random() < DETECTOR_RATE) {
+    return { by, move: likelyDualCut(view, by, special, random) };
   }
   if (cuts.length === 0) return { by, move: pick(moves, random) };
   if (random() < GUESS_RATE) return { by, move: pick(cuts, random) };

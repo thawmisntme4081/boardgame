@@ -25,8 +25,8 @@ describe('errorText', () => {
     ),
   ];
 
-  it('finds the 30 reason codes of the rules', () => {
-    expect(codes).toHaveLength(30);
+  it('finds the 49 reason codes of the rules', () => {
+    expect(codes).toHaveLength(49);
   });
 
   it('has an English text for every one', () => {

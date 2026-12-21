@@ -87,6 +87,7 @@ describe('Double Detector: outcomes', () => {
     expect(next.pending).toMatchObject({
       seat: 'p2',
       by: 'p1',
+      detector: 'double',
       wires: ['p2:1:1', 'p2:1:2'],
       value: 3,
       prompt: 'choose-cut',
@@ -346,16 +347,20 @@ describe('Double Detector: views', () => {
 
   it('shows why there is a choice only to the asked teammate', () => {
     expect(viewOf('p2').pending).toEqual({
+      kind: 'detector',
       seat: 'p2',
       by: 'p1',
+      detector: 'double',
       wires: ['p2:1:1', 'p2:1:2'],
       value: 3,
       prompt: 'choose-info',
     });
     for (const viewer of ['p1', 'p3', 'spectator']) {
       expect(viewOf(viewer).pending).toEqual({
+        kind: 'detector',
         seat: 'p2',
         by: 'p1',
+        detector: 'double',
         wires: ['p2:1:1', 'p2:1:2'],
         value: 3,
       });

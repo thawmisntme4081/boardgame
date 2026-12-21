@@ -1,15 +1,26 @@
 // A tile stand holding one sorted row: the tiles stand on a dark rail, and in front of the rail
 // sit the Info tokens (or, on the player's own stand, the cut wires lying faceup, each in the
-// column of the slot it left, which shows a dashed outline). The board's feedback marks the
-// wires just cut, the target of a failed cut and the Info tokens just placed.
+// column of the slot it left, which shows a dashed outline). A Label token (≠ or =) sits on the
+// rail between the 2 wires it is put in front of. The board's feedback marks the wires just cut,
+// the target of a failed cut and the Info tokens just placed.
 import type { WireView } from '@bomb-busters/rules';
 import { useFeedbackOf } from '../lib/feedback';
 import { InfoToken } from './InfoToken';
 import { INFO_RATIO, LYING_RATIO, TILE_GAP, TILE_RATIO, TILE_WIDTH } from '../lib/tiles';
 import { EmptySlot, Wire, type Ring, type WireFx } from './Wire';
 
+/** A ≠ or = token in front of the wires at `first` and `first + 1` (indexes on this stand). */
+export interface StandLabel {
+  kind: 'not-equal' | 'equal';
+  first: number;
+  /** Its accessible name. */
+  label: string;
+}
+
 export interface StandProps {
   wires: WireView[];
+  /** The Label tokens on this stand. */
+  labels?: readonly StandLabel[];
   /** The player's own stand (every face known, cut wires lie in front). */
   own?: boolean;
   /** Tile width in pixels; 64 for an own stand, 29 for a teammate's by default. */
@@ -29,6 +40,7 @@ export interface StandProps {
 
 export function Stand({
   wires,
+  labels = [],
   own = false,
   width = own ? TILE_WIDTH.own : TILE_WIDTH.mate,
   ringOf,
@@ -83,9 +95,32 @@ export function Stand({
       ))}
       <div
         aria-hidden="true"
-        className="h-[5px] rounded-full bg-bb-rail"
+        className="h-1.25 rounded-full bg-bb-rail"
         style={{ gridColumn: '1 / -1', gridRow: 2, marginInline: -4 }}
       />
+      {labels.map((token) => {
+        const size = Math.min(22, Math.max(14, Math.round(width * 0.5)));
+        return (
+          <div
+            key={`l${token.first}`}
+            className="relative"
+            style={{ gridColumn: `${token.first + 1} / span 2`, gridRow: 2, height: 5 }}
+          >
+            <span
+              role="img"
+              data-testid="label-token"
+              data-kind={token.kind}
+              data-wires={`${wires[token.first]?.id ?? ''} ${wires[token.first + 1]?.id ?? ''}`}
+              aria-label={token.label}
+              title={token.label}
+              className="absolute top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-bb-ink bg-white leading-none font-bold text-bb-ink"
+              style={{ width: size, height: size, fontSize: Math.round(size * 0.7) }}
+            >
+              {token.kind === 'equal' ? '=' : '≠'}
+            </span>
+          </div>
+        );
+      })}
       {reserveFront && (
         <div aria-hidden="true" style={{ gridColumn: 1, gridRow: 3, height: reserved }} />
       )}

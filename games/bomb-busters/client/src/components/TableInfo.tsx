@@ -1,6 +1,7 @@
 // The board row between the teammates' stands and the player's own: the mission card, the
 // shared board (the Equipment spaces above the number track with its markers and Validation
-// tokens, then the last action as a line) and the detonator dial. The table's facts are also
+// tokens, then the last action as a line, with the detectors, the X or Y Ray and the Stabilizer
+// it used) and the detonator dial. The table's facts are also
 // written out for screen readers (and the end-to-end tests): the dial, the markers, the
 // Validation tokens and what the mission put in play.
 import {
@@ -10,12 +11,13 @@ import {
   type DialSection,
   type LastAction,
   type TableView,
+  type WireId,
 } from '@bomb-busters/rules';
 import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
 import { t as tr } from '../i18n';
 import { useFeedbackOf } from '../lib/feedback';
-import { faceLabel, seatName, valueLabel, wireLabel } from '../lib/text';
+import { faceLabel, pointedLabel, seatName, valueLabel, wireLabel } from '../lib/text';
 import { Dial } from './Dial';
 import { EquipmentRow } from './EquipmentRow';
 import { MissionCard } from './MissionCard';
@@ -46,40 +48,8 @@ function lastActionLine(
         wire: wireLabel(view, presence, action.wire),
       });
     case 'dual-cut': {
-      // With the Double Detector, `wire` is the wire cut or given the token (one of the two).
-      const wire = action.wire ?? action.target;
-      const actual = slotAt(view, wire)?.slot.info;
-      const own = action.own ? wireLabel(view, presence, action.own) : '';
-      if (action.detector === 'double') {
-        const result =
-          action.result === 'cut'
-            ? tr('last.detectorResult.cut', { wire: wireLabel(view, presence, wire), own })
-            : action.result === 'info'
-              ? tr('last.detectorResult.info', {
-                  wire: wireLabel(view, presence, wire),
-                  actual: actual == null ? '?' : valueLabel(actual),
-                })
-              : tr(`last.detectorResult.${action.result}`);
-        return tr('last.detector', {
-          name,
-          first: wireLabel(view, presence, action.target),
-          second: action.second ? wireLabel(view, presence, action.second) : '?',
-          value: valueLabel(action.value),
-          result,
-        });
-      }
-      const result =
-        action.result === 'cut'
-          ? tr('last.result.cut', { own })
-          : action.result === 'info'
-            ? tr('last.result.info', { actual: actual == null ? '?' : valueLabel(actual) })
-            : tr(`last.result.${action.result}`);
-      return tr('last.dualCut', {
-        name,
-        wire: wireLabel(view, presence, action.target),
-        value: valueLabel(action.value),
-        result,
-      });
+      const line = dualCutLine(view, presence, action);
+      return action.stabilized ? tr('last.withStabilizer', { line }) : line;
     }
     case 'solo-cut':
       return tr('last.soloCut', {
@@ -90,6 +60,63 @@ function lastActionLine(
     case 'reveal-red':
       return tr('last.revealRed', { name, count: action.wires.length });
   }
+}
+
+type DualCutAction = Extract<LastAction, { type: 'dual-cut' }>;
+
+/** A Dual Cut in words, with its detector (the wires pointed at) and the X or Y Ray's value. */
+function dualCutLine(
+  view: TableView,
+  presence: SeatPresence | null,
+  action: DualCutAction,
+): string {
+  const name = seatName(presence, action.seat);
+  // With a detector, `wire` is the wire cut or given the token (one of those pointed at).
+  const wire = action.wire ?? action.target;
+  const actual = slotAt(view, wire)?.slot.info;
+  const own = action.own ? wireLabel(view, presence, action.own) : '';
+  const value =
+    action.ray === undefined
+      ? valueLabel(action.value)
+      : tr('last.valueOr', { value: valueLabel(action.value), ray: valueLabel(action.ray) });
+  if (action.detector) {
+    const result =
+      action.result === 'cut'
+        ? tr('last.detectorResult.cut', { wire: wireLabel(view, presence, wire), own })
+        : action.result === 'info'
+          ? tr(
+              action.stabilized ? 'last.detectorResult.infoStabilized' : 'last.detectorResult.info',
+              {
+                wire: wireLabel(view, presence, wire),
+                actual: actual == null ? '?' : valueLabel(actual),
+              },
+            )
+          : tr(`last.detectorResult.${action.result}`);
+    const pointed =
+      action.pointed ??
+      [action.target, action.second, action.third].filter((w): w is WireId => !!w);
+    return tr('last.detector', {
+      name,
+      detector: tr(`detectors.${action.detector}`),
+      wires: pointedLabel(view, presence, action.detector, pointed),
+      value,
+      result,
+    });
+  }
+  const result =
+    action.result === 'cut'
+      ? tr('last.result.cut', { own })
+      : action.result === 'info'
+        ? tr(action.stabilized ? 'last.result.infoStabilized' : 'last.result.info', {
+            actual: actual == null ? '?' : valueLabel(actual),
+          })
+        : tr(`last.result.${action.result}`);
+  return tr('last.dualCut', {
+    name,
+    wire: wireLabel(view, presence, action.target),
+    value,
+    result,
+  });
 }
 
 /** How the last action went: green for a cut, red for a mistake, plain otherwise. */
@@ -153,13 +180,12 @@ export function TableInfo({ view, presence }: { view: TableView; presence: SeatP
         <h2 id="bb-table" className="sr-only">
           {t('table.heading')}
         </h2>
-        {/* No Equipment in the view until Bomb Busters 05: every space is empty. */}
-        <EquipmentRow cards={[]} />
+        <EquipmentRow view={view} presence={presence} />
         <NumberTrack markers={view.markers} validated={view.validated} />
         <p
           data-testid="last-action"
           aria-live="polite"
-          className={`flex min-h-10 items-center rounded-lg border px-3 py-0.5 text-[13px] leading-[17px] font-medium ${
+          className={`flex min-h-10 items-center rounded-lg border px-3 py-0.5 text-[13px] leading-4.25 font-medium ${
             TONE[toneOf(view.lastAction)]
           }`}
         >

@@ -9,6 +9,8 @@ export * from './setup';
 export * from './info';
 export * from './dualCut';
 export * from './detector';
+export * from './equipment';
+export * from './equipmentUse';
 export * from './soloCut';
 export * from './revealRed';
 export * from './turns';

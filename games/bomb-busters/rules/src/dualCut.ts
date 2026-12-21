@@ -5,35 +5,80 @@
 // value (a yellow token for a yellow wire), unless the dial reaches the skull: then the mission
 // ends at once with no token (Q17). Settled with the user: "red" may not be named (Q7); a wire
 // with an Info token may be pointed at (Q8); the player names in the move which of their own
-// wires is cut, used only on success (Q16). With the Double Detector (`detector: 'double'`), a
-// second wire of the same teammate is pointed at too: `detector.ts`.
-import { checkDoubleDetector, doubleDetector } from './detector';
-import { checkActionTurn, endMission, heldOf, valueOf } from './hand';
+// wires is cut, used only on success (Q16).
+//
+// The cards that change a Dual Cut are named in the move itself, and turn facedown when it is
+// played: a detector (`detector`: the Double Detector of the character card with `second`, the
+// Triple Detector with `second` and `third`, the Super Detector on `target`'s whole stand), the
+// X or Y Ray (`ray`: a second value and the player's own wire of it), or both. The Stabilizer is
+// flipped before, with `use-equipment` (`stabilized`). How it all resolves: `detector.ts`.
+import { checkDetector, resolveDualCut } from './detector';
+import { checkCardReady } from './equipment';
+import { checkActionTurn, heldOf, valueOf } from './hand';
 import {
-  SKULL,
   fail,
   ok,
   slotAt,
   type Board,
   type Check,
+  type DetectorKind,
   type GameState,
   type SeatId,
   type WireId,
 } from './types';
-import { isNamedValue, type NamedValue, type PlayValue } from './wires';
+import { isNamedValue, type PlayValue } from './wires';
+
+/** The X or Y Ray's part of a Dual Cut: the second value named and the player's own wire of it. */
+export interface RayChoice {
+  /** Another value than the move's `value`, held by the player; yellow allowed, not red. */
+  value: PlayValue;
+  /** The player's own wire of that value, cut if the wire cut is of it. */
+  own: WireId;
+}
 
 export interface DualCutMove {
   type: 'dual-cut';
-  /** The teammate's wire pointed at. */
+  /**
+   * The teammate's wire pointed at (with a detector, the first one; with the Super Detector, any
+   * uncut wire of the stand pointed at).
+   */
   target: WireId;
   /** The value named ("red" is refused: `cannot-name-red`). */
   value: PlayValue;
   /** The player's own wire of that value, cut if the guess is right. */
   own: WireId;
-  /** The Double Detector, once per mission: `second` is the other wire pointed at. */
-  detector?: 'double';
-  /** With the Double Detector: another wire of the same teammate. */
+  /**
+   * A detector: `double` (the character card, once per mission), `triple` (Equipment 3) or
+   * `super` (Equipment 5).
+   */
+  detector?: DetectorKind;
+  /** With the Double or Triple Detector: another wire of the same teammate. */
   second?: WireId;
+  /** With the Triple Detector: a third wire of the same teammate. */
+  third?: WireId;
+  /** The X or Y Ray (Equipment 10): the second value named. */
+  ray?: RayChoice;
+}
+
+/** A value the player names, and their own wire of it. */
+function checkNamed(board: Board, seat: SeatId, value: PlayValue, ownId: WireId): Check {
+  if (value === 'red') return fail('cannot-name-red');
+  if (!isNamedValue(value)) return fail('bad-value');
+  if (heldOf(board, seat, value).length === 0) return fail('value-not-in-hand');
+  const own = slotAt(board, ownId);
+  if (!own) return fail('no-such-wire');
+  if (own.seat !== seat) return fail('not-your-wire');
+  if (own.slot.status !== 'uncut') return fail('already-cut');
+  if (valueOf(own.slot) !== value) return fail('wrong-own-wire');
+  return ok;
+}
+
+/** The X or Y Ray's rules: its card ready, a second value held, different from the first. */
+function checkRay(board: Board, seat: SeatId, move: DualCutMove, ray: RayChoice): Check {
+  const card = checkCardReady(board, 'x-or-y-ray');
+  if (!card.ok) return card;
+  if (ray.value === move.value) return fail('same-value');
+  return checkNamed(board, seat, ray.value, ray.own);
 }
 
 /** The Dual Cut's own rules, whoever's turn it is (the turn is checked by `checkDualCut`). */
@@ -44,15 +89,13 @@ export function checkDualCutRule(board: Board, seat: SeatId, move: DualCutMove):
   if (!target) return fail('no-such-wire');
   if (target.seat === seat) return fail('not-a-teammate');
   if (target.slot.status !== 'uncut') return fail('already-cut');
-  if (heldOf(board, seat, move.value).length === 0) return fail('value-not-in-hand');
-  const own = slotAt(board, move.own);
-  if (!own) return fail('no-such-wire');
-  if (own.seat !== seat) return fail('not-your-wire');
-  if (own.slot.status !== 'uncut') return fail('already-cut');
-  if (valueOf(own.slot) !== move.value) return fail('wrong-own-wire');
-  if (move.detector === 'double') return checkDoubleDetector(board, seat, move);
-  if (move.second !== undefined) return fail('bad-detector');
-  return ok;
+  const named = checkNamed(board, seat, move.value, move.own);
+  if (!named.ok) return named;
+  if (move.ray !== undefined) {
+    const ray = checkRay(board, seat, move, move.ray);
+    if (!ray.ok) return ray;
+  }
+  return checkDetector(board, seat, move);
 }
 
 export function checkDualCut(board: Board, seat: SeatId, move: DualCutMove): Check {
@@ -62,31 +105,5 @@ export function checkDualCut(board: Board, seat: SeatId, move: DualCutMove): Che
 
 /** Plays the cut (on a draft; the move must be legal). The turn passes in `moves.ts`. */
 export function dualCut(state: GameState, seat: SeatId, move: DualCutMove): void {
-  if (move.detector === 'double') {
-    doubleDetector(state, seat, move);
-    return;
-  }
-  const value = move.value as NamedValue;
-  const target = slotAt(state, move.target)!;
-  const actual = valueOf(target.slot);
-  const action = { type: 'dual-cut', seat, target: move.target, value } as const;
-  if (actual === value) {
-    target.slot.status = 'cut';
-    slotAt(state, move.own)!.slot.status = 'cut';
-    state.lastAction = { ...action, result: 'cut', own: move.own };
-    return;
-  }
-  if (actual === 'red') {
-    state.lastAction = { ...action, result: 'red-wire' };
-    endMission(state, 'red-wire');
-    return;
-  }
-  state.dial += 1;
-  if (state.dial >= SKULL) {
-    state.lastAction = { ...action, result: 'detonator' };
-    endMission(state, 'detonator');
-    return;
-  }
-  target.slot.info = actual as NamedValue;
-  state.lastAction = { ...action, result: 'info' };
+  resolveDualCut(state, seat, move);
 }

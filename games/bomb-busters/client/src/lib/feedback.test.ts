@@ -36,6 +36,10 @@ const state: GameState = {
   ended: null,
   characters: charactersFor(['p1', 'p2', 'p3'], 'p1'),
   pending: null,
+  stabilized: false,
+  equipment: [],
+  labels: [],
+  equipmentLog: [],
   setAside: [],
   rngState: 1,
 };

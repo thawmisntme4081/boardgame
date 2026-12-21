@@ -1,5 +1,5 @@
 // A new mission (rulebook pages 2-4): the Captain, the stands, the red and yellow wires drawn
-// with their markers, the deal and the sorting of each stand. All randomness comes from the
+// with their markers, the deal and the sorting of each stand, the Equipment cards on the board. All randomness comes from the
 // seeded RNG kept in the state.
 import { nextRandom } from '@platform/engine';
 import {
@@ -10,6 +10,7 @@ import {
   type MissionId,
   type WireCount,
 } from './missions';
+import { EQUIPMENT_IDS, equipmentOnBoard, type BoardEquipment } from './equipment';
 import { startInfo } from './info';
 import {
   SEATS,
@@ -153,6 +154,14 @@ export function createGame(options: CreateGameOptions): GameState {
   const dealt: Face[][] = order.map(() => []);
   deck.items.forEach((face, i) => dealt[i % order.length]!.push(face));
 
+  // The Equipment cards come last, so the deal of a seed stays the same with or without them.
+  let equipment: BoardEquipment[] = [];
+  if (setup.equipment.kind !== 'none') {
+    const cards = shuffle(EQUIPMENT_IDS, rngState);
+    rngState = cards.rngState;
+    equipment = equipmentOnBoard(setup.equipment, players, cards.items);
+  }
+
   const stands: PerSeat<StateSlot[][]> = {};
   order.forEach(({ seat, stand }, i) => {
     const own = (stands[seat] ??= []);
@@ -178,6 +187,10 @@ export function createGame(options: CreateGameOptions): GameState {
     ended: null,
     characters: charactersFor(seats, captain),
     pending: null,
+    stabilized: false,
+    equipment,
+    labels: [],
+    equipmentLog: [],
     setAside: [...red.setAside, ...yellow.setAside],
     rngState,
   });

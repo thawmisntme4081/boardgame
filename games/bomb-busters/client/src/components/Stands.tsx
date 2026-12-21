@@ -1,7 +1,9 @@
 // The drawn stands: the player's own (every face known, cut wires lying in front of the stand)
-// and each teammate's (the shared back, cut wires flipped in place, Info tokens in front). The
-// player picks wires here: one of their blue wires for the setup Info token, a teammate's wire to
-// point at, their own wire to cut. Whether a wire may be picked comes from `canActInView`.
+// and each teammate's (the shared back, cut wires flipped in place, Info tokens in front, the
+// Label tokens on the rail). The player picks wires here: one of their blue wires for the setup
+// Info token, a teammate's wires to point at (one, or the detector's), their own wire to cut (and
+// the X or Y Ray's), their own wires for an Equipment card's flow, and the wire they give back to
+// a Walkie-Talkies offer. Whether a wire may be picked comes from `canActInView`.
 import {
   canActInView,
   clockwiseFrom,
@@ -13,8 +15,10 @@ import {
 } from '@bomb-busters/rules';
 import { seatInfo, type SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
-import { canPickOwn, canPoint, pointAt } from '../lib/picks';
+import { canPickFlowWire, pickFlowWire, picksWires } from '../lib/equipment';
+import { canPickOwn, canPoint, detectorOf, ownPick, pointAt, pointedOf } from '../lib/picks';
 import { noWiresLeft } from '../lib/wires';
+import { t as tr } from '../i18n';
 import { faceLabel, seatName, wireLabel } from '../lib/text';
 import {
   fitTile,
@@ -29,7 +33,7 @@ import {
 } from '../lib/tiles';
 import { useBombBusters } from '../store';
 import { DetectorMark, PlayerBadge } from './CharacterCard';
-import { Stand } from './Stand';
+import { Stand, type StandLabel } from './Stand';
 
 /** Tile widths: the smallest a stand shrinks to, the widest with one or two own stands. */
 const OWN_TILE = { min: 28, one: TILE_WIDTH.own, two: 56 } as const;
@@ -110,6 +114,31 @@ function Pill({ tone, children }: { tone: 'pointed' | 'turn' | 'off'; children: 
   );
 }
 
+/** The Label tokens on `seat`'s stand `s` (from 0), as the stand draws them. */
+function labelsOn(
+  view: TableView,
+  presence: SeatPresence | null,
+  seat: SeatId,
+  s: number,
+): StandLabel[] {
+  return view.labels.flatMap((label) => {
+    const first = parseWireId(label.wires[0]);
+    if (label.seat !== seat || first?.stand !== s + 1) return [];
+    const names = {
+      first: wireLabel(view, presence, label.wires[0]),
+      second: wireLabel(view, presence, label.wires[1]),
+    };
+    return [
+      {
+        kind: label.kind,
+        first: first.position - 1,
+        label:
+          label.kind === 'equal' ? tr('tiles.labelEqual', names) : tr('tiles.labelNotEqual', names),
+      },
+    ];
+  });
+}
+
 /** "Stand 1" written upward in a narrow gutter left of a stand, as tall as its tiles. */
 function StandLabel({ n, tile }: { n: number; tile: number }) {
   const { t } = useTranslation('bomb-busters');
@@ -137,28 +166,57 @@ export function OwnStands({
   const { t } = useTranslation('bomb-busters');
   const choices = useBombBusters((s) => s.choices);
   const choose = useBombBusters((s) => s.choose);
+  const flow = useBombBusters((s) => s.flow);
+  const setFlow = useBombBusters((s) => s.setFlow);
   const [ref, size] = useSize<HTMLDivElement>();
   const stands = view.stands[you] ?? [];
   const wires = stands.flat();
   const { tile, side } = ownLayout(stands, size.width, size.height);
   const mine = view.turn === you && view.phase !== 'over';
-  // A teammate's Double Detector points at two of the player's wires: they answer.
-  const asked: string[] = view.pending?.seat === you ? view.pending.wires : [];
+  const pending = view.pending;
+  // A teammate's detector points at the player's wires: they answer.
+  const asked: string[] = pending?.kind === 'detector' && pending.seat === you ? pending.wires : [];
+  // A teammate's Walkie-Talkies: the player taps the wire they give back.
+  const swapAsked = pending?.kind === 'swap' && pending.seat === you && !!pending.prompt;
+  // The player's own Walkie-Talkies offer: the wire put in front of the teammate.
+  const offered = pending?.kind === 'swap' && pending.by === you ? pending.give : null;
+  const flowWires = flow && picksWires(flow.card) ? flow : null;
 
   const pick = (wire: WireView) => {
+    if (swapAsked) {
+      choose('swap', choices.swap === wire.id ? null : wire.id);
+      return;
+    }
+    if (flowWires) {
+      setFlow(pickFlowWire(flowWires, wire.id));
+      return;
+    }
     if (view.phase === 'info') {
       choose('info', choices.info === wire.id ? null : wire.id);
       return;
     }
     const value = valueOf(wire);
     if (value === null || value === 'red') return;
-    choose('value', String(value));
-    choose('own', wire.id);
+    for (const [field, picked] of Object.entries(ownPick(choices, wire.id, value))) {
+      choose(field, picked);
+    }
   };
-  const enabled = (wire: WireView) =>
-    view.phase === 'info'
+  const enabled = (wire: WireView) => {
+    if (pending)
+      return swapAsked && canActInView(view, you, { type: 'choose-swap', wire: wire.id });
+    if (flowWires) return canPickFlowWire(view, you, flowWires, wire.id);
+    if (flow) return false;
+    return view.phase === 'info'
       ? canActInView(view, you, { type: 'place-info', wire: wire.id })
       : view.phase === 'playing' && canPickOwn(view, you, wire.id, choices);
+  };
+  const chosen = new Set(
+    [
+      choices.swap,
+      ...(flowWires?.wires ?? []),
+      ...(pending || flow ? [] : [choices.info, choices.own, choices.rayOwn]),
+    ].filter((wire): wire is string => !!wire),
+  );
 
   return (
     <section
@@ -182,7 +240,7 @@ export function OwnStands({
           note={t(stands.length > 1 ? 'board.ownNoteStands' : 'board.ownNote')}
         />
         <div className="flex shrink-0 items-center gap-1.5">
-          {asked.length > 0 && <Pill tone="pointed">{t('mates.answerYou')}</Pill>}
+          {(asked.length > 0 || swapAsked) && <Pill tone="pointed">{t('mates.answerYou')}</Pill>}
           {noWiresLeft(wires) && <Pill tone="off">{t('board.youNoWires')}</Pill>}
         </div>
       </div>
@@ -203,13 +261,14 @@ export function OwnStands({
               {stands.length > 1 && <StandLabel n={s + 1} tile={tile} />}
               <Stand
                 wires={stand}
+                labels={labelsOn(view, presence, you, s)}
                 own
                 reserveFront
                 width={tile}
                 ringOf={(wire) =>
-                  asked.includes(wire.id)
+                  asked.includes(wire.id) || offered === wire.id
                     ? 'pointed'
-                    : choices.info === wire.id || choices.own === wire.id
+                    : chosen.has(wire.id)
                       ? 'chosen'
                       : null
                 }
@@ -247,6 +306,7 @@ function TeammateStands({
   const { t } = useTranslation('bomb-busters');
   const choices = useBombBusters((s) => s.choices);
   const choose = useBombBusters((s) => s.choose);
+  const flow = useBombBusters((s) => s.flow);
   const [ref, width] = useWidth<HTMLDivElement>();
   const { you } = view;
   const stands = view.stands[seat] ?? [];
@@ -262,10 +322,18 @@ function TeammateStands({
   const name = seatName(presence, seat);
 
   const target = choices.target ? parseWireId(choices.target) : null;
-  const pointed = target?.seat === seat ? target : null;
-  const two = !!pointed && !!choices.second;
-  // A Double Detector waiting for this teammate's answer: both wires stay pointed at.
-  const asked: string[] = view.pending?.seat === seat ? view.pending.wires : [];
+  const pointed = target?.seat === seat && !view.pending ? target : null;
+  const pointedCount = pointed ? pointedOf(choices).length : 0;
+  // The Super Detector points at the whole stand of the wire picked.
+  const whole = pointed && detectorOf(choices) === 'super' ? `${seat}:${pointed.stand}:` : null;
+  const picked = new Set(view.pending ? [] : pointedOf(choices));
+  const pending = view.pending;
+  // A detector waiting for this teammate's answer: its wires stay pointed at.
+  const asked: string[] =
+    pending?.kind === 'detector' && pending.seat === seat ? pending.wires : [];
+  // The Walkie-Talkies: this teammate offered a wire, or is asked for one.
+  const offered = pending?.kind === 'swap' && pending.by === seat ? pending.give : null;
+  const swapping = pending?.kind === 'swap' && pending.seat === seat;
   const used = view.characters[seat]?.used === true;
   const offline = seatInfo(presence, seat)?.online === false;
   const placing = view.turn === seat && view.phase === 'info';
@@ -296,7 +364,15 @@ function TeammateStands({
           {noWiresLeft(wires) && <Pill tone="off">{t('mates.noWires')}</Pill>}
           {asked.length > 0 ? (
             <Pill tone="pointed">{t('mates.answering')}</Pill>
-          ) : two ? (
+          ) : swapping ? (
+            <Pill tone="pointed">{t('mates.swapping')}</Pill>
+          ) : offered ? (
+            <Pill tone="pointed">{t('mates.offering')}</Pill>
+          ) : whole ? (
+            <Pill tone="pointed">{t('mates.pointedAtWhole')}</Pill>
+          ) : pointedCount === 3 ? (
+            <Pill tone="pointed">{t('mates.pointedAtThree')}</Pill>
+          ) : pointedCount === 2 ? (
             <Pill tone="pointed">{t('mates.pointedAtTwo')}</Pill>
           ) : pointed ? (
             <Pill tone="pointed">
@@ -322,11 +398,14 @@ function TeammateStands({
             {stands.length > 1 && <StandLabel n={s + 1} tile={tile} />}
             <Stand
               wires={stand}
+              labels={labelsOn(view, presence, seat, s)}
               reserveFront
               width={tile}
               ringOf={(wire) =>
                 asked.includes(wire.id) ||
-                (!view.pending && (choices.target === wire.id || choices.second === wire.id))
+                offered === wire.id ||
+                picked.has(wire.id) ||
+                (!!whole && wire.status === 'uncut' && wire.id.startsWith(whole))
                   ? 'pointed'
                   : null
               }
@@ -334,6 +413,8 @@ function TeammateStands({
                 !!you &&
                 view.phase === 'playing' &&
                 !view.pending &&
+                !flow &&
+                view.turn === you &&
                 canPoint(view, you, wire.id, choices)
               }
               onPick={(wire) => {

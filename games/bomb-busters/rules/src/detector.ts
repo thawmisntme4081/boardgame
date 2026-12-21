@@ -1,16 +1,28 @@
-// The Double Detector (rulebook page 7), the personal equipment on every base character card
-// (Q4): once per mission, during a Dual Cut, the active player names a value (yellow allowed) and
-// points at 2 wires in one teammate's hand instead of 1. Settled with the user (Q11, Q12):
-// - exactly one wire matches: success, it is cut (with the player's own wire); nothing is said
-//   about the other one, even when it is red;
-// - both match: the teammate chooses the one to cut (`choose-cut`), sharing no details;
-// - neither matches: failure, the dial advances 1 space; the teammate chooses which of the two
-//   gets the Info token, showing that wire's real value (`choose-info`); when exactly one is red
-//   the bomb does not explode and the token must go on the other wire, but the teammate is still
-//   asked (user decision 2026-12-21), so nobody can tell from the prompt whether a wire was red;
-//   a choice of the red wire is refused (`info-on-red`); when both are red the bomb explodes;
-//   when the dial reaches the skull the mission ends with no token.
+// The detectors and how every Dual Cut resolves. A detector points at several wires of one
+// teammate instead of 1: the Double Detector (rulebook page 7, the personal equipment on every
+// base character card, Q4: 2 wires, yellow allowed), the Triple Detector (Equipment 3: 3 wires,
+// not yellow) and the Super Detector (Equipment 5: every uncut wire of one of the teammate's
+// stands, not yellow); "works like the Double Detector" with that many wires. The X or Y Ray
+// (Equipment 10) names a second value, yellow allowed, both held by the active player; alone it
+// points at 1 wire, and it combines with any detector "to indicate 2 values along with several
+// wires" (page 6). With the Triple or Super Detector neither value may be yellow (each card's
+// condition holds). Settled with the user (Q11, Q12), for any number of wires pointed at and
+// either value named:
+// - exactly one wire matches: success, it is cut (with the player's own wire of its value);
+//   nothing is said about the others, even when one is red;
+// - 2 or more match: the teammate chooses the one to cut among them (`choose-cut`), sharing no
+//   details (the player's own wire cut is the one of the chosen wire's value);
+// - none matches: failure, the dial advances 1 space; with 2 or more wires the teammate chooses
+//   which one gets the Info token, showing that wire's real value (`choose-info`), never a red
+//   one (`info-on-red`), and is asked even when only one is not red (user decision 2026-12-21),
+//   so nobody can tell from the prompt whether a wire was red; when every wire pointed at is red
+//   the bomb explodes; when the dial reaches the skull the mission ends with no token.
+// The Stabilizer (Equipment 9, `stabilized`, flipped before the action): no dial move on a
+// failure and no explosion on red wires; a wrong blue or yellow wire still gets its Info token
+// (red has none, so red wires only get nothing: `red-stabilized`).
 // While an answer is pending nothing else may happen; the turn passes once it is given.
+import type { DualCutMove } from './dualCut';
+import { checkCardReady, cutWires, markCardUsed, type EquipmentId } from './equipment';
 import { endMission, valueOf } from './hand';
 import {
   SKULL,
@@ -18,22 +30,25 @@ import {
   ok,
   parseWireId,
   slotAt,
+  wireId,
   type Board,
   type Check,
+  type DetectorKind,
   type GameState,
   type LastAction,
   type SeatId,
+  type StatePendingDetector,
   type WireId,
 } from './types';
-import type { NamedValue, PlayValue } from './wires';
+import type { NamedValue } from './wires';
 
-/** The teammate's answer when both wires match: the wire to cut (one of the two). */
+/** The teammate's answer when 2 or more wires match: the wire to cut (a matching one). */
 export interface ChooseCutMove {
   type: 'choose-cut';
   wire: WireId;
 }
 
-/** The teammate's answer when neither wire matches: the wire for the Info token. */
+/** The teammate's answer when no wire matches: the wire for the Info token (not a red one). */
 export interface ChooseInfoMove {
   type: 'choose-info';
   wire: WireId;
@@ -41,130 +56,228 @@ export interface ChooseInfoMove {
 
 export type AnswerMove = ChooseCutMove | ChooseInfoMove;
 
-/** The part of a Dual Cut the Double Detector reads. */
-interface DetectorCut {
-  target: WireId;
-  value: PlayValue;
-  own: WireId;
-  detector?: 'double';
-  second?: WireId;
-}
+/** The Equipment card of each detector that is one (the Double Detector is a character card). */
+const DETECTOR_CARDS: Record<
+  Exclude<DetectorKind, 'double'>,
+  Extract<EquipmentId, 'triple-detector' | 'super-detector'>
+> = {
+  triple: 'triple-detector',
+  super: 'super-detector',
+};
 
-/**
- * The Double Detector's own rules for a Dual Cut whose target already passed the plain checks:
- * the seat's card not used yet, and a second wire, another uncut wire of the same teammate.
- */
-export function checkDoubleDetector(board: Board, seat: SeatId, move: DetectorCut): Check {
-  if (move.second === undefined) return fail('bad-detector');
-  const character = board.characters[seat];
-  if (!character || character.equipment !== 'double-detector' || character.used) {
-    return fail('detector-used');
-  }
-  if (move.second === move.target) return fail('same-wire');
-  const second = slotAt(board, move.second);
-  if (!second) return fail('no-such-wire');
-  if (second.seat !== parseWireId(move.target)?.seat) return fail('not-same-teammate');
-  if (second.slot.status !== 'uncut') return fail('already-cut');
+/** Another wire pointed at by a detector: uncut, of the same teammate as `target`, not repeated. */
+function checkPointedWire(
+  board: Board,
+  target: WireId,
+  id: WireId | undefined,
+  before: readonly WireId[],
+): Check {
+  if (id === undefined) return fail('bad-detector');
+  if (before.includes(id)) return fail('same-wire');
+  const found = slotAt(board, id);
+  if (!found) return fail('no-such-wire');
+  if (found.seat !== parseWireId(target)?.seat) return fail('not-same-teammate');
+  if (found.slot.status !== 'uncut') return fail('already-cut');
   return ok;
 }
 
-/** The answer's own rules (the caller checks that an answer is pending). */
+/**
+ * The detector's own rules for a Dual Cut whose target, values and own wires already passed the
+ * plain checks: no detector and no other wire; the Double Detector's card unused and a `second`
+ * wire; the Triple Detector's card ready, `second` and `third`; the Super Detector's card ready and
+ * no other wire (it points at `target`'s whole stand); the other wires uncut, of the same
+ * teammate, all different; no yellow named with the Triple or Super Detector.
+ */
+export function checkDetector(board: Board, seat: SeatId, move: DualCutMove): Check {
+  const { detector, target, second, third } = move;
+  if (detector === undefined) {
+    return second === undefined && third === undefined ? ok : fail('bad-detector');
+  }
+  if (detector === 'double') {
+    if (second === undefined || third !== undefined) return fail('bad-detector');
+    const character = board.characters[seat];
+    if (!character || character.equipment !== 'double-detector' || character.used) {
+      return fail('detector-used');
+    }
+    return checkPointedWire(board, target, second, [target]);
+  }
+  if (detector !== 'triple' && detector !== 'super') return fail('bad-detector');
+  const wires = detector === 'triple' ? 3 : 1;
+  if ((second !== undefined) !== wires > 1 || (third !== undefined) !== wires > 2) {
+    return fail('bad-detector');
+  }
+  const card = checkCardReady(board, DETECTOR_CARDS[detector]);
+  if (!card.ok) return card;
+  if (move.value === 'yellow' || move.ray?.value === 'yellow') return fail('detector-no-yellow');
+  if (detector === 'super') return ok;
+  const other = checkPointedWire(board, target, second, [target]);
+  return other.ok ? checkPointedWire(board, target, third, [target, second!]) : other;
+}
+
+/**
+ * The wires a Dual Cut points at (the move must have passed its checks): `target`, then `second`
+ * and `third`; for the Super Detector every uncut wire of `target`'s stand, left to right.
+ */
+export function pointedWires(board: Board, move: DualCutMove): WireId[] {
+  if (move.detector === 'super') {
+    const place = parseWireId(move.target)!;
+    const stand = board.stands[place.seat]?.[place.stand - 1] ?? [];
+    return stand.flatMap((slot, p) =>
+      slot.status === 'uncut' ? [wireId(place.seat, place.stand, p + 1)] : [],
+    );
+  }
+  return [move.target, move.second, move.third].filter((id): id is WireId => id !== undefined);
+}
+
+/** The detector answer's own rules (the caller checks that a detector is pending). */
 export function checkAnswer(board: Board, seat: SeatId, move: { type: string }): Check {
   const pending = board.pending;
-  if (!pending) return fail('no-answer-pending');
-  if (seat !== pending.seat || (move.type !== 'choose-cut' && move.type !== 'choose-info')) {
-    return fail('answer-first');
-  }
+  if (!pending || pending.kind === 'swap') return fail('no-answer-pending');
+  const answers = ['choose-cut', 'choose-info', 'choose-swap'];
+  if (seat !== pending.seat || !answers.includes(move.type)) return fail('answer-first');
   if (pending.prompt !== move.type) return fail('wrong-answer');
   const wire = (move as AnswerMove).wire;
   if (!pending.wires.includes(wire)) return fail('not-pointed');
-  // Exactly one red wire: the token goes on the other one (the teammate sees their own faces).
-  if (move.type === 'choose-info' && valueOf(slotAt(board, wire)!.slot) === 'red') {
-    return fail('info-on-red');
+  // The teammate sees their own faces, so these read the same on their view.
+  const actual = valueOf(slotAt(board, wire)!.slot);
+  if (move.type === 'choose-cut' && actual !== pending.value && actual !== pending.ray) {
+    return fail('not-a-match');
   }
+  if (move.type === 'choose-info' && actual === 'red') return fail('info-on-red');
   return ok;
 }
 
-type DetectorAction = Extract<LastAction, { type: 'dual-cut' }>;
+type DualCutAction = Extract<LastAction, { type: 'dual-cut' }>;
+type ActionBase = Omit<DualCutAction, 'result'>;
 
-/** The last action of a Double Detector, before its result. */
-const detectorAction = (
-  seat: SeatId,
-  wires: readonly [WireId, WireId],
-  value: NamedValue,
-): Omit<DetectorAction, 'result'> => ({
-  type: 'dual-cut',
-  seat,
-  target: wires[0],
-  value,
-  detector: 'double',
-  second: wires[1],
-});
-
-/** Success: `wire` and the player's own wire are cut. */
-function cutWire(
-  state: GameState,
-  action: Omit<DetectorAction, 'result'>,
-  wire: WireId,
-  own: WireId,
-) {
-  slotAt(state, wire)!.slot.status = 'cut';
-  slotAt(state, own)!.slot.status = 'cut';
-  state.lastAction = { ...action, result: 'cut', own, wire };
+/** What a Dual Cut named, as its last action shows it and its answer needs it. */
+interface Named {
+  detector?: DetectorKind;
+  second?: WireId;
+  third?: WireId;
+  /** The values named, `value` first, then the X or Y Ray's. */
+  values: NamedValue[];
+  /** The active player's own wire of each value, in the same order (never in a view). */
+  owns: WireId[];
 }
 
-/** Failure below the skull: the dial advances and `wire` gets an Info token with its value. */
-function infoOn(state: GameState, action: Omit<DetectorAction, 'result'>, wire: WireId) {
-  state.dial += 1;
-  const slot = slotAt(state, wire)!.slot;
-  slot.info = valueOf(slot) as NamedValue;
-  state.lastAction = { ...action, result: 'info', wire };
+/** The last action of a Dual Cut, before its result; `target` is the first wire pointed at. */
+function actionOf(
+  state: GameState,
+  seat: SeatId,
+  pointed: readonly WireId[],
+  named: Named,
+): ActionBase {
+  const { detector, second, third, values } = named;
+  return {
+    type: 'dual-cut',
+    seat,
+    target: pointed[0]!,
+    value: values[0]!,
+    ...(detector && { detector, pointed: [...pointed] }),
+    ...(second && { second }),
+    ...(third && { third }),
+    ...(values[1] !== undefined && { ray: values[1] }),
+    ...(state.stabilized && { stabilized: true as const }),
+  };
+}
+
+/** Success: `wire` and the player's own wire of its value are cut. */
+function cutWire(state: GameState, action: ActionBase, named: Named, wire: WireId) {
+  const actual = valueOf(slotAt(state, wire)!.slot) as NamedValue;
+  const own = named.owns[named.values.indexOf(actual)]!;
+  cutWires(state, [wire, own]);
+  state.lastAction = { ...action, result: 'cut', own, ...(action.detector && { wire }) };
 }
 
 /**
- * Plays a Double Detector (on a draft; the move must be legal): the card turns facedown, then
- * either the cut resolves at once or the teammate's answer is pending (`state.pending`).
+ * Failure below the skull: the dial advances (not with the Stabilizer) and `wire` gets an Info
+ * token with its real value.
  */
-export function doubleDetector(state: GameState, seat: SeatId, move: DetectorCut): void {
-  state.characters[seat]!.used = true;
-  const value = move.value as NamedValue;
-  const wires: [WireId, WireId] = [move.target, move.second!];
-  const actual = wires.map((id) => valueOf(slotAt(state, id)!.slot));
-  const action = detectorAction(seat, wires, value);
-  const pending = (prompt: 'choose-cut' | 'choose-info') => {
+function infoOn(state: GameState, action: ActionBase, wire: WireId) {
+  if (!state.stabilized) state.dial += 1;
+  const slot = slotAt(state, wire)!.slot;
+  slot.info = valueOf(slot) as NamedValue;
+  state.lastAction = { ...action, result: 'info', ...(action.detector && { wire }) };
+}
+
+/**
+ * Plays a Dual Cut (on a draft; the move must be legal): the cards it names turn facedown (the
+ * character card for the Double Detector, the Equipment cards for the others and the X or Y Ray,
+ * each logged), then either the cut resolves at once or the teammate's answer is pending
+ * (`state.pending`).
+ */
+export function resolveDualCut(state: GameState, seat: SeatId, move: DualCutMove): void {
+  const { detector, ray } = move;
+  if (detector === 'double') state.characters[seat]!.used = true;
+  else if (detector) {
+    markCardUsed(state, seat, DETECTOR_CARDS[detector]);
+    state.equipmentLog.push({ card: DETECTOR_CARDS[detector], seat });
+  }
+  if (ray) {
+    markCardUsed(state, seat, 'x-or-y-ray');
+    state.equipmentLog.push({ card: 'x-or-y-ray', seat });
+  }
+  const pointed = pointedWires(state, move);
+  const named: Named = {
+    ...(detector && { detector }),
+    ...(move.second && { second: move.second }),
+    ...(move.third && { third: move.third }),
+    values: [move.value, ...(ray ? [ray.value] : [])] as NamedValue[],
+    owns: [move.own, ...(ray ? [ray.own] : [])],
+  };
+  const action = actionOf(state, seat, pointed, named);
+  const actual = pointed.map((id) => valueOf(slotAt(state, id)!.slot));
+  const matching = pointed.filter((_, i) => named.values.includes(actual[i] as NamedValue));
+  if (matching.length === 1) return cutWire(state, action, named, matching[0]!);
+  const ask = (prompt: 'choose-cut' | 'choose-info') => {
     state.pending = {
+      kind: 'detector',
       seat: parseWireId(move.target)!.seat,
       by: seat,
-      wires,
-      value,
+      detector: detector!,
+      wires: pointed,
+      value: named.values[0]!,
+      ...(named.values[1] !== undefined && { ray: named.values[1], rayOwn: named.owns[1]! }),
       prompt,
       own: move.own,
+      ...(named.second && { second: named.second }),
+      ...(named.third && { third: named.third }),
     };
   };
-  const matching = wires.filter((_, i) => actual[i] === value);
-  if (matching.length === 2) return pending('choose-cut');
-  if (matching.length === 1) return cutWire(state, action, matching[0]!, move.own);
-  const notRed = wires.filter((_, i) => actual[i] !== 'red');
-  if (notRed.length === 0) {
+  if (matching.length > 1) return ask('choose-cut');
+  if (actual.every((value) => value === 'red')) {
+    if (state.stabilized) {
+      state.lastAction = { ...action, result: 'red-stabilized' };
+      return;
+    }
     state.lastAction = { ...action, result: 'red-wire' };
     endMission(state, 'red-wire');
     return;
   }
-  if (state.dial + 1 >= SKULL) {
+  if (!state.stabilized && state.dial + 1 >= SKULL) {
     state.dial += 1;
     state.lastAction = { ...action, result: 'detonator' };
     endMission(state, 'detonator');
     return;
   }
-  // With exactly one red wire the teammate is asked too, the red one refused (`checkAnswer`).
-  pending('choose-info');
+  // With 2 or more wires the teammate is asked, a red one refused (`checkAnswer`).
+  if (pointed.length > 1) return ask('choose-info');
+  infoOn(state, action, pointed[0]!);
 }
 
 /** Plays the teammate's answer (on a draft; it must be legal). The turn passes in `moves.ts`. */
 export function answer(state: GameState, move: AnswerMove): void {
-  const pending = state.pending!;
+  const pending = state.pending as StatePendingDetector;
   state.pending = null;
-  const action = detectorAction(pending.by, pending.wires, pending.value);
-  if (move.type === 'choose-cut') cutWire(state, action, move.wire, pending.own);
+  const named: Named = {
+    detector: pending.detector,
+    ...(pending.second && { second: pending.second }),
+    ...(pending.third && { third: pending.third }),
+    values: [pending.value, ...(pending.ray !== undefined ? [pending.ray] : [])],
+    owns: [pending.own, ...(pending.rayOwn ? [pending.rayOwn] : [])],
+  };
+  const action = actionOf(state, pending.by, pending.wires, named);
+  if (move.type === 'choose-cut') cutWire(state, action, named, move.wire);
   else infoOn(state, action, move.wire);
 }

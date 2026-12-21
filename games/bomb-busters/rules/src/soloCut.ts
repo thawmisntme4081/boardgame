@@ -2,6 +2,7 @@
 // hand (both stands), they cut them all on their own. Settled with the user: a Solo Cut cuts
 // every remaining wire of the value, 2 or 4, never 2 of 4 (Q9); for yellow, the player holds
 // every remaining yellow wire, whether 1, 2 or 3 (Q10). "Red" may not be named (Q7).
+import { cutWires } from './equipment';
 import { checkActionTurn, heldOf, uncutElsewhere } from './hand';
 import { fail, ok, type Board, type Check, type GameState, type SeatId } from './types';
 import { isNamedValue, type NamedValue, type PlayValue } from './wires';
@@ -30,7 +31,7 @@ export function checkSoloCut(board: Board, seat: SeatId, move: SoloCutMove): Che
 /** Cuts every wire of the value in the hand (on a draft; the move must be legal). */
 export function soloCut(state: GameState, seat: SeatId, move: SoloCutMove): void {
   const value = move.value as NamedValue;
-  const wires = heldOf(state, seat, value);
-  for (const { slot } of wires) slot.status = 'cut';
-  state.lastAction = { type: 'solo-cut', seat, value, wires: wires.map(({ id }) => id) };
+  const wires = heldOf(state, seat, value).map(({ id }) => id);
+  cutWires(state, wires);
+  state.lastAction = { type: 'solo-cut', seat, value, wires };
 }

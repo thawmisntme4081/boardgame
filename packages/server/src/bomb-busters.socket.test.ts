@@ -154,13 +154,17 @@ const TABLE_KEYS = [
   'characters',
   'dial',
   'ended',
+  'equipment',
+  'equipmentLog',
   'inPlay',
+  'labels',
   'lastAction',
   'markers',
   'mission',
   'pending',
   'phase',
   'seats',
+  'stabilized',
   'stands',
   'turn',
   'validated',
@@ -171,8 +175,8 @@ const WAITING_KEYS = ['mission', 'phase', 'players', 'seated', 'you'];
 /**
  * Nothing secret reached these clients: no seed, RNG state or set-aside field anywhere, every
  * view only the fields of a view, and every wire's face shown only when the client may see it
- * (its own, or cut or revealed). `game` is the server's state of the same match (faces never
- * move, so it checks the older views too).
+ * (its own, or cut or revealed). `game` is the server's state of the same match (faces move only
+ * with the Walkie-Talkies, so it checks the older views too; after a swap, pass the latest views).
  */
 function expectNoLeaks(seats: Seat[], game: GameState) {
   const numbers = [SEED, game.rngState].map((n) => new RegExp(`[:,[]${n}[,\\]}]`));
@@ -199,6 +203,20 @@ function expectNoLeaks(seats: Seat[], game: GameState) {
       if (view.pending) {
         expect(view.pending).not.toHaveProperty('own');
         expect(view.pending.prompt !== undefined).toBe(view.pending.seat === s.seat);
+        // A Walkie-Talkies offer: who swaps with whom and the offered wire's place, never a face.
+        if (view.pending.kind === 'swap') {
+          const keys = ['by', 'give', 'kind', 'seat', ...(view.pending.prompt ? ['prompt'] : [])];
+          expect(Object.keys(view.pending).sort()).toEqual(keys.sort());
+        }
+      }
+      // A swap is logged by places only.
+      for (const entry of view.equipmentLog) {
+        if (entry.card === 'walkie-talkies') {
+          expect(Object.keys(entry).sort()).toEqual(['card', 'gave', 'got', 'seat', 'with']);
+          for (const side of [entry.gave, entry.got]) {
+            expect(Object.keys(side).sort()).toEqual(['from', 'to']);
+          }
+        }
       }
       for (const seat of view.seats) {
         for (const wire of (view.stands[seat] ?? []).flat()) {
@@ -525,5 +543,131 @@ describe('Bomb Busters Double Detector over sockets', () => {
       }),
     ).toEqual({ ok: true });
     expect(dealt(room.game).stands.p3![0]![0]!.status).toBe('uncut');
+  });
+});
+
+describe('Bomb Busters Equipment over sockets', () => {
+  const slot = (face: string) => ({ face, status: 'uncut', info: null });
+  const card = (id: string) => ({ id, unlocked: true, used: false, usedBy: null });
+
+  it('plays cards from seats that are not on turn, asks the swap alone, and leaks nothing', async () => {
+    const server = await startTestServer(new RoomManager({ seed: () => SEED }), {
+      e2eHooks: true,
+    });
+    servers.push(server);
+    const { seats, code, matchId } = await table(server, 3, 'm8');
+    const room = server.rooms.get(code)! as unknown as Room<BombBustersState>;
+    const [p1, p2, p3] = seats as [Seat, Seat, Seat];
+
+    const res = await fetch(`${server.url}/__e2e/rooms/${code}/game`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phase: 'playing',
+        turn: 'p1',
+        stands: {
+          p1: [[slot('5'), slot('9')]],
+          p2: [[slot('4'), slot('6')]],
+          p3: [[slot('7'), slot('8')]],
+        },
+        markers: [],
+        inPlay: { blue: [4, 5, 6, 7, 8, 9], red: 0, yellow: 0 },
+        validated: [],
+        dial: dialStart(3) + 1,
+        lastAction: null,
+        ended: null,
+        setAside: [],
+        pending: null,
+        stabilized: false,
+        labels: [],
+        equipmentLog: [],
+        equipment: [card('walkie-talkies'), card('general-radar'), card('rewinder')],
+      }),
+    });
+    expect(res.ok).toBe(true);
+    await synced(seats, room);
+    const latestOnly = () => seats.map((s) => ({ ...s, views: s.views.slice(-1) }));
+
+    // p3, not on turn, asks the General Radar: everyone sees the answers per seat, no wire.
+    const radar = { type: 'use-equipment', card: 'general-radar', params: { value: 6 } };
+    expect(await move(p3, matchId, radar)).toEqual({ ok: true });
+    await synced(seats, room);
+    for (const s of seats) {
+      expect(latest(s).equipmentLog).toEqual([
+        {
+          card: 'general-radar',
+          seat: 'p3',
+          value: 6,
+          answers: { p1: [false], p2: [true], p3: [false] },
+        },
+      ]);
+      expect(latest(s).equipment.find((c) => c.id === 'general-radar')).toMatchObject({
+        used: true,
+        usedBy: 'p3',
+      });
+      expect(latest(s).turn).toBe('p1');
+    }
+    expectNoLeaks(latestOnly(), dealt(room.game));
+    // A second use of the same card is refused, with the card's reason.
+    expect(await move(p2, matchId, radar)).toMatchObject({ ok: false, error: 'equipment-used' });
+
+    // p2 offers the Walkie-Talkies to p1: only p1 is asked, and everyone else waits.
+    const walkie = {
+      type: 'use-equipment',
+      card: 'walkie-talkies',
+      params: { give: 'p2:1:1', with: 'p1' },
+    };
+    expect(await move(p2, matchId, walkie)).toEqual({ ok: true });
+    await synced(seats, room);
+    for (const s of seats) {
+      const pending = latest(s).pending;
+      expect(pending, s.seat).toMatchObject({ kind: 'swap', seat: 'p1', by: 'p2', give: 'p2:1:1' });
+      expect(pending?.prompt, s.seat).toBe(s.seat === 'p1' ? 'choose-swap' : undefined);
+    }
+    expect(latest(p3).stands.p2![0]!.map((w) => w.face)).toEqual([null, null]);
+    expectNoLeaks(latestOnly(), dealt(room.game));
+    const refused = { ok: false, error: 'answer-first' };
+    expect(
+      await move(p3, matchId, { type: 'use-equipment', card: 'rewinder', params: {} }),
+    ).toMatchObject(refused);
+    expect(await move(p2, matchId, { type: 'choose-swap', wire: 'p2:1:2' })).toMatchObject(refused);
+    expect(await move(p1, matchId, { type: 'reveal-red' })).toMatchObject(refused);
+    expect(await move(p1, matchId, { type: 'choose-swap', wire: 'p2:1:2' })).toMatchObject({
+      ok: false,
+    });
+
+    // p1 gives back its 5: the 4 goes to p1's stand, sorted, and the 5 to p2's.
+    expect(await move(p1, matchId, { type: 'choose-swap', wire: 'p1:1:1' })).toEqual({ ok: true });
+    await synced(seats, room);
+    const game = dealt(room.game);
+    expect(game.pending).toBeNull();
+    expect(game.stands.p1![0]!.map((w) => w.face)).toEqual(['4', '9']);
+    expect(game.stands.p2![0]!.map((w) => w.face)).toEqual(['5', '6']);
+    expect(game.turn).toBe('p1');
+    for (const s of seats) {
+      expect(latest(s).pending).toBeNull();
+      expect(latest(s).equipmentLog.at(-1)).toEqual({
+        card: 'walkie-talkies',
+        seat: 'p2',
+        with: 'p1',
+        gave: { from: 'p2:1:1', to: 'p1:1:1' },
+        got: { from: 'p1:1:1', to: 'p2:1:1' },
+      });
+    }
+    expect(latest(p1).stands.p1![0]!.map((w) => w.face)).toEqual(['4', '9']);
+    expect(latest(p2).stands.p2![0]!.map((w) => w.face)).toEqual(['5', '6']);
+    expect(latest(p3).stands.p1![0]!.map((w) => w.face)).toEqual([null, null]);
+    expectNoLeaks(latestOnly(), game);
+
+    // The Rewinder, from the seat that is not on turn, once the answer is given.
+    expect(
+      await move(p3, matchId, { type: 'use-equipment', card: 'rewinder', params: {} }),
+    ).toEqual({ ok: true });
+    await synced(seats, room);
+    expect(dealt(room.game).dial).toBe(dialStart(3));
+    // A used card stays used, whoever asks.
+    expect(
+      await move(p1, matchId, { type: 'use-equipment', card: 'rewinder', params: {} }),
+    ).toMatchObject({ ok: false, error: 'equipment-used' });
   });
 });

@@ -7,29 +7,42 @@ import {
   type ChooseInfoMove,
 } from './detector';
 import { checkDualCut, dualCut, type DualCutMove } from './dualCut';
+import { checkUseEquipment, playEquipment, type UseEquipmentMove } from './equipmentUse';
 import { checkPlaceInfo, placeInfo, type PlaceInfoMove } from './info';
 import { checkRevealRed, revealRed, type RevealRedMove } from './revealRed';
 import { checkSoloCut, soloCut, type SoloCutMove } from './soloCut';
 import { afterAction } from './turns';
 import { fail, type Board, type Check, type GameState, type SeatId } from './types';
+import { checkSwapAnswer, swapWires, type ChooseSwapMove } from './walkieTalkies';
 
 export type BombBustersMove =
-  PlaceInfoMove | DualCutMove | SoloCutMove | RevealRedMove | ChooseCutMove | ChooseInfoMove;
+  | PlaceInfoMove
+  | DualCutMove
+  | SoloCutMove
+  | RevealRedMove
+  | ChooseCutMove
+  | ChooseInfoMove
+  | ChooseSwapMove
+  | UseEquipmentMove;
 export type {
   AnswerMove,
   ChooseCutMove,
   ChooseInfoMove,
+  ChooseSwapMove,
   DualCutMove,
   PlaceInfoMove,
   RevealRedMove,
   SoloCutMove,
+  UseEquipmentMove,
 };
 
 /** Whether `seat` may make `move` now. Reads only the `Board`, so a view works as well. */
 export function checkMove(board: Board, seat: SeatId, move: BombBustersMove): Check {
   if (board.phase === 'over') return fail('game-over');
   if (!board.seats.includes(seat)) return fail('not-seated');
-  // A Double Detector waits for the teammate's answer: nothing else may happen (Q12).
+  // A detector or the Walkie-Talkies wait for a teammate's answer: nothing else may happen, no
+  // Equipment either (Q12).
+  if (board.pending?.kind === 'swap') return checkSwapAnswer(board, seat, move);
   if (board.pending) return checkAnswer(board, seat, move);
   switch (move.type) {
     case 'place-info':
@@ -42,7 +55,10 @@ export function checkMove(board: Board, seat: SeatId, move: BombBustersMove): Ch
       return checkRevealRed(board, seat);
     case 'choose-cut':
     case 'choose-info':
+    case 'choose-swap':
       return fail('no-answer-pending');
+    case 'use-equipment':
+      return checkUseEquipment(board, seat, move);
   }
 }
 
@@ -53,6 +69,16 @@ export function applyMove(game: GameState, seat: SeatId, move: BombBustersMove):
   const state = structuredClone(game);
   if (move.type === 'place-info') {
     placeInfo(state, seat, move);
+    return state;
+  }
+  // Equipment is not an action: the turn passes only if the card's effect says so.
+  if (move.type === 'use-equipment') {
+    playEquipment(state, seat, move);
+    return state;
+  }
+  // The Walkie-Talkies' answer: the wires change stands, the turn does not pass.
+  if (move.type === 'choose-swap') {
+    swapWires(state, move);
     return state;
   }
   if (move.type === 'dual-cut') dualCut(state, seat, move);

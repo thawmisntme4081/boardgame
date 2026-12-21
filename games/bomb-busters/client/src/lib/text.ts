@@ -5,6 +5,7 @@ import {
   missionOf,
   parseWireId,
   tileOf,
+  type DetectorKind,
   type Face,
   type MissionId,
   type PlayValue,
@@ -42,6 +43,35 @@ export function wireLabel(view: TableView, presence: SeatPresence | null, id: st
   return (view.stands[place.seat]?.length ?? 0) > 1
     ? t('board.wireOnStand', { name, stand: place.stand, position: place.position })
     : t('board.wire', { name, position: place.position });
+}
+
+/** Wires in a sentence: "Ann, wire 2, Ann, wire 3 and Ann, wire 5". */
+export function wiresLabel(
+  view: TableView,
+  presence: SeatPresence | null,
+  wires: readonly string[],
+): string {
+  const names = wires.map((wire) => wireLabel(view, presence, wire));
+  const last = names.pop();
+  return names.length ? `${names.join(', ')}${t('actions.and')}${last}` : (last ?? '');
+}
+
+/**
+ * The wires a detector pointed at: the stand for the Super Detector ("Ann's stand", "Ann's stand
+ * 2" with two stands), else each wire.
+ */
+export function pointedLabel(
+  view: TableView,
+  presence: SeatPresence | null,
+  detector: DetectorKind | undefined,
+  wires: readonly string[],
+): string {
+  const place = wires[0] ? parseWireId(wires[0]) : null;
+  if (detector !== 'super' || !place) return wiresLabel(view, presence, wires);
+  const name = seatName(presence, place.seat);
+  return (view.stands[place.seat]?.length ?? 0) > 1
+    ? t('last.standN', { name, stand: place.stand })
+    : t('last.stand', { name });
 }
 
 /** A mission's name: "Mission 3 - TRAINING, Day 3", or the development mission's. */

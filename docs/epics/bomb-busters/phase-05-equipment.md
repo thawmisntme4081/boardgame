@@ -1,6 +1,6 @@
 # Bomb Busters 05: Equipment cards
 
-[← Bomb Busters epic](EPIC.md) · [Master plan](../../PLAN.md) · **Status: ⏳ Not started** · Effort: **medium-high**
+[← Bomb Busters epic](EPIC.md) · [Master plan](../../PLAN.md) · **Status: ✅ Done** · Effort: **medium-high**
 
 Needs [Bomb Busters 03](phase-03-board-and-client.md) (and [04](phase-04-double-detector.md) for the cards that combine with the Double Detector). Rules and UI together; the game's moves outside a player's turn. Rules reference: [Equipment cards](../../reference/bomb-busters-rules.md#equipment-cards-pages-4-6).
 
@@ -21,56 +21,50 @@ Each task is about one sitting (**L** = low, **M** = medium effort) and ends wit
 
 **Rules**
 
-- [ ] 1. **M** `equipment.ts`: the 12 cards as data from the user's reading (Q3), with each card's moment (any time, own turn, before a Dual Cut…) and effect kind; the cards put on the board at setup (count = players, chosen per Q2, none when the mission says so, Q18); regroup tasks 3-5 by effect kind.
-- [ ] 2. **M** Unlocking (the first time 2 wires of the card's value are cut; Q21 for values that are not blue), `use-equipment { card, … }` from any seat at the moments its text allows, refused while an answer is pending (Q12), once per card; two players using equipment at the same moment: the first move the server receives wins (as Pandemic's events).
-- [ ] 3. **M** Effects, first third of the card list (by value), with their checks and reason codes.
-- [ ] 4. **M** Effects, second third.
-- [ ] 5. **M** Effects, last third, and the combinations the rulebook names (X or Y Ray with the Double, Triple or Super Detector: two values along with several wires); the views and the leak check for every card that shows something to one player only.
+- [x] 1. **M** `equipment.ts`: the 12 cards as data (value, name, moment, effect kind), the cards put on the board at setup (count = players, drawn at random per Q2, none when the mission says so, Q18), unlocking when 2 blue wires of the value are cut, `use-equipment { card, ... }` from any seat at the moments the card allows, refused while an answer is pending (Q12), once per card, shown facedown; two players using equipment at the same moment: the first move the server receives wins (as Pandemic's events).
+- [x] 2. **M** Tokens: Label ≠ and Label = (the token goes in front of 2 adjacent wires, the rules for yellow and red counting as identical, cut wires allowed), Post-It (an info token on one of your blue wires); the views.
+- [x] 3. **M** Rewinder (dial back 1), Emergency Batteries (1 or 2 used character cards flip faceup, so their Double Detector is usable again), Coffee Mug (skip your turn, choose the next expert, the game continues clockwise from them), General Radar (a number 1-12, each seat answers yes/no per stand, public).
+- [x] 4. **M** Detectors: Triple Detector (3 wires), Super Detector (a teammate's whole stand), X or Y Ray (2 values on 1 wire, both values in your hand, yellow allowed), Stabilizer (flip before a Dual Cut: no dial move on a failure, no explosion on a red wire, the teammate still places the info token), and their combinations with the Double Detector as the texts say; the views and leak check.
+- [x] 5. **M** Walkie-Talkies (each side puts 1 uncut wire facedown in front of the other, the new wire goes to its sorted place, a player with 2 stands puts it in the stand the wire came from, everyone sees where swapped wires come from and go); the views and the leak check.
 
 **Client**
 
-- [ ] 6. **M** The Equipment row on the board (locked, usable with its checkmark, used facedown), the unlock shown when it happens, each card's flow from any seat (targets on the stands, a dialog where a card needs a choice), toasts for the others.
-- [ ] 7. **L** Playwright: a card used outside its user's turn, and a card that changes a Dual Cut.
+- [x] 6. **M** The Equipment row on the board (locked, usable with its checkmark, used facedown), the unlock shown when it happens, each card's flow from any seat (targets on the stands, a dialog where a card needs a choice), toasts for the others.
+- [x] 7. **L** Playwright: a card used outside its user's turn, and a card that changes a Dual Cut.
 
 **Final check**
 
-- [ ] 8. **M** Write the phase's tests and run the full suite: every card legal and illegal, unlocking, one use, out of turn, the combinations, the views; the random player using equipment in the engine kit; then `pnpm test`, `pnpm e2e`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm build` (after your review of the other tasks).
+- [x] 8. **M** Write the phase's tests and run the full suite: every card legal and illegal, unlocking, one use, out of turn, the combinations, the views; the random player using equipment in the engine kit; then `pnpm test`, `pnpm e2e`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm build` (after your review of the other tasks).
 
 ## Checklist
 
-- [ ] Card data matches the user's cards
-- [ ] Every card tested, out of turn included, and refused at the forbidden moments
-- [ ] Combinations tested
-- [ ] Equipment controls on the board, tested
+- [x] Card data matches the user's cards
+- [x] Every card tested, out of turn included, and refused at the forbidden moments
+- [x] Combinations tested
+- [x] Equipment controls on the board, tested
 
 ## Settled with the user (2026-12-21)
 
 - **Q2:** the cards on the board are drawn at random (seeded), as many as players, unless the mission card says otherwise (missions 1 and 2 none; mission 3 redraws 11 and 12; mission 4 on none replaced).
 - **Q21:** every numbered card's value is a blue value 1-12 and unlocks when 2 blue wires of that value are cut (all 12 cards show a number 1-12).
 - **Q12:** while a teammate's answer is pending, nothing else may happen, no Equipment either.
+- **Q24:** False Bottom (no number) only appears from mission 9 on (Surprise boxes): out of scope here, not in the data; the deck is the 12 numbered cards.
+- **Q25:** after Walkie-Talkies, a new wire goes to its sorted place in the stand.
 - **Q3 (read from the user's photo of the cards; text in small print is the "fine print"):**
 
 | Value | Name | Text | Moment |
 | ----- | ---- | ---- | ------ |
 | 1 | Label ≠ | Put the ≠ token in front of 2 adjacent wires of different values. Fine print: the 2 may already be cut; any 2 yellow or any 2 red wires count as identical, so they cannot be "different". | Any time |
-| 2 | Walkie-Talkies | Swap 2 wires: take 1 of your uncut wires and put it facedown in front of a teammate; that teammate does the same to you; each player puts the new wire on their stand. Fine print (partly blurred): a player with 2 stands puts the new wire in the stand the wire came from; any uncut wire can be swapped; everyone sees where the swapped wires come from and go. | Any time |
-| 3 | Triple Detector | During a Dual Cut, state a value (not yellow) and point at 3 wires on a teammate's stand. Works like the Double Detector with 3 wires. | Your turn |
-| 4 | Post-It | Put 1 info token in front of 1 of your blue wires. (Bottom line not visible in the photo.) | ? |
-| 5 | Super Detector | During a Dual Cut, state a value (not yellow) and point at your teammate's whole stand. Works like the Double Detector with ALL wires of the stand. | Your turn |
+| 2 | Walkie-Talkies | Swap 2 wires: take 1 of your uncut wires and put it facedown in front of a teammate; that teammate does the same to you; each player puts the new wire on their stand. Fine print (partly blurred): If a bomb disposal expert has 2 stands, they put the new wire in the stand they took the wire from; any uncut wire can be swapped; everyone sees where swapped wires come from and go. | Any time |
+| 3 | Triple Detector | During a Dual Cut action, you can state a value (not yellow) and point at 3 wires on a teammate's stand. Works like the Double Detector with 3 wires. | Your turn |
+| 4 | Post-It | Put 1 info token in front of 1 of your blue wires. | Any time |
+| 5 | Super Detector | During a Dual Cut action, you can state a value (not yellow) and point at your teammate's whole tile stand. Works like the Double Detector with ALL wires of the stand. | Your turn |
 | 6 | Rewinder | Move the detonator dial back 1 space. | Any time |
 | 7 | Emergency Batteries | Choose 1 or 2 character cards that were already used and flip them faceup; their personal equipment can be used again this mission. | Any time |
 | 8 | General Radar | State a number from 1 to 12. Every expert (you included) says "Yes" if they have 1 or more uncut blue wires of that value on their stand; an expert with 2 stands answers per stand. | Any time |
 | 9 | Stabilizer | Flip it facedown BEFORE a Dual Cut. During that turn: if the action fails the dial does not move; if a red wire is cut the bomb does not explode. Fine print: if you pointed at a wrong wire, your teammate still puts an info token (number or yellow) in front of it. | Start of your turn |
-| 10 | X or Y Ray | During a Dual Cut, state 2 values when pointing at 1 wire (yellow wires included). You must have both values in your hand. | Your turn |
-| 11 | Coffee Mug | Skip your turn ... (text blurred in the photo). | Any time |
+| 10 | X or Y Ray | During a Dual Cut action, you can state 2 values when pointing at 1 wire (yellow wires included). You must have both values in your hand. | Your turn |
+| 11 | Coffee Mug | Skip your turn and choose who the next active bomb disposal expert will be (without consulting teammates). Fine print: the game then continues clockwise from the chosen expert. | Your turn |
 | 12 | Label = | Put the = token in front of 2 of your adjacent wires of the same value. Fine print: the 2 may already be cut; any 2 yellow or 2 red wires count as identical. | Any time |
-| (none) | False Bottom | Take 2 Equipment cards and put them in the game with the others. It may be possible to use them at once, depending on the wire values already cut. "Instant effect". | Instant |
 
-## Open questions
-
-- **Q22. Coffee Mug (11).** The text is blurred in the photo ("Skip your turn ... the next ... teammate will ..."). Please read it out.
-- **Q23. Post-It (4).** The bottom line of the card is cut off: can it be used at any time or only on your turn?
-- **Q24. False Bottom.** It has no number (a yellow square in the corner), so it is a 13th card. Is it part of the base game's 12 cards (and can it be drawn at random, which would give 13 to draw from), or only from a Surprise box (then out of scope, phase 08+)? Its "Take 2 Equipment cards" would need the 12 cards' deck.
-- **Q25. Walkie-Talkies (2).** Please read out the blurred fine print. The question that remains: after the swap, does the new wire go to its sorted place or into the empty position of the wire given away?
-
-**Done when:** every Equipment card works from the board for any player at the moments its text allows, and every card is tested.
+**Done when:** every Equipment card works from the board for any player at the moments its text allows, and every card is tested. ✅ Verified 2026-12-21: `pnpm test` 2075 passed, Bomb Busters e2e all pass (one unrelated Sky Team iPhone test flaked under load and passed alone), typecheck, lint, format:check and build pass. Rule assumptions not confirmed against a rulebook are listed in the rules reference ("Assumptions (Bomb Busters 05)").

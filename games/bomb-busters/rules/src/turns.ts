@@ -23,7 +23,7 @@ export function canAct(board: Board, seat: SeatId): boolean {
 }
 
 /** Whether `seat` takes a turn now: it has wires and an allowed action. */
-const plays = (board: Board, seat: SeatId) => hasWires(board, seat) && canAct(board, seat);
+export const plays = (board: Board, seat: SeatId) => hasWires(board, seat) && canAct(board, seat);
 
 /**
  * The seat that plays from `first` on, clockwise (`first` itself included), or `null` when no
@@ -49,6 +49,8 @@ export function beginPlay(state: GameState): GameState {
  * plays again only when nobody else can.
  */
 export function afterAction(state: GameState): void {
+  // The Stabilizer's effect ends with the turn.
+  state.stabilized = false;
   for (const value of state.inPlay.blue) {
     if (!state.validated.includes(value) && cutCount(state, value) === BLUE_COPIES) {
       state.validated.push(value);
@@ -67,4 +69,14 @@ export function afterAction(state: GameState): void {
     playingFrom(state, next) ??
     clockwiseFrom(state.seats, next).find((seat) => hasWires(state, seat)) ??
     next;
+}
+
+/**
+ * The active player skips their turn and `next` plays instead (Coffee Mug; on a draft): the turns
+ * then go on clockwise from `next` as after any action. No Validation or success check is needed
+ * (nothing was cut). A Stabilizer flipped this turn lapses with it.
+ */
+export function skipTurnTo(state: GameState, next: SeatId): void {
+  state.stabilized = false;
+  state.turn = next;
 }

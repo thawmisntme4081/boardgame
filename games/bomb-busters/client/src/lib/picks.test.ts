@@ -45,6 +45,10 @@ const state: GameState = {
   ended: null,
   characters: charactersFor(['p1', 'p2', 'p3'], 'p1'),
   pending: null,
+  stabilized: false,
+  equipment: [],
+  labels: [],
+  equipmentLog: [],
   setAside: [],
   rngState: 1,
 };
@@ -152,8 +156,10 @@ describe('picks with the Double Detector', () => {
     expect(detectorReady(view('p1', { phase: 'info' }), 'p1')).toBe(false);
     const pending = view('p1', {
       pending: {
+        kind: 'detector',
         seat: 'p3',
         by: 'p1',
+        detector: 'double',
         wires: ['p3:1:1', 'p3:1:2'],
         value: 1,
         prompt: 'choose-cut',

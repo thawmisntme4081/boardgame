@@ -1,5 +1,6 @@
 // The game's state and constants. State is plain JSON (it is saved and replayed), and the rules
 // in the other files are pure functions over it.
+import type { BoardEquipment, EquipmentLogEntry, LabelToken } from './equipment';
 import type { MissionId } from './missions';
 import type { Face, NamedValue } from './wires';
 
@@ -93,32 +94,84 @@ export interface Character {
 }
 
 /**
- * What the teammate is asked after a Double Detector: `choose-cut` when both wires match (they
- * choose the one to cut), `choose-info` when neither does and not both are red (they choose the
- * one that gets the Info token; with exactly one red wire, only the other one may be chosen, yet
- * the teammate is still asked so the prompt says nothing about a red wire).
+ * The detectors that point at several wires of one teammate in a Dual Cut: the Double Detector
+ * (character card, 2 wires), the Triple Detector (Equipment 3, 3 wires) and the Super Detector
+ * (Equipment 5, every uncut wire of one stand).
  */
-export type AnswerPrompt = 'choose-cut' | 'choose-info';
+export type DetectorKind = 'double' | 'triple' | 'super';
 
-/** A Double Detector waiting for the teammate's answer, as a view shows it. */
-export interface PendingAnswer {
-  /** The teammate who answers: the owner of both wires. */
+/**
+ * What the teammate is asked after a detector: `choose-cut` when 2 or more of the wires pointed at
+ * match (they choose the one to cut, among the matching ones), `choose-info` when none does and
+ * not all are red (they choose the one that gets the Info token, never a red one; the teammate is
+ * asked even when a single wire is not red, so the prompt says nothing about a red wire).
+ */
+export type DetectorPrompt = 'choose-cut' | 'choose-info';
+
+/**
+ * What a teammate is asked: a detector's `choose-cut` / `choose-info`, or `choose-swap` (the
+ * Walkie-Talkies: the uncut wire they give back).
+ */
+export type AnswerPrompt = DetectorPrompt | 'choose-swap';
+
+/** A detector waiting for the teammate's answer, as a view shows it. */
+export interface PendingDetector {
+  kind: 'detector';
+  /** The teammate who answers: the owner of every wire pointed at. */
   seat: SeatId;
-  /** The active player, who used the Double Detector. */
+  /** The active player, who used the detector. */
   by: SeatId;
-  /** The two wires pointed at, as the move named them. */
-  wires: [WireId, WireId];
+  detector: DetectorKind;
+  /** The wires pointed at (2 or more), in stand order for the Super Detector. */
+  wires: WireId[];
   value: NamedValue;
+  /** The second value named with the X or Y Ray, if it was used. */
+  ray?: NamedValue;
   /** Why there is a choice: only in the answering teammate's view (and the state). */
-  prompt?: AnswerPrompt;
+  prompt?: DetectorPrompt;
+}
+
+/**
+ * The Walkie-Talkies waiting for the teammate's wire, as a view shows it (public, but for
+ * `prompt`): who offered, from where, and who is asked; never the offered wire's value.
+ */
+export interface PendingSwap {
+  kind: 'swap';
+  /** The teammate asked to give one of their uncut wires back. */
+  seat: SeatId;
+  /** The player who used the card. */
+  by: SeatId;
+  /** The place of the wire `by` put facedown in front of `seat` (still on `by`'s stand). */
+  give: WireId;
+  /** Only in the asked teammate's view (and the state). */
+  prompt?: 'choose-swap';
+}
+
+/**
+ * A teammate's answer that blocks everything else (Q12): a detector's, or the Walkie-Talkies'.
+ * `seat` answers, `by` caused it.
+ */
+export type PendingAnswer = PendingDetector | PendingSwap;
+
+/** A pending detector on the server. */
+export interface StatePendingDetector extends PendingDetector {
+  prompt: DetectorPrompt;
+  /** The active player's own wire of `value`, cut if the answer cuts a wire of it (never in a view). */
+  own: WireId;
+  /** With the X or Y Ray: the active player's own wire of `ray` (never in a view). */
+  rayOwn?: WireId;
+  /** Used to write the last action once answered: the move's other wires pointed at. */
+  second?: WireId;
+  third?: WireId;
+}
+
+/** A pending Walkie-Talkies swap on the server. */
+export interface StatePendingSwap extends PendingSwap {
+  prompt: 'choose-swap';
 }
 
 /** A pending answer on the server. */
-export interface StatePendingAnswer extends PendingAnswer {
-  prompt: AnswerPrompt;
-  /** The active player's own wire, cut if the answer is a cut (never in a view). */
-  own: WireId;
-}
+export type StatePendingAnswer = StatePendingDetector | StatePendingSwap;
 
 /** The last action, as every player saw it at the table. */
 export type LastAction =
@@ -129,19 +182,30 @@ export type LastAction =
       target: WireId;
       value: NamedValue;
       /**
-       * `cut`: right, both wires cut; `info`: wrong, the dial moved and an Info token was placed;
-       * `red-wire`: a red wire, the bomb exploded; `detonator`: wrong and the dial reached the
-       * skull (no token).
+       * `cut`: right, both wires cut; `info`: wrong, the dial moved (not with the Stabilizer) and
+       * an Info token was placed; `red-wire`: a red wire, the bomb exploded; `detonator`: wrong and
+       * the dial reached the skull (no token); `red-stabilized`: wrong on red wires only with the
+       * Stabilizer on, so no explosion, no dial move and no token (red has no Info token).
        */
-      result: 'cut' | 'info' | 'red-wire' | 'detonator';
+      result: 'cut' | 'info' | 'red-wire' | 'detonator' | 'red-stabilized';
       /** The active player's own wire that was cut: only on success (Q16). */
       own?: WireId;
-      /** With the Double Detector: `target` and `second` are the two wires pointed at. */
-      detector?: 'double';
-      second?: WireId;
       /**
-       * With the Double Detector, the wire cut (`cut`) or given the Info token (`info`); nothing
-       * is said about the other one.
+       * With a detector: `target` and `second` (and `third` for the Triple Detector) are the wires
+       * the move named; `pointed` lists every wire pointed at (for the Super Detector, every
+       * uncut wire of the stand, `target` being the first).
+       */
+      detector?: DetectorKind;
+      second?: WireId;
+      third?: WireId;
+      pointed?: WireId[];
+      /** With the X or Y Ray: the second value named (`value` is the first). */
+      ray?: NamedValue;
+      /** The Stabilizer was on for this Dual Cut. */
+      stabilized?: true;
+      /**
+       * With a detector, the wire cut (`cut`) or given the Info token (`info`); nothing is said
+       * about the others.
        */
       wire?: WireId;
     }
@@ -178,8 +242,22 @@ export interface Board {
   ended: { won: boolean; reason: EndReason } | null;
   /** Each seat's character card. */
   characters: PerSeat<Character>;
-  /** A Double Detector waiting for the teammate's answer: nothing else may happen (Q12). */
+  /**
+   * A detector or the Walkie-Talkies waiting for a teammate's answer: nothing else may happen
+   * (Q12).
+   */
   pending: PendingAnswer | null;
+  /**
+   * The Stabilizer was flipped this turn (by the turn's seat, before its action): a failed Dual
+   * Cut moves no dial and a red wire does not explode. It ends with the turn.
+   */
+  stabilized: boolean;
+  /** The Equipment cards on the board, by value; none on missions 1 and 2 (`equipment.ts`). */
+  equipment: BoardEquipment[];
+  /** The ≠ and = tokens on the stands (Label cards), in the order put. */
+  labels: LabelToken[];
+  /** What the Equipment cards did, in order (the log only grows). */
+  equipmentLog: EquipmentLogEntry[];
 }
 
 /** The whole game (only the server holds it). */

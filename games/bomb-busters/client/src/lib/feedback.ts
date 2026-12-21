@@ -1,9 +1,9 @@
 // What just changed on the table, for the board's short effects (Bomb Busters 03, task 8): the
 // needle's move, the wires just cut, the target of a failed cut, the Info tokens just placed, the
-// explosion and the success. It comes only from a change between two views of the same mission
-// seen while connected: never on the first view, a new mission, or the view a reconnect brings
-// (so a finished mission does not explode again). The effects only show it; nothing here
-// decides a rule.
+// Equipment cards just unlocked, the explosion and the success. It comes only from a change
+// between two views of the same mission seen while connected: never on the first view, a new
+// mission, or the view a reconnect brings (so a finished mission does not explode again). The
+// effects only show it; nothing here decides a rule.
 import { wiresOf, type BombBustersView, type TableView } from '@bomb-busters/rules';
 import type { Connection } from '@platform/ui/game';
 import { createContext, useContext, useState } from 'react';
@@ -19,6 +19,8 @@ export interface Feedback {
   failed: string | null;
   /** The wires whose Info token was just placed. */
   tokens: ReadonlySet<string>;
+  /** The Equipment cards just unlocked (by id). */
+  unlocked: ReadonlySet<string>;
   /** The mission just ended: exploded or defused. */
   end: 'boom' | 'success' | null;
 }
@@ -54,15 +56,26 @@ export function changeOf(before: BombBustersView, view: BombBustersView): Change
   const dial = view.dial > before.dial;
   const ended = !before.ended && view.ended;
   const action = view.lastAction;
-  // A failed Dual Cut always moves the needle (or ends the mission): that tells it from an
-  // older, identical last action. A Double Detector's failure marks the wire given the token.
+  // A failed Dual Cut moves the needle (or ends the mission): that tells it from an older,
+  // identical last action. Under the Stabilizer the needle stays: a last action that changed
+  // tells it then. A detector's failure marks the wire given the token.
+  const fresh = JSON.stringify(action) !== JSON.stringify(before.lastAction);
   const failed =
-    action?.type === 'dual-cut' && action.result !== 'cut' && (dial || ended)
+    action?.type === 'dual-cut' &&
+    action.result !== 'cut' &&
+    (dial || ended || (!!action.stabilized && fresh))
       ? (action.wire ?? action.target)
       : null;
+  const unlocked = new Set(
+    view.equipment
+      .filter(
+        (card) => card.unlocked && before.equipment.some((b) => b.id === card.id && !b.unlocked),
+      )
+      .map((card) => card.id),
+  );
   const end = ended ? (view.ended?.won ? 'success' : 'boom') : null;
-  if (!dial && !cut.size && !tokens.size && !failed && !end) return null;
-  return { dial, cut, failed, tokens, end };
+  if (!dial && !cut.size && !tokens.size && !failed && !end && !unlocked.size) return null;
+  return { dial, cut, failed, tokens, unlocked, end };
 }
 
 interface Seen {
