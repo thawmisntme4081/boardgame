@@ -1,4 +1,5 @@
 // Helpers for the tests: hand-built missions from lists of faces.
+import { charactersFor } from './setup';
 import { clockwiseFrom, dialStart, type GameState, type SeatId, type StateSlot } from './types';
 import { tileOf } from './wires';
 
@@ -38,6 +39,8 @@ export function board(hands: Hands, patch: Partial<GameState> = {}): GameState {
     dial: dialStart(seats.length),
     lastAction: null,
     ended: null,
+    characters: charactersFor(seats, seats[0]!),
+    pending: null,
     setAside: [],
     rngState: 1,
     ...patch,

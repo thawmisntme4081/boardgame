@@ -15,6 +15,7 @@ import {
   SEATS,
   clockwiseFrom,
   dialStart,
+  type Character,
   type GameState,
   type Marker,
   type PerSeat,
@@ -90,6 +91,18 @@ export function nextCaptain(seats: readonly SeatId[], last: SeatId): SeatId {
   throw new Error('no seat for the Captain');
 }
 
+/**
+ * The character cards (page 2; product decision 11): the Captain card to the Captain, one of the
+ * others to every other seat. Every base card carries the Double Detector (Q4), so nobody picks.
+ */
+export function charactersFor(seats: readonly SeatId[], captain: SeatId): PerSeat<Character> {
+  const characters: PerSeat<Character> = {};
+  for (const seat of seats) {
+    characters[seat] = { captain: seat === captain, equipment: 'double-detector', used: false };
+  }
+  return characters;
+}
+
 export interface CreateGameOptions {
   /** The seats taken, in table order (2 to 5). */
   seats: readonly SeatId[];
@@ -163,6 +176,8 @@ export function createGame(options: CreateGameOptions): GameState {
     dial: dialStart(players),
     lastAction: null,
     ended: null,
+    characters: charactersFor(seats, captain),
+    pending: null,
     setAside: [...red.setAside, ...yellow.setAside],
     rngState,
   });

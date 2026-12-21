@@ -13,7 +13,7 @@ import {
 } from '@bomb-busters/rules';
 import { seatInfo, type SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
-import { canPickOwn, canPoint } from '../lib/picks';
+import { canPickOwn, canPoint, pointAt } from '../lib/picks';
 import { noWiresLeft } from '../lib/wires';
 import { faceLabel, seatName, wireLabel } from '../lib/text';
 import {
@@ -28,7 +28,7 @@ import {
   useWidth,
 } from '../lib/tiles';
 import { useBombBusters } from '../store';
-import { PlayerBadge } from './CharacterCard';
+import { DetectorMark, PlayerBadge } from './CharacterCard';
 import { Stand } from './Stand';
 
 /** Tile widths: the smallest a stand shrinks to, the widest with one or two own stands. */
@@ -142,6 +142,8 @@ export function OwnStands({
   const wires = stands.flat();
   const { tile, side } = ownLayout(stands, size.width, size.height);
   const mine = view.turn === you && view.phase !== 'over';
+  // A teammate's Double Detector points at two of the player's wires: they answer.
+  const asked: string[] = view.pending?.seat === you ? view.pending.wires : [];
 
   const pick = (wire: WireView) => {
     if (view.phase === 'info') {
@@ -179,7 +181,10 @@ export function OwnStands({
           stands={stands.length}
           note={t(stands.length > 1 ? 'board.ownNoteStands' : 'board.ownNote')}
         />
-        {noWiresLeft(wires) && <Pill tone="off">{t('board.youNoWires')}</Pill>}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {asked.length > 0 && <Pill tone="pointed">{t('mates.answerYou')}</Pill>}
+          {noWiresLeft(wires) && <Pill tone="off">{t('board.youNoWires')}</Pill>}
+        </div>
       </div>
       {/* The space left under the badge: the tiles are sized to fit it (the stands are drawn
           out of the flow, so their size never feeds back into the space measured). */}
@@ -202,7 +207,11 @@ export function OwnStands({
                 reserveFront
                 width={tile}
                 ringOf={(wire) =>
-                  choices.info === wire.id || choices.own === wire.id ? 'chosen' : null
+                  asked.includes(wire.id)
+                    ? 'pointed'
+                    : choices.info === wire.id || choices.own === wire.id
+                      ? 'chosen'
+                      : null
                 }
                 isEnabled={enabled}
                 onPick={pick}
@@ -254,6 +263,10 @@ function TeammateStands({
 
   const target = choices.target ? parseWireId(choices.target) : null;
   const pointed = target?.seat === seat ? target : null;
+  const two = !!pointed && !!choices.second;
+  // A Double Detector waiting for this teammate's answer: both wires stay pointed at.
+  const asked: string[] = view.pending?.seat === seat ? view.pending.wires : [];
+  const used = view.characters[seat]?.used === true;
   const offline = seatInfo(presence, seat)?.online === false;
   const placing = view.turn === seat && view.phase === 'info';
   const playing = view.turn === seat && view.phase === 'playing';
@@ -267,7 +280,7 @@ function TeammateStands({
       {/* With four or five players the columns are narrow: the counts may wrap to two lines
           next to a status pill, so the row keeps room for them and does not grow. */}
       <div
-        className={`flex items-center justify-between gap-2 ${narrow ? 'min-h-[34px]' : 'min-h-7'}`}
+        className={`flex items-center justify-between gap-2 ${narrow ? 'min-h-8.5' : 'min-h-7'}`}
       >
         <PlayerBadge
           seat={seat}
@@ -278,9 +291,14 @@ function TeammateStands({
           stands={stands.length}
         />
         <div className="flex shrink-0 items-center gap-1.5">
+          {used && <DetectorMark seat={seat} name={name} />}
           {offline && <Pill tone="off">{t('board.offline')}</Pill>}
           {noWiresLeft(wires) && <Pill tone="off">{t('mates.noWires')}</Pill>}
-          {pointed ? (
+          {asked.length > 0 ? (
+            <Pill tone="pointed">{t('mates.answering')}</Pill>
+          ) : two ? (
+            <Pill tone="pointed">{t('mates.pointedAtTwo')}</Pill>
+          ) : pointed ? (
             <Pill tone="pointed">
               {stands.length > 1
                 ? t('mates.pointedAtStand', { stand: pointed.stand, position: pointed.position })
@@ -306,11 +324,23 @@ function TeammateStands({
               wires={stand}
               reserveFront
               width={tile}
-              ringOf={(wire) => (choices.target === wire.id ? 'pointed' : null)}
-              isEnabled={(wire) =>
-                !!you && view.phase === 'playing' && canPoint(view, you, wire.id, choices)
+              ringOf={(wire) =>
+                asked.includes(wire.id) ||
+                (!view.pending && (choices.target === wire.id || choices.second === wire.id))
+                  ? 'pointed'
+                  : null
               }
-              onPick={(wire) => choose('target', choices.target === wire.id ? null : wire.id)}
+              isEnabled={(wire) =>
+                !!you &&
+                view.phase === 'playing' &&
+                !view.pending &&
+                canPoint(view, you, wire.id, choices)
+              }
+              onPick={(wire) => {
+                for (const [field, value] of Object.entries(pointAt(choices, wire.id))) {
+                  choose(field, value ?? null);
+                }
+              }}
               labelOf={(wire) =>
                 t('board.slotLabel', {
                   wire: wireLabel(view, presence, wire.id),

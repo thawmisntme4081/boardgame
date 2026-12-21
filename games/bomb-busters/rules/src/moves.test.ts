@@ -15,7 +15,7 @@ describe('legalMoves', () => {
     const state = board({ p1: [['3', '3', '5.1']], p2: [['3', '4.5']], p3: [['7']] });
     const moves = legalMoves(state, 'p1');
     for (const move of moves) expect(checkMove(state, 'p1', move).ok).toBe(true);
-    const duals = moves.filter((m) => m.type === 'dual-cut');
+    const duals = moves.filter((m) => m.type === 'dual-cut' && !m.detector);
     // Values 3 and yellow, against 3 teammate wires.
     expect(duals).toHaveLength(2 * 3);
     expect(moves.some((m) => m.type === 'reveal-red')).toBe(false);

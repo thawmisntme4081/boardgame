@@ -12,20 +12,21 @@ Package `@bomb-busters/rules`; the engine adapter is imported only as `@bomb-bus
 | --- | --- |
 | `wires.ts` | The 70 tiles as faces (`'7'` blue, `'3.5'` red, `'4.1'` yellow; identical tiles share a face), each with its color, sort key and play value (a number, `'yellow'` or `'red'`); `TILE_TOTALS`, checked when the module loads; `tileOf`, `sortFaces`, `isNamedValue` |
 | `missions.ts` | The mission format (`MissionSetup`: blue numbers used, red and yellow `WireCount` exact or "x out of y" with an optional `pool` of the values the tiles are drawn from, Equipment `none` / `per-player` with the card numbers to replace if drawn (`redraw`, data only until phase 05); `card` (title and subtitle as printed), `twoPlayers`, `inferred` (setup fields the card does not print), `rules`, the success and failure text keys or `null`), `MISSIONS` (the development mission `dev` and the training missions `m1`-`m5`), `setupFor(mission, players)`, `poolOf`, `checkSetup` (each setup fits the box and its pools) |
-| `types.ts` | `SeatId` `p1`-`p5` (table order is clockwise), `DIAL_SECTIONS` and `dialStart`, `Slot` (face, `uncut` / `cut` / `revealed`, Info token), `WireId` (`p2:1:4` = seat, stand, position, from 1; never the tile), `Marker`, `InPlay`, `LastAction`, `Board` (what the state and a view share), `GameState`, `WaitingState`, `slotAt`, `wiresOf` |
+| `types.ts` | `SeatId` `p1`-`p5` (table order is clockwise), `DIAL_SECTIONS` and `dialStart`, `Slot` (face, `uncut` / `cut` / `revealed`, Info token), `WireId` (`p2:1:4` = seat, stand, position, from 1; never the tile), `Marker`, `InPlay`, `Character` (the Captain's card or not, its `equipment` `double-detector`, `used`), `PendingAnswer` (a Double Detector waiting for the teammate: `seat` who answers, `by`, the two `wires`, `value`, `prompt` `choose-cut` / `choose-info` only in the teammate's view; the state's `StatePendingAnswer` adds `own`), `LastAction` (a Double Detector's Dual Cut adds `detector: 'double'`, `second` and `wire`, the wire cut or given the token), `Board` (what the state and a view share, with `characters` and `pending`), `GameState`, `WaitingState`, `slotAt`, `wiresOf` |
 | `hand.ts` | A hand (both stands), `heldOf`, `namedValuesIn`, the public counts (`cutCount`, `inPlayCount`, `uncutElsewhere`), `checkActionTurn`, `endMission` |
-| `setup.ts` | `createGame({ seats, mission, seed, captain? })`: the Captain (seeded draw unless given; `nextCaptain(seats, last)` gives a later mission's: the first seated seat after the last Captain, going round), the stands per player count, red and yellow drawn (from the mission's pool, if any) with their markers, "x out of y" with the set-aside tiles, the deal (every first stand from the Captain clockwise, then every second stand), the sorting, the dial |
+| `setup.ts` | `createGame({ seats, mission, seed, captain? })`: the Captain (seeded draw unless given; `nextCaptain(seats, last)` gives a later mission's: the first seated seat after the last Captain, going round), the stands per player count, red and yellow drawn (from the mission's pool, if any) with their markers, "x out of y" with the set-aside tiles, the deal (every first stand from the Captain clockwise, then every second stand), the sorting, the dial; `charactersFor(seats, captain)`: the character cards (the Captain card to the Captain, the others by seat, no pick: every base card is a Double Detector) |
 | `info.ts` | The setup Info tokens: `place-info`, from the Captain clockwise, one per player, blue only, skipping players without a blue wire |
-| `dualCut.ts` | `dual-cut { target, value, own }`: success, red wire, Info token, detonator |
+| `dualCut.ts` | `dual-cut { target, value, own, detector?, second? }`: success, red wire, Info token, detonator; with `detector: 'double'` it hands over to `detector.ts` |
+| `detector.ts` | The Double Detector: `checkDoubleDetector` (`detector-used`, `same-wire`, `not-same-teammate`, `bad-detector` for a `second` without the detector or the reverse), `doubleDetector` (one match: cut; both: `choose-cut` pending; neither: `red-wire` if both red, `detector` at the skull, else `choose-info` pending, also with one red wire, whose only legal answer is then the other wire; the dial moves when the token is placed), the answers `choose-cut { wire }` / `choose-info { wire }` (`checkAnswer`: `answer-first`, `wrong-answer`, `not-pointed`, `info-on-red`; `answer`) |
 | `soloCut.ts` | `solo-cut { value }`: every remaining wire of the value in the player's hand, counted from public data |
 | `revealRed.ts` | `reveal-red`: every wire left in hand is red |
 | `turns.ts` | `canAct`, `beginPlay`, `afterAction` (Validation tokens, success, the next turn skipping empty stands and players with no action) |
-| `moves.ts` | `BombBustersMove`, `checkMove` / `applyMove`, `canActInView` |
-| `legal.ts` | `legalMoves(board, seat)` on a state or a view (one own wire listed per value in a Dual Cut) |
-| `views.ts` | `viewFor(state, viewer)`: own faces, cut and revealed faces, Info tokens, the board; every face once the mission is over; never the set-aside tiles or the RNG |
+| `moves.ts` | `BombBustersMove`, `checkMove` / `applyMove` (while an answer is pending only the teammate's answer passes; `no-answer-pending` for an answer without one; the turn passes once answered), `canActInView` |
+| `legal.ts` | `legalMoves(board, seat)` on a state or a view (one own wire listed per value in a Dual Cut; the Double Detector's cuts last, one per pair of a teammate's wires and value, while the card is unused; while an answer is pending, the teammate's answers only: two, or one when a `choose-info` pointed at a red wire) |
+| `views.ts` | `viewFor(state, viewer)`: own faces, cut and revealed faces, Info tokens, the board, the character cards; a pending answer with its `prompt` for the answering teammate only and never the active player's `own` wire; every face once the mission is over; never the set-aside tiles or the RNG |
 | `table.ts` | The waiting table until the chosen number of players is seated (as Fantastic Factories); after a mission it keeps `lastCaptain`, so the deal makes the next seat the Captain |
-| `definition.ts` | `bombBusters`: `meta` (`coop`, 2-5 seats, `leave: 'hold'`), `configSchema` (`players`, `mission`), the lobby schema, `moveSchema`, `actors` (the turn seat), `validate` / `apply`, `started`, `outcome` (lost: `red-wire` or `detonator`); `setup` with a played `previous` (Retry or Next mission, a rematch every seated player accepts) deals to whoever is still seated (2 or more) with the Captain moved to the next seat |
-| `random-play.ts` | `agentMove`: plays from its own view (Solo Cut and Reveal Red first, then the likeliest Dual Cut, sometimes a guess); `scripts/random-play.ts` runs N missions |
+| `definition.ts` | `bombBusters`: `meta` (`coop`, 2-5 seats, `leave: 'hold'`), `configSchema` (`players`, `mission`), the lobby schema, `moveSchema`, `actors` (the turn seat; while a Double Detector waits, the teammate as `{ kind: 'prompt', prompt: 'choose-cut' \| 'choose-info' }`), `validate` / `apply`, `started`, `outcome` (lost: `red-wire` or `detonator`); `setup` with a played `previous` (Retry or Next mission, a rematch every seated player accepts) deals to whoever is still seated (2 or more) with the Captain moved to the next seat |
+| `random-play.ts` | `agentMove`: plays from its own view (Solo Cut and Reveal Red first, then the likeliest Dual Cut, sometimes a guess, sometimes its Double Detector on the likeliest pair; a teammate asked to answer picks either legal wire); `scripts/random-play.ts` runs N missions |
 
 A reading made in the code, inside what the user settled: an Info token stays in front of its wire once the wire is cut.
 
@@ -167,7 +168,17 @@ Each player may use the personal equipment on their character card **once per mi
 - **Neither matches:** failure. The dial advances 1 space and the teammate places 1 Info token in front of one of the 2 wires (their choice).
 - **Exactly 1 of the 2 wires is red** (and the cut fails): the bomb does not explode; the teammate shares no details and places the Info token in front of the wire that is not red.
 
-The rulebook describes no other personal equipment; the pictures show "Double Detector" on every character card visible (Q4).
+The rulebook describes no other personal equipment. Settled with the user (2026-12-21):
+
+- **Every base character card is a Double Detector** (so the cards are assigned automatically: the Captain card to the Captain, the others by seat, no pick step). New characters come only from mission 31 on (later boxes, phase 08+).
+- **Both wires red:** the bomb explodes (the protection is only for exactly one red wire).
+- **Naming "yellow":** allowed.
+- **The failure token** shows the real value of the wire it is placed in front of, as for a plain failed Dual Cut.
+- **One wire matches and the other is red:** success, the matching wire is cut, nothing is said about the other.
+- **While a teammate's answer is pending** nothing else may happen (no other move, no Equipment, phase 05).
+- **Exactly one red wire, online:** the teammate is still asked where the Info token goes, with the wire that is not red as the only legal choice, so nobody can tell from whether a prompt appears that a wire was red (a choice of the red wire is refused, `info-on-red`).
+
+Online (Bomb Busters 04): a Double Detector is a `dual-cut` with `detector: 'double'` and `second`, the other wire of the same teammate. When the result is not a plain success by one match and the mission goes on (both wires match, or neither does and not both are red, the dial below the skull), the answer is pending (`pending`; the engine's `actors` names the teammate as a `prompt`), and the turn passes once they answer. While it is pending, everyone sees the two wires pointed at, the value named and who answers; only the teammate sees why there is a choice; the dial of a `choose-info` failure moves when the token is placed. Afterwards everyone sees the result only: the wire cut (`wire`, with the player's own wire) or the wire given the token.
 
 ## End of the game (pages 7-8)
 
@@ -264,9 +275,6 @@ Each question is repeated, with a recommendation, in the phase where it is neede
 | --- | --- | --- |
 | Q2 | Which Equipment cards go on the board (at random? the mission says?). Known from the cards: at random, as many as players, from mission 3 on; on mission 3 only, a drawn card 2 or 12 is replaced (see [Equipment cards](#equipment-cards-pages-4-6)) | 05 |
 | Q3 | The 12 Equipment cards: values, names, full texts, when each may be used | 05 |
-| Q4 | The 5 character cards: is every personal equipment a Double Detector in the base box? | 04 |
-| Q11 | Double Detector: both wires red; naming "yellow"; what the failure token shows | 04 |
-| Q12 | Equipment while a Double Detector answer (or any answer) is pending | 04, 05 |
 | Q18 | The training missions' setup data and special rules (wires, red and yellow counts, "x out of y", 2-player changes, equipment, special rules), given by the user one mission at a time: missions 1-8 given (blue wires and Equipment of 5-8 inferred, not printed); only the data of the later boxes is open | 01, 06 |
 | Q19 | The rules (A), (B), (C) added by the Surprise boxes | 08 |
 | Q20 | The Surprise boxes: their ranges and contents | 08 |

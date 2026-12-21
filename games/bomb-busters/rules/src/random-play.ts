@@ -2,6 +2,8 @@
 // the full state): a Solo Cut or Reveal Your Red Wires when allowed, else the Dual Cut its view
 // makes most likely (Info tokens, and the range between the known wires around a hidden one on
 // a sorted stand), and now and then a plain guess, so games reach success and both failures.
+// Now and then it uses its Double Detector on the likeliest pair, and a teammate asked to answer
+// one picks either legal wire (never the red one for the Info token).
 import type { NextMove } from '@platform/engine/testing';
 import { inPlayCount, uncutElsewhere } from './hand';
 import { legalMoves } from './legal';
@@ -12,6 +14,8 @@ import { BLUE_VALUES, tileOf, type NamedValue } from './wires';
 
 /** How often the agent guesses instead of playing its best Dual Cut. */
 const GUESS_RATE = 0.1;
+/** How often the agent uses its Double Detector (once per mission) while it still can. */
+const DETECTOR_RATE = 0.25;
 
 const pick = <T>(items: readonly T[], random: () => number): T =>
   items[Math.floor(random() * items.length)] as T;
@@ -69,17 +73,32 @@ function likelihood(view: Board, seat: SeatId, target: string, value: NamedValue
   return total > 0 ? (weights.get(value) ?? 0) / total : 0;
 }
 
-/** The Dual Cut the view makes most likely to succeed (ties broken at random). */
+/**
+ * The Dual Cut the view makes most likely to succeed (ties broken at random); a Double Detector
+ * succeeds when either wire matches. Each wire's likelihood is worked out once per value.
+ */
 function likelyDualCut(
   view: Board,
   seat: SeatId,
   cuts: readonly DualCutMove[],
   random: () => number,
 ): DualCutMove {
+  const known = new Map<string, number>();
+  const chance = (target: string, value: NamedValue) => {
+    const key = `${target}=${value}`;
+    let score = known.get(key);
+    if (score === undefined) {
+      score = likelihood(view, seat, target, value);
+      known.set(key, score);
+    }
+    return score;
+  };
   let best: DualCutMove[] = [];
   let bestScore = -1;
   for (const cut of cuts) {
-    const score = likelihood(view, seat, cut.target, cut.value as NamedValue);
+    const value = cut.value as NamedValue;
+    const first = chance(cut.target, value);
+    const score = cut.second ? 1 - (1 - first) * (1 - chance(cut.second, value)) : first;
     if (score > bestScore + 1e-9) {
       best = [cut];
       bestScore = score;
@@ -90,13 +109,22 @@ function likelyDualCut(
   return pick(best, random);
 }
 
-/** The next move of a random game: always the seat whose turn it is. */
+/**
+ * The next move of a random game: the seat whose turn it is, or the teammate answering its
+ * Double Detector.
+ */
 export function agentMove(
   table: BombBustersState,
   random: () => number,
 ): NextMove<BombBustersMove> {
   if (table.phase === 'waiting') throw new Error('random play needs every seat taken');
   if (table.phase === 'over') throw new Error('the mission is over');
+  if (table.pending) {
+    const by = table.pending.seat;
+    const answers = legalMoves(gameViewFor(table, by), by);
+    if (answers.length === 0) throw new Error(`no answer for ${by}`);
+    return { by, move: pick(answers, random) };
+  }
   const by = table.turn;
   const view = gameViewFor(table, by);
   const moves = legalMoves(view, by);
@@ -104,7 +132,12 @@ export function agentMove(
   if (view.phase === 'info') return { by, move: pick(moves, random) };
   const sure = moves.filter((move) => move.type === 'solo-cut' || move.type === 'reveal-red');
   if (sure.length > 0) return { by, move: pick(sure, random) };
-  const cuts = moves.filter((move): move is DualCutMove => move.type === 'dual-cut');
+  const all = moves.filter((move): move is DualCutMove => move.type === 'dual-cut');
+  const doubles = all.filter((move) => move.detector === 'double');
+  const cuts = all.filter((move) => move.detector === undefined);
+  if (doubles.length > 0 && random() < DETECTOR_RATE) {
+    return { by, move: likelyDualCut(view, by, doubles, random) };
+  }
   if (cuts.length === 0) return { by, move: pick(moves, random) };
   if (random() < GUESS_RATE) return { by, move: pick(cuts, random) };
   return { by, move: likelyDualCut(view, by, cuts, random) };

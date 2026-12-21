@@ -151,12 +151,14 @@ async function table(server: Server, players = 5, mission = 'm8') {
 
 const TABLE_KEYS = [
   'captain',
+  'characters',
   'dial',
   'ended',
   'inPlay',
   'lastAction',
   'markers',
   'mission',
+  'pending',
   'phase',
   'seats',
   'stands',
@@ -193,6 +195,11 @@ function expectNoLeaks(seats: Seat[], game: GameState) {
       const last = view.lastAction;
       if (last?.type === 'dual-cut' && last.result !== 'cut')
         expect(last).not.toHaveProperty('own');
+      // A pending Double Detector: why there is a choice only for the teammate, never an own wire.
+      if (view.pending) {
+        expect(view.pending).not.toHaveProperty('own');
+        expect(view.pending.prompt !== undefined).toBe(view.pending.seat === s.seat);
+      }
       for (const seat of view.seats) {
         for (const wire of (view.stands[seat] ?? []).flat()) {
           expect(Object.keys(wire).sort()).toEqual(['face', 'id', 'info', 'status']);
@@ -418,5 +425,105 @@ describe('Bomb Busters retry and next mission over sockets', () => {
     }
     expect(cy.views).toEqual([]);
     expectNoLeaks(of([ana, ben], third), dealt(room.game));
+  });
+});
+
+describe('Bomb Busters Double Detector over sockets', () => {
+  const slot = (face: string) => ({ face, status: 'uncut', info: null });
+
+  it('asks a seat that is not on turn, shows the others no reason, and passes the turn after', async () => {
+    const server = await startTestServer(new RoomManager({ seed: () => SEED }), {
+      e2eHooks: true,
+    });
+    servers.push(server);
+    const { seats, code, matchId } = await table(server, 4, 'm8');
+    const room = server.rooms.get(code)! as unknown as Room<BombBustersState>;
+    const [p1, p2, p3, p4] = seats as [Seat, Seat, Seat, Seat];
+
+    // p1 holds a 5; p3 holds two 5s (both wires match); the others hold one wire each.
+    const res = await fetch(`${server.url}/__e2e/rooms/${code}/game`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        phase: 'playing',
+        turn: 'p1',
+        stands: {
+          p1: [[slot('5'), slot('9')]],
+          p2: [[slot('7')]],
+          p3: [[slot('5'), slot('5')]],
+          p4: [[slot('8')]],
+        },
+        markers: [],
+        inPlay: { blue: [5, 7, 8, 9], red: 0, yellow: 0 },
+        validated: [],
+        dial: dialStart(4),
+        lastAction: null,
+        ended: null,
+        setAside: [],
+      }),
+    });
+    expect(res.ok).toBe(true);
+    await synced(seats, room);
+
+    const detect = {
+      type: 'dual-cut',
+      target: 'p3:1:1',
+      value: 5,
+      own: 'p1:1:1',
+      detector: 'double',
+      second: 'p3:1:2',
+    };
+    expect(await move(p1, matchId, detect)).toEqual({ ok: true });
+    await synced(seats, room);
+
+    // Only p3 is asked, and only p3 sees why; nobody sees p1's own wire.
+    for (const s of seats) {
+      const pending = latest(s).pending;
+      expect(pending, s.seat).toMatchObject({ seat: 'p3', by: 'p1', value: 5 });
+      expect(pending).not.toHaveProperty('own');
+      expect(pending?.prompt, s.seat).toBe(s.seat === 'p3' ? 'choose-cut' : undefined);
+      expect(JSON.stringify(s.payloads.at(-1))).not.toContain('"own"');
+    }
+    expect(latest(p2).stands.p3![0]!.map((w) => w.face)).toEqual([null, null]);
+    expect(latest(p3).stands.p3![0]!.map((w) => w.face)).toEqual(['5', '5']);
+
+    // Everyone else is refused with answer-first, the turn's seat included.
+    const refused = { ok: false, error: 'answer-first' };
+    expect(await move(p1, matchId, { type: 'reveal-red' })).toMatchObject(refused);
+    expect(await move(p2, matchId, { type: 'choose-cut', wire: 'p3:1:1' })).toMatchObject(refused);
+    expect(await move(p4, matchId, { type: 'solo-cut', value: 8 })).toMatchObject(refused);
+    // The wrong kind of answer from the right seat.
+    expect(await move(p3, matchId, { type: 'choose-info', wire: 'p3:1:1' })).toMatchObject({
+      ok: false,
+    });
+    expect(dealt(room.game).pending).not.toBeNull();
+
+    // p3 answers, though it is p1's turn: the wire is cut, the turn passes to p2.
+    expect(await move(p3, matchId, { type: 'choose-cut', wire: 'p3:1:2' })).toEqual({ ok: true });
+    await synced(seats, room);
+    const game = dealt(room.game);
+    expect(game.pending).toBeNull();
+    expect(game.turn).toBe('p2');
+    expect(game.stands.p3![0]!.map((w) => w.status)).toEqual(['uncut', 'cut']);
+    expect(game.stands.p1![0]![0]!.status).toBe('cut');
+    for (const s of seats) {
+      expect(latest(s).pending).toBeNull();
+      expect(latest(s).characters.p1!.used).toBe(true);
+    }
+    // Views from before the prepared position no longer match it: check the latest only.
+    expectNoLeaks(
+      seats.map((s) => ({ ...s, views: s.views.slice(-1) })),
+      game,
+    );
+
+    // A second use by p1 is refused later, and a repeated answer is a harmless no-op.
+    expect(
+      await send(p3, 'match:move', {
+        matchId,
+        seq: p3.seq,
+        move: { type: 'choose-cut', wire: 'p3:1:1' },
+      }),
+    ).toEqual({ ok: true });
+    expect(dealt(room.game).stands.p3![0]![0]!.status).toBe('uncut');
   });
 });

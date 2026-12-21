@@ -1,5 +1,9 @@
 import type { BombBustersMove, BombBustersView } from '@bomb-busters/rules';
+import type { SeatPresence } from '@platform/ui/game';
+import { toast } from 'sonner';
 import { create } from 'zustand';
+import { t } from './i18n';
+import { seatName } from './lib/text';
 import { platform } from './platform';
 
 /**
@@ -8,15 +12,25 @@ import { platform } from './platform';
  * and applied only by the server.
  */
 export interface BombBustersStore {
-  /** What the player picked on the board, by field (`target`, `value`, `own`, `info`). */
+  /**
+   * What the player picked on the board, by field (`target`, `value`, `own`, `info`; with the
+   * Double Detector toggled on, `detector` and the `second` wire pointed at).
+   */
   choices: Record<string, string>;
   choose: (field: string, value: string | null) => void;
   /** A move is on its way: the board sends nothing else until the server answered. */
   busy: boolean;
   /** Sends a move through the platform, one at a time; the picks clear once it was accepted. */
   send: (move: BombBustersMove) => Promise<boolean>;
-  /** Follows the platform's view: picks are forgotten when a new mission starts. */
-  onView: (view: BombBustersView, before: BombBustersView | null) => void;
+  /**
+   * Follows the platform's view: picks are forgotten when a new mission starts; a teammate's
+   * Double Detector shows as a toast (asking the teammate whose wires it points at to answer).
+   */
+  onView: (
+    view: BombBustersView,
+    before: BombBustersView | null,
+    presence?: SeatPresence | null,
+  ) => void;
   reset: () => void;
 }
 
@@ -41,7 +55,8 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
       set({ busy: false });
     }
   },
-  onView: (view, before) => {
+  onView: (view, before, presence = null) => {
+    detectorToast(view, before, presence);
     // Another mission (or the first deal), another turn or phase: old picks no longer fit.
     if (
       view.phase === 'waiting' ||
@@ -55,3 +70,23 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
   },
   reset: () => set({ choices: {}, busy: false }),
 }));
+
+/** A toast for a Double Detector someone else just used (the card turned facedown). */
+function detectorToast(
+  view: BombBustersView,
+  before: BombBustersView | null,
+  presence: SeatPresence | null,
+): void {
+  if (view.phase === 'waiting' || !before || before.phase === 'waiting') return;
+  if (before.mission !== view.mission || before.captain !== view.captain) return;
+  for (const seat of view.seats) {
+    if (seat === view.you || before.characters[seat]?.used !== false) continue;
+    if (!view.characters[seat]?.used) continue;
+    const name = seatName(presence, seat);
+    toast.message(
+      view.pending?.by === seat && view.pending.seat === view.you
+        ? t('toast.detectorAsk', { name })
+        : t('toast.detector', { name }),
+    );
+  }
+}

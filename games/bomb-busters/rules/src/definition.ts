@@ -31,9 +31,22 @@ const value = z.union([z.number().int().min(1).max(12), z.enum(['yellow', 'red']
 /** Every move a player may send. */
 export const bombBustersMoveSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('place-info'), wire }),
-  z.object({ type: z.literal('dual-cut'), target: wire, value, own: wire }),
+  z
+    .object({
+      type: z.literal('dual-cut'),
+      target: wire,
+      value,
+      own: wire,
+      // The Double Detector: a second wire of the same teammate, both or neither.
+      detector: z.literal('double').optional(),
+      second: wire.optional(),
+    })
+    .refine((move) => (move.detector === undefined) === (move.second === undefined)),
   z.object({ type: z.literal('solo-cut'), value }),
   z.object({ type: z.literal('reveal-red') }),
+  // The teammate's answer to a Double Detector.
+  z.object({ type: z.literal('choose-cut'), wire }),
+  z.object({ type: z.literal('choose-info'), wire }),
 ]) as unknown as z.ZodType<BombBustersMove>;
 
 const mission = z.enum(MISSION_IDS);
@@ -70,8 +83,14 @@ function check(state: BombBustersState, move: AnyMove, { by }: MoveContext): Res
   return checkMove(state, by, move);
 }
 
-/** Who must act now: the seat placing its setup Info token, then the turn's seat. */
+/**
+ * Who must act now: the seat placing its setup Info token, then the turn's seat; while a Double
+ * Detector waits for the teammate's answer, only that teammate (a seat that is not the turn's).
+ */
 function actors(state: BombBustersState): Actor[] {
+  if (state.phase === 'playing' && state.pending) {
+    return [{ seat: state.pending.seat, kind: 'prompt', prompt: state.pending.prompt }];
+  }
   if (state.phase === 'info' || state.phase === 'playing') {
     return [{ seat: state.turn, kind: 'turn' }];
   }
@@ -93,7 +112,9 @@ export const bombBusters: GameDefinition<
   BombBustersConfig
 > = {
   id: 'bomb-busters',
-  version: 1,
+  // 2: the character cards and the Double Detector's pending answer (Bomb Busters 04). Older
+  // matches are not migrated (Bomb Busters was never deployed), so they are dropped on load.
+  version: 2,
   // A player who leaves frees the seat, not the wires: the mission waits for whoever joins next.
   meta: {
     seats: SEATS,

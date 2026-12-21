@@ -55,10 +55,10 @@ export function changeOf(before: BombBustersView, view: BombBustersView): Change
   const ended = !before.ended && view.ended;
   const action = view.lastAction;
   // A failed Dual Cut always moves the needle (or ends the mission): that tells it from an
-  // older, identical last action.
+  // older, identical last action. A Double Detector's failure marks the wire given the token.
   const failed =
     action?.type === 'dual-cut' && action.result !== 'cut' && (dial || ended)
-      ? action.target
+      ? (action.wire ?? action.target)
       : null;
   const end = ended ? (view.ended?.won ? 'success' : 'boom') : null;
   if (!dial && !cut.size && !tokens.size && !failed && !end) return null;

@@ -5,7 +5,9 @@
 // value (a yellow token for a yellow wire), unless the dial reaches the skull: then the mission
 // ends at once with no token (Q17). Settled with the user: "red" may not be named (Q7); a wire
 // with an Info token may be pointed at (Q8); the player names in the move which of their own
-// wires is cut, used only on success (Q16).
+// wires is cut, used only on success (Q16). With the Double Detector (`detector: 'double'`), a
+// second wire of the same teammate is pointed at too: `detector.ts`.
+import { checkDoubleDetector, doubleDetector } from './detector';
 import { checkActionTurn, endMission, heldOf, valueOf } from './hand';
 import {
   SKULL,
@@ -28,6 +30,10 @@ export interface DualCutMove {
   value: PlayValue;
   /** The player's own wire of that value, cut if the guess is right. */
   own: WireId;
+  /** The Double Detector, once per mission: `second` is the other wire pointed at. */
+  detector?: 'double';
+  /** With the Double Detector: another wire of the same teammate. */
+  second?: WireId;
 }
 
 /** The Dual Cut's own rules, whoever's turn it is (the turn is checked by `checkDualCut`). */
@@ -44,6 +50,8 @@ export function checkDualCutRule(board: Board, seat: SeatId, move: DualCutMove):
   if (own.seat !== seat) return fail('not-your-wire');
   if (own.slot.status !== 'uncut') return fail('already-cut');
   if (valueOf(own.slot) !== move.value) return fail('wrong-own-wire');
+  if (move.detector === 'double') return checkDoubleDetector(board, seat, move);
+  if (move.second !== undefined) return fail('bad-detector');
   return ok;
 }
 
@@ -54,6 +62,10 @@ export function checkDualCut(board: Board, seat: SeatId, move: DualCutMove): Che
 
 /** Plays the cut (on a draft; the move must be legal). The turn passes in `moves.ts`. */
 export function dualCut(state: GameState, seat: SeatId, move: DualCutMove): void {
+  if (move.detector === 'double') {
+    doubleDetector(state, seat, move);
+    return;
+  }
   const value = move.value as NamedValue;
   const target = slotAt(state, move.target)!;
   const actual = valueOf(target.slot);

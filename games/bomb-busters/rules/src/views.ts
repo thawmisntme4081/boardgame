@@ -2,7 +2,12 @@
 // Open: every stand's length and positions, the cut and revealed wires with their faces, every
 // Info token, the markers, the Validation tokens, the dial, the turn and the last action. Hidden:
 // every uncut wire but the viewer's own (all are shown once the mission is over), the tiles set
-// aside by an "x out of y" setup and the RNG. Someone watching sees no hand.
+// aside by an "x out of y" setup and the RNG. Someone watching sees no hand. Every character
+// card and whether it is used are open. While a Double Detector waits for the teammate's answer,
+// everyone sees the two wires pointed at, the value named and who answers; only that teammate
+// sees why there is a choice (`prompt`: both match, or neither does, one red wire leaving a
+// single legal answer), and the active player's own wire is never shown (it is cut only on
+// success, and named then).
 import type { Viewer } from '@platform/engine';
 import type { MissionId } from './missions';
 import {
@@ -10,9 +15,11 @@ import {
   type Board,
   type BombBustersState,
   type GameState,
+  type PendingAnswer,
   type PerSeat,
   type SeatId,
   type Slot,
+  type StatePendingAnswer,
   type WireId,
 } from './types';
 
@@ -68,7 +75,20 @@ export function gameViewFor(state: GameState, viewer: Viewer): TableView {
     dial: state.dial,
     lastAction: state.lastAction,
     ended: state.ended,
+    characters: state.characters,
+    pending: state.pending && pendingFor(state.pending, you),
   });
+}
+
+/** A pending answer as `you` see it: why there is a choice only for the teammate answering. */
+function pendingFor(pending: StatePendingAnswer, you: SeatId | null): PendingAnswer {
+  return {
+    seat: pending.seat,
+    by: pending.by,
+    wires: pending.wires,
+    value: pending.value,
+    ...(you === pending.seat && { prompt: pending.prompt }),
+  };
 }
 
 /** What `viewer` sees of the table, before or during the mission. */

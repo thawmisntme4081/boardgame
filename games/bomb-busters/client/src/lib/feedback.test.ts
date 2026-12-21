@@ -1,6 +1,7 @@
 // What a new view changed on the table (the board's short effects): only from a view that
 // follows another of the same mission.
 import {
+  charactersFor,
   viewFor,
   type BombBustersView,
   type GameState,
@@ -33,6 +34,8 @@ const state: GameState = {
   dial: 2,
   lastAction: null,
   ended: null,
+  characters: charactersFor(['p1', 'p2', 'p3'], 'p1'),
+  pending: null,
   setAside: [],
   rngState: 1,
 };
@@ -120,5 +123,49 @@ describe('changeOf', () => {
     expect(changeOf(over, view({ captain: 'p2' }))).toBeNull();
     expect(changeOf(view({ dial: 3 }), view({ dial: 2 }))).toBeNull();
     expect(changeOf(view(), view({ mission: 'm2' }))).toBeNull();
+  });
+
+  it('marks the wire given the token after a Double Detector failure, not the first one pointed at', () => {
+    const after = view({
+      dial: 3,
+      stands: { ...state.stands, p2: [[slot('1'), { ...slot('2'), info: 2 }]] },
+      lastAction: {
+        type: 'dual-cut',
+        seat: 'p1',
+        target: 'p2:1:1',
+        value: 1,
+        result: 'info',
+        detector: 'double',
+        second: 'p2:1:2',
+        wire: 'p2:1:2',
+      },
+    });
+    const change = changeOf(view(), after);
+    expect(change?.failed).toBe('p2:1:2');
+    expect([...change!.tokens]).toEqual(['p2:1:2']);
+  });
+
+  it('shows the wire cut by a Double Detector with the player`s own wire', () => {
+    const after = view({
+      stands: {
+        ...state.stands,
+        p1: [[slot('1', 'cut'), slot('2')]],
+        p2: [[slot('1'), slot('2', 'cut')]],
+      },
+      lastAction: {
+        type: 'dual-cut',
+        seat: 'p1',
+        target: 'p2:1:1',
+        value: 2,
+        result: 'cut',
+        detector: 'double',
+        second: 'p2:1:2',
+        wire: 'p2:1:2',
+        own: 'p1:1:1',
+      },
+    });
+    const change = changeOf(view(), after);
+    expect([...change!.cut].sort()).toEqual(['p1:1:1', 'p2:1:2']);
+    expect(change?.failed).toBeNull();
   });
 });

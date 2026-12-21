@@ -46,10 +46,31 @@ function lastActionLine(
         wire: wireLabel(view, presence, action.wire),
       });
     case 'dual-cut': {
-      const actual = slotAt(view, action.target)?.slot.info;
+      // With the Double Detector, `wire` is the wire cut or given the token (one of the two).
+      const wire = action.wire ?? action.target;
+      const actual = slotAt(view, wire)?.slot.info;
+      const own = action.own ? wireLabel(view, presence, action.own) : '';
+      if (action.detector === 'double') {
+        const result =
+          action.result === 'cut'
+            ? tr('last.detectorResult.cut', { wire: wireLabel(view, presence, wire), own })
+            : action.result === 'info'
+              ? tr('last.detectorResult.info', {
+                  wire: wireLabel(view, presence, wire),
+                  actual: actual == null ? '?' : valueLabel(actual),
+                })
+              : tr(`last.detectorResult.${action.result}`);
+        return tr('last.detector', {
+          name,
+          first: wireLabel(view, presence, action.target),
+          second: action.second ? wireLabel(view, presence, action.second) : '?',
+          value: valueLabel(action.value),
+          result,
+        });
+      }
       const result =
         action.result === 'cut'
-          ? tr('last.result.cut', { own: action.own ? wireLabel(view, presence, action.own) : '' })
+          ? tr('last.result.cut', { own })
           : action.result === 'info'
             ? tr('last.result.info', { actual: actual == null ? '?' : valueLabel(actual) })
             : tr(`last.result.${action.result}`);

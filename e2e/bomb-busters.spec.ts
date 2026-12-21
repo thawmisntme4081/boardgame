@@ -256,6 +256,116 @@ test('a failed Dual Cut moves the needle and leaves an Info token', async ({
   expect(errors).toEqual([]);
 });
 
+test('a Double Detector where both wires match: the teammate chooses the wire to cut', async ({
+  browser,
+  request,
+}, testInfo) => {
+  const { pages, code, errors } = await seat(browser, deviceOptions(testInfo.project.use));
+  const [ana, ben, cleo] = pages as [Page, Page, Page];
+
+  // Ana holds a 1 and a 2; Ben holds two 1s, so both wires she points at match.
+  await setGame(
+    request,
+    code,
+    position(
+      {
+        p1: [[slot('1'), slot('2')]],
+        p2: [[slot('1'), slot('1')]],
+        p3: [[slot('2')]],
+      },
+      { blue: [1, 2], red: 0 },
+      [],
+    ),
+  );
+  await expect(ana.getByTestId('turn-status')).toHaveText('Your turn');
+  await expect(ana.getByTestId('character-p1')).toBeEnabled();
+
+  await ana.getByTestId('character-p1').click();
+  await ana.getByTestId('wire-p2:1:1').click();
+  await ana.getByTestId('wire-p2:1:2').click();
+  await ana.getByTestId('value-1').click();
+  await expect(ana.getByTestId('dual-cut')).toBeEnabled();
+  await ana.getByTestId('dual-cut').click();
+
+  // Ben is asked; Ana and Cleo wait, and nothing is cut yet.
+  await expect(ben.getByTestId('answer-p2:1:1')).toBeEnabled();
+  await expect(ben.getByTestId('answer-p2:1:2')).toBeEnabled();
+  for (const page of [ana, cleo]) {
+    await expect(page.getByTestId('answer-waiting')).toBeVisible();
+    await expect(page.getByTestId('answer-p2:1:1')).toHaveCount(0);
+  }
+  await expect(ana.getByTestId('wire-p1:1:1')).toHaveAttribute('data-status', 'uncut');
+  // Ana's card lies facedown on the others' boards.
+  await expect(cleo.getByTestId('detector-used-p1')).toBeVisible();
+
+  await ben.getByTestId('answer-p2:1:2').click();
+  for (const page of pages) {
+    await expect(page.getByTestId('wire-p2:1:2')).toHaveAttribute('data-status', 'cut');
+    await expect(page.getByTestId('wire-p2:1:1')).toHaveAttribute('data-status', 'uncut');
+    await expect(page.getByTestId('wire-p1:1:1')).toHaveAttribute('data-status', 'cut');
+    await expect(page.getByTestId('answer-waiting')).toHaveCount(0);
+    await expect(page.getByTestId('mission-end')).toBeHidden();
+  }
+  // The answer ends the action: the turn passes to Ben, and the dial did not move.
+  await expect(ben.getByTestId('turn-status')).toHaveText('Your turn');
+  await expect(ana.getByTestId('turn-status')).toHaveText("Ben's turn");
+  await expect(ana.getByTestId('dial-drawing')).toHaveAttribute('data-section', '3');
+  expect(errors).toEqual([]);
+});
+
+test('a Double Detector with exactly one red wire: no explosion, the token goes on the other', async ({
+  browser,
+  request,
+}, testInfo) => {
+  const { pages, code, errors } = await seat(browser, deviceOptions(testInfo.project.use));
+  const [ana, ben, cleo] = pages as [Page, Page, Page];
+
+  // Ana names 1; Ben's wires are a red 3.5 and a 2: neither matches, one is red.
+  await setGame(
+    request,
+    code,
+    position(
+      {
+        p1: [[slot('1'), slot('2')]],
+        p2: [[slot('3.5'), slot('2')]],
+        p3: [[slot('1'), slot('2')]],
+      },
+      { blue: [1, 2], red: 1 },
+      [],
+    ),
+  );
+  await expect(ana.getByTestId('turn-status')).toHaveText('Your turn');
+  await expect(ana.getByTestId('dial-drawing')).toHaveAttribute('data-section', '3');
+
+  await ana.getByTestId('character-p1').click();
+  await ana.getByTestId('wire-p2:1:1').click();
+  await ana.getByTestId('wire-p2:1:2').click();
+  await ana.getByTestId('value-1').click();
+  await ana.getByTestId('dual-cut').click();
+
+  // Ben is asked as for any failure, but the red wire's button is off.
+  await expect(ben.getByTestId('answer-p2:1:1')).toBeDisabled();
+  await expect(ben.getByTestId('answer-p2:1:2')).toBeEnabled();
+  for (const page of [ana, cleo]) {
+    await expect(page.getByTestId('answer-waiting')).toBeVisible();
+    await expect(page.getByTestId('mission-end')).toBeHidden();
+  }
+
+  await ben.getByTestId('answer-p2:1:2').click();
+  for (const page of pages) {
+    // No explosion; the needle moved one section; Ben's 2 shows an Info token.
+    await expect(page.getByTestId('mission-end')).toBeHidden();
+    await expect(page.getByTestId('dial-drawing')).toHaveAttribute('data-section', '2');
+    await expect(page.getByRole('img', { name: 'Info token 2' })).toBeVisible();
+    await expect(page.getByTestId('answer-waiting')).toHaveCount(0);
+  }
+  await expect(ben.getByTestId('wire-p2:1:1')).toHaveAttribute('data-status', 'uncut');
+  await expect(ben.getByTestId('wire-p2:1:2')).toHaveAttribute('data-status', 'uncut');
+  await expect(ana.getByTestId('wire-p1:1:1')).toHaveAttribute('data-status', 'uncut');
+  await expect(ben.getByTestId('turn-status')).toHaveText('Your turn');
+  expect(errors).toEqual([]);
+});
+
 /** A full deal on `players` stands (blue 1-12 x4, red 3.5 / 9.5, yellow 2.1 / 5.1 / 10.1). */
 function deal(players: number, captain: string) {
   let seed = 7;

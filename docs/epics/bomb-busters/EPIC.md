@@ -1,6 +1,6 @@
 # Epic: Bomb Busters
 
-[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (phase 04 next)** · Effort: **high overall; every task low or medium**
+[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (phase 05 next)** · Effort: **high overall; every task low or medium**
 
 ## Goal
 
@@ -31,7 +31,7 @@ The rules reference, written from the rulebook, is [`docs/reference/bomb-busters
 | 01 | [Rules core](phase-01-rules-core.md): wire tiles, mission data, setup for 2-5 (stands, "x out of y", deal, sorting, first Info tokens), Dual Cut, Solo Cut, Reveal Red, yellow and red wires, Validation tokens, detonator dial, win and loss, `GameDefinition`, views, engine kit | ✅ Done | High | 16 |
 | 02 | [Platform changes and walking skeleton](phase-02-walking-skeleton.md): registry, hidden hands per seat over the wire, Captain rotation and next mission as a rematch, held seat, a plain client; 3 players finish a mission | ✅ Done | Medium-high | 10 |
 | 03 | [Board and client](phase-03-board-and-client.md): design, drawn tiles and stands, the board (track, markers, Validation tokens, dial, mission card), pointing at a wire, setup tokens, feedback, game over | ✅ Done | High | 13 |
-| 04 | [Character cards: the Double Detector](phase-04-double-detector.md): two wires pointed at, the teammate's answer, the red-wire exception; rules and UI | ⏳ Not started | Medium | 7 |
+| 04 | [Character cards: the Double Detector](phase-04-double-detector.md): two wires pointed at, the teammate's answer, the red-wire exception; rules and UI | ✅ Done | Medium | 7 |
 | 05 | [Equipment cards](phase-05-equipment.md): the 12 cards, unlocking, one use each, out of turn; rules and UI | ⏳ Not started | Medium-high | 8 |
 | 06 | [Setup, missions and history](phase-06-setup-missions-and-history.md): lobby (players, mission 1-8), Captain, Retry / Next mission, Flight Log; the epic's check | ⏳ Not started | Medium | 7 |
 | 07 | [Translations](phase-07-translations.md): EN, VI, FR | ⏳ Not started | Medium | 5 |

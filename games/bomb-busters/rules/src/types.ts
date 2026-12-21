@@ -74,6 +74,52 @@ export interface InPlay {
   yellow: number;
 }
 
+/**
+ * The personal equipment on a character card (rulebook page 7). Every base card's is the Double
+ * Detector (settled with the user, Q4); other characters come with later boxes (phase 08+).
+ */
+export type PersonalEquipment = 'double-detector';
+
+/**
+ * A seat's character card: assigned with the deal (the Captain card to the Captain, the others
+ * by seat; no pick step, since every base card is the same), used once per mission.
+ */
+export interface Character {
+  /** The Captain's card. */
+  captain: boolean;
+  equipment: PersonalEquipment;
+  /** The equipment was used this mission: the card lies facedown. */
+  used: boolean;
+}
+
+/**
+ * What the teammate is asked after a Double Detector: `choose-cut` when both wires match (they
+ * choose the one to cut), `choose-info` when neither does and not both are red (they choose the
+ * one that gets the Info token; with exactly one red wire, only the other one may be chosen, yet
+ * the teammate is still asked so the prompt says nothing about a red wire).
+ */
+export type AnswerPrompt = 'choose-cut' | 'choose-info';
+
+/** A Double Detector waiting for the teammate's answer, as a view shows it. */
+export interface PendingAnswer {
+  /** The teammate who answers: the owner of both wires. */
+  seat: SeatId;
+  /** The active player, who used the Double Detector. */
+  by: SeatId;
+  /** The two wires pointed at, as the move named them. */
+  wires: [WireId, WireId];
+  value: NamedValue;
+  /** Why there is a choice: only in the answering teammate's view (and the state). */
+  prompt?: AnswerPrompt;
+}
+
+/** A pending answer on the server. */
+export interface StatePendingAnswer extends PendingAnswer {
+  prompt: AnswerPrompt;
+  /** The active player's own wire, cut if the answer is a cut (never in a view). */
+  own: WireId;
+}
+
 /** The last action, as every player saw it at the table. */
 export type LastAction =
   | { type: 'place-info'; seat: SeatId; wire: WireId; value: InfoValue }
@@ -90,6 +136,14 @@ export type LastAction =
       result: 'cut' | 'info' | 'red-wire' | 'detonator';
       /** The active player's own wire that was cut: only on success (Q16). */
       own?: WireId;
+      /** With the Double Detector: `target` and `second` are the two wires pointed at. */
+      detector?: 'double';
+      second?: WireId;
+      /**
+       * With the Double Detector, the wire cut (`cut`) or given the Info token (`info`); nothing
+       * is said about the other one.
+       */
+      wire?: WireId;
     }
   | { type: 'solo-cut'; seat: SeatId; value: NamedValue; wires: WireId[] }
   | { type: 'reveal-red'; seat: SeatId; wires: WireId[] };
@@ -122,11 +176,16 @@ export interface Board {
   lastAction: LastAction | null;
   /** How the mission ended; `null` while it goes on. */
   ended: { won: boolean; reason: EndReason } | null;
+  /** Each seat's character card. */
+  characters: PerSeat<Character>;
+  /** A Double Detector waiting for the teammate's answer: nothing else may happen (Q12). */
+  pending: PendingAnswer | null;
 }
 
 /** The whole game (only the server holds it). */
 export interface GameState extends Board {
   stands: PerSeat<StateSlot[][]>;
+  pending: StatePendingAnswer | null;
   /** The tiles set aside unrevealed by an "x out of y" setup (out of play, seen by nobody). */
   setAside: Face[];
   rngState: number;

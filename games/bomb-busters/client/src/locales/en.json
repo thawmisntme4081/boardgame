@@ -13,7 +13,8 @@
       "items": [
         "Dual Cut: point at one of a teammate's wires and say its value, using a wire of that value from your own stand. If you are right, both wires are cut.",
         "Solo Cut: if every remaining wire of a value is in your hand (2 or 4), cut them all yourself.",
-        "Reveal your red wires: only when all your uncut wires are red; show them all."
+        "Reveal your red wires: only when all your uncut wires are red; show them all.",
+        "Double Detector (your character card, once per mission): during a Dual Cut, point at 2 wires of one teammate. If either matches, it is cut; if both do, the teammate chooses which. If neither does, the dial moves and the teammate chooses which wire gets the Info token; with exactly one red wire there is no explosion and the token goes on the other wire."
       ]
     },
     "wrong": {
@@ -114,14 +115,24 @@
     "soloCut_one": "{{name}} cut {{count}} wire of value {{value}} alone (Solo Cut).",
     "soloCut_other": "{{name}} cut {{count}} wires of value {{value}} alone (Solo Cut).",
     "revealRed_one": "{{name}} revealed {{count}} red wire.",
-    "revealRed_other": "{{name}} revealed {{count}} red wires."
+    "revealRed_other": "{{name}} revealed {{count}} red wires.",
+    "detector": "{{name}} used the Double Detector on {{first}} and {{second}} and said {{value}}: {{result}}",
+    "detectorResult": {
+      "cut": "right, {{wire}} is cut, with {{own}}.",
+      "info": "wrong, the detonator moves and an Info token on {{wire}} shows {{actual}}.",
+      "red-wire": "both wires are red! The bomb exploded.",
+      "detonator": "wrong, and the detonator reached the skull."
+    }
   },
   "mates": {
     "pointedAt": "Pointed at wire {{position}}",
     "pointedAtStand": "Pointed at stand {{stand}}, wire {{position}}",
     "playing": "Playing",
     "placing": "Placing Info token",
-    "noWires": "No wires left"
+    "noWires": "No wires left",
+    "pointedAtTwo": "Pointed at 2 wires",
+    "answering": "Answering the Double Detector",
+    "answerYou": "Your answer is awaited"
   },
   "actions": {
     "headingDual": "Dual Cut",
@@ -147,7 +158,25 @@
     "clear": "Clear",
     "soloCutButton": "Solo Cut",
     "soloCut": "Solo Cut: {{value}}",
-    "revealRed": "Reveal red wires"
+    "revealRed": "Reveal red wires",
+    "headingDetector": "Dual Cut with the Double Detector",
+    "headingAnswer": "Double Detector: your answer",
+    "detectorHint": "Once per mission: point at 2 wires of one teammate.",
+    "detectorOnHint": "On: point at 2 wires of one teammate. Click the card again to turn it off.",
+    "detectorUsedHint": "Your Double Detector is used for this mission.",
+    "stepPointTwo": "1. Point at 2 wires of one teammate:",
+    "and": " and ",
+    "detectorCut": "Double Detector",
+    "detectorCutValue": "Double Detector: {{value}}",
+    "answerAsked": "{{name}} used the Double Detector on two of your wires and said {{value}}.",
+    "answerHint": {
+      "choose-cut": "Both wires match: choose the one to cut. Say nothing about your wires.",
+      "choose-info": "Neither wire matches: choose the wire that gets the Info token (never a red wire). Say nothing about your wires."
+    },
+    "answerCut": "Cut {{wire}} ({{face}})",
+    "answerInfo": "Info token on {{wire}} ({{face}})",
+    "waitingAnswer": "{{by}} used the Double Detector on {{first}} and {{second}} and said {{value}}. Waiting for {{name}}'s answer.",
+    "waitingAnswerHint": "Nothing else can happen until they answer."
   },
   "end": {
     "won": "Mission complete",
@@ -194,7 +223,13 @@
     "count_other": "{{count}} wires, {{cut}} cut",
     "countStands_one": "{{count}} wire on {{stands}} stands, {{cut}} cut",
     "countStands_other": "{{count}} wires on {{stands}} stands, {{cut}} cut",
-    "withNote": "{{count}}. {{note}}"
+    "withNote": "{{count}}. {{note}}",
+    "usedShort": "Double Detector used",
+    "detector": "Double Detector",
+    "detectorOn": "On: point at 2 wires",
+    "detectorUsed": "Used",
+    "card": "Your character card",
+    "captainCard": "Your Captain card"
   },
   "values": {
     "yellow": "Yellow",
@@ -258,12 +293,21 @@
     "locked": "Cut a pair of {{n}} to unlock",
     "empty": "Empty Equipment space"
   },
+  "toast": {
+    "detector": "{{name}} used their Double Detector.",
+    "detectorAsk": "{{name}} used their Double Detector on two of your wires: your answer is awaited."
+  },
   "errors": {
     "already-cut": "That wire is already cut.",
+    "answer-first": "Wait: a Double Detector is waiting for an answer.",
+    "bad-detector": "Point at a second wire only with the Double Detector.",
     "bad-seat": "That seat does not exist.",
     "bad-value": "Name a number from 1 to 12, or yellow.",
     "cannot-name-red": "You cannot name a red wire.",
+    "detector-used": "Your Double Detector is already used for this mission.",
     "game-over": "The mission is over.",
+    "info-on-red": "The Info token cannot go on a red wire: choose the other one.",
+    "no-answer-pending": "Nobody is asked to answer now.",
     "no-such-wire": "There is no such wire.",
     "no-wires": "You have no wires left to reveal.",
     "not-a-teammate": "Choose a wire on a teammate's stand.",
@@ -273,12 +317,16 @@
     "not-blue": "Choose a blue wire for the info token.",
     "not-info-phase": "It is not time to place an info token.",
     "not-playing": "The mission is not being played.",
+    "not-pointed": "Choose one of the two wires pointed at.",
+    "not-same-teammate": "Point at 2 wires of the same teammate.",
     "not-seated": "You have no seat at this table.",
     "not-started": "The mission has not started yet.",
     "not-your-turn": "It is not your turn.",
     "not-your-wire": "Choose one of your own wires.",
     "room-full": "That mission already has all its players.",
+    "same-wire": "Point at 2 different wires.",
     "value-not-in-hand": "You have no wire of that number.",
+    "wrong-answer": "That is not the answer asked for.",
     "wrong-own-wire": "That wire does not match the number you named."
   }
 }

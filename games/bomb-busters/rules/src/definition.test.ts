@@ -32,6 +32,14 @@ function findLeaks(table: BombBustersState, view: BombBustersView, viewer: Viewe
       }),
     );
   }
+  // A pending Double Detector: why there is a choice only for the teammate, never an own wire.
+  const pending = (view as TableView).pending;
+  if (pending) {
+    if ('own' in pending) leaks.push('own wire of a pending answer');
+    if ((pending.prompt !== undefined) !== (viewer === game.pending?.seat)) {
+      leaks.push(`prompt shown to ${String(viewer)}`);
+    }
+  }
   for (const face of game.setAside) {
     if (game.markers.every((m) => m.face !== face) && json.includes(`"${face}"`)) {
       leaks.push(`set-aside ${face}`);

@@ -1,10 +1,15 @@
 // The player's action panel: the setup Info token, then Dual Cut (point at a teammate's wire,
-// name a value you hold, confirm), Solo Cut and Reveal Red Wires; a waiting note out of turn.
-// Every button is enabled by `canActInView`.
+// name a value you hold, confirm; with the Double Detector toggled on the character card, two
+// wires of one teammate), Solo Cut and Reveal Red Wires; a waiting note out of turn. While a
+// Double Detector waits, the teammate asked answers here and everyone else waits. Every button is
+// enabled by `canActInView`.
 import {
   canActInView,
+  slotAt,
   wiresOf,
+  type AnswerMove,
   type NamedValue,
+  type PendingAnswer,
   type PlaceInfoMove,
   type SeatId,
   type TableView,
@@ -14,21 +19,40 @@ import { Button } from '@platform/ui/components/button';
 import type { SeatPresence } from '@platform/ui/game';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { canName, dualCutOf, firstOwnOf, parseValue, valuesToName } from '../lib/picks';
-import { seatName, valueLabel, wireLabel } from '../lib/text';
+import {
+  canName,
+  detectorReady,
+  dualCutOf,
+  firstOwnOf,
+  parseValue,
+  valuesToName,
+} from '../lib/picks';
+import { faceLabel, seatName, valueLabel, wireLabel } from '../lib/text';
 import { useBombBusters } from '../store';
+import { DetectorToggle } from './CharacterCard';
 
 const PANEL =
   'flex flex-col gap-2 rounded-[10px] border border-bb-border bg-white px-4 py-2.5 text-sm';
 const PRIMARY = 'h-9 bg-bb-wire-blue text-[15px] font-semibold text-white hover:bg-bb-wire-blue/90';
 
 /** The panel's frame and title. */
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Panel({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section aria-labelledby="bb-actions" className={PANEL}>
-      <h2 id="bb-actions" className="text-[15px] font-bold">
-        {title}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="bb-actions" className="text-[15px] font-bold">
+          {title}
+        </h2>
+        {aside}
+      </div>
       {children}
     </section>
   );
@@ -92,12 +116,77 @@ function ValueChip({
       aria-pressed={picked}
       disabled={!enabled}
       onClick={onPick}
-      className={`h-[30px] min-w-9 rounded-md border-[1.5px] px-2 font-bb-num text-[15px] font-bold disabled:cursor-default disabled:opacity-35 ${color} ${
+      className={`h-7.5 min-w-9 rounded-md border-[1.5px] px-2 font-bb-num text-[15px] font-bold disabled:cursor-default disabled:opacity-35 ${color} ${
         enabled ? 'cursor-pointer hover:brightness-95' : ''
       }`}
     >
       {valueLabel(value)}
     </button>
+  );
+}
+
+/**
+ * A Double Detector waiting for the teammate's answer: the teammate picks one of the two wires
+ * (the one to cut, or the one for the Info token); everyone else sees who answers.
+ */
+function AnswerPanel({
+  view,
+  presence,
+  you,
+  pending,
+}: {
+  view: TableView;
+  presence: SeatPresence | null;
+  you: SeatId;
+  pending: PendingAnswer;
+}) {
+  const { t } = useTranslation('bomb-busters');
+  const send = useBombBusters((s) => s.send);
+  const busy = useBombBusters((s) => s.busy);
+  const by = seatName(presence, pending.by);
+  const value = valueLabel(pending.value);
+  const prompt = pending.seat === you ? pending.prompt : undefined;
+  if (!prompt) {
+    return (
+      <Panel title={t('actions.headingWaiting')}>
+        <p data-testid="answer-waiting" className="font-medium">
+          {t('actions.waitingAnswer', {
+            by,
+            name: seatName(presence, pending.seat),
+            value,
+            first: wireLabel(view, presence, pending.wires[0]),
+            second: wireLabel(view, presence, pending.wires[1]),
+          })}
+        </p>
+        <p className="text-bb-muted">{t('actions.waitingAnswerHint')}</p>
+      </Panel>
+    );
+  }
+  return (
+    <Panel title={t('actions.headingAnswer')}>
+      <p className="font-medium">{t('actions.answerAsked', { name: by, value })}</p>
+      <p className="text-bb-muted">{t(`actions.answerHint.${prompt}`)}</p>
+      <div className="flex flex-col gap-1.5">
+        {pending.wires.map((wire) => {
+          const move: AnswerMove = { type: prompt, wire };
+          const face = slotAt(view, wire)?.slot.face;
+          return (
+            <Button
+              key={wire}
+              data-testid={`answer-${wire}`}
+              className={PRIMARY}
+              disabled={busy || !canActInView(view, you, move)}
+              onClick={() => void send(move)}
+            >
+              {t(prompt === 'choose-cut' ? 'actions.answerCut' : 'actions.answerInfo', {
+                wire: wireLabel(view, presence, wire),
+                face: face ? faceLabel(face) : '?',
+              })}
+            </Button>
+          );
+        })}
+      </div>
+    </Panel>
   );
 }
 
@@ -116,6 +205,9 @@ export function Actions({
   const send = useBombBusters((s) => s.send);
   const busy = useBombBusters((s) => s.busy);
   if (view.phase === 'over') return null;
+  if (view.pending) {
+    return <AnswerPanel view={view} presence={presence} you={you} pending={view.pending} />;
+  }
   const mine = view.turn === you;
   const turnName = seatName(presence, view.turn);
 
@@ -182,13 +274,44 @@ export function Actions({
   const picked = parseValue(choices.value);
   const dual = dualCutOf(choices);
   const solo = values.filter((value) => canActInView(view, you, { type: 'solo-cut', value }));
+  const character = view.characters[you];
+  const detector = !!choices.detector;
+  const pointed = [choices.target, choices.second].filter((wire): wire is string => !!wire);
   return (
-    <Panel title={t('actions.headingDual')}>
+    <Panel
+      title={t(detector ? 'actions.headingDetector' : 'actions.headingDual')}
+      aside={
+        character && (
+          <span
+            className="-my-2"
+            title={t(
+              character.used
+                ? 'actions.detectorUsedHint'
+                : detector
+                  ? 'actions.detectorOnHint'
+                  : 'actions.detectorHint',
+            )}
+          >
+            <DetectorToggle
+              seat={you}
+              captain={character.captain}
+              used={character.used}
+              on={detector}
+              enabled={!busy && detectorReady(view, you)}
+              onToggle={() => {
+                choose('detector', detector ? null : '1');
+                choose('second', null);
+              }}
+            />
+          </span>
+        )
+      }
+    >
       <p data-testid="dual-cut-target">
-        {t('actions.stepPoint')}{' '}
-        {choices.target ? (
+        {t(detector ? 'actions.stepPointTwo' : 'actions.stepPoint')}{' '}
+        {pointed.length > 0 ? (
           <span className="font-semibold text-bb-pointed">
-            {wireLabel(view, presence, choices.target)}
+            {pointed.map((wire) => wireLabel(view, presence, wire)).join(t('actions.and'))}
           </span>
         ) : (
           <span className="text-bb-muted">{t('actions.stepPointNone')}</span>
@@ -226,8 +349,10 @@ export function Actions({
           onClick={() => dual && void send(dual)}
         >
           {picked === null
-            ? t('actions.dualCut')
-            : t('actions.dualCutValue', { value: valueLabel(picked) })}
+            ? t(detector ? 'actions.detectorCut' : 'actions.dualCut')
+            : t(detector ? 'actions.detectorCutValue' : 'actions.dualCutValue', {
+                value: valueLabel(picked),
+              })}
         </Button>
         <Button
           variant="outline"

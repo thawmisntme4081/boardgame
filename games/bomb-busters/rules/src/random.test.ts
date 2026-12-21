@@ -62,7 +62,8 @@ describe('random missions', () => {
           if (++steps > 1000) throw new Error(`seed ${seed} does not end`);
           const { by: who, move } = agentMove(game, random);
           const by = who as SeatId;
-          expect(by).toBe(game.turn);
+          // The turn's seat, or the teammate answering a Double Detector.
+          expect(by).toBe(game.pending?.seat ?? game.turn);
           expect(legalMoves(game, by)).not.toHaveLength(0);
           const next = applyMove(game, by, move as BombBustersMove);
           const problem = broken(game, next, tiles);

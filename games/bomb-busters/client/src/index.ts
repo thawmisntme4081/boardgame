@@ -23,7 +23,7 @@ export const bombBustersClient: GameClientModule<
   Board,
   WaitingInfo,
   connect: connectPlatform,
-  onView: (view, before) => useBombBusters.getState().onView(view, before),
+  onView: (view, before, presence) => useBombBusters.getState().onView(view, before, presence),
   reset: () => useBombBusters.getState().reset(),
   errorText,
 };
