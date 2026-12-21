@@ -2,6 +2,8 @@
 import type { BombBustersMove, BombBustersView } from '@bomb-busters/rules';
 import type { GameClientModule } from '@platform/ui/game';
 import { Board } from './Board';
+import './fonts.css';
+import { errorText } from './messages';
 import { locales, NS } from './i18n';
 import { connectPlatform } from './platform';
 import { DEFAULT_SETUP, type BombBustersLobby } from './setup';
@@ -23,6 +25,7 @@ export const bombBustersClient: GameClientModule<
   connect: connectPlatform,
   onView: (view, before) => useBombBusters.getState().onView(view, before),
   reset: () => useBombBusters.getState().reset(),
+  errorText,
 };
 
 export default bombBustersClient;

@@ -1,0 +1,64 @@
+// Every reason code of the rules has a text, and every text key the components use exists.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import en from './locales/en.json';
+import { errorText } from './messages';
+
+const rules = join(__dirname, '../../rules/src');
+const sources = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? sources(join(dir, entry.name))
+      : /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)
+        ? [join(dir, entry.name)]
+        : [],
+  );
+
+describe('errorText', () => {
+  const codes = [
+    ...new Set(
+      readdirSync(rules)
+        .filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f))
+        .flatMap((f) => [...readFileSync(join(rules, f), 'utf8').matchAll(/fail\('([^']+)'/g)])
+        .map((m) => m[1]!),
+    ),
+  ];
+
+  it('finds the 21 reason codes of the rules', () => {
+    expect(codes).toHaveLength(21);
+  });
+
+  it('has an English text for every one', () => {
+    for (const code of codes) expect(errorText(code), code).toBeTruthy();
+  });
+
+  it("knows nothing of another game's codes", () => {
+    expect(errorText('no-such-reason')).toBeUndefined();
+  });
+});
+
+describe('en.json', () => {
+  const has = (key: string): boolean => {
+    const flat = (n: unknown, path: string): boolean => {
+      if (path === '') return true;
+      const [head, ...rest] = path.split('.');
+      if (typeof n !== 'object' || n === null) return false;
+      const o = n as Record<string, unknown>;
+      return head! in o && flat(o[head!], rest.join('.'));
+    };
+    // A plural key is written with _one / _other.
+    return flat(en, key) || flat(en, `${key}_other`);
+  };
+
+  it('has every literal key the components and helpers ask for', () => {
+    const missing: string[] = [];
+    for (const file of sources(__dirname)) {
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(/\bt\(\s*'([a-zA-Z0-9_.-]+)'/g)) {
+        if (!has(m[1]!)) missing.push(`${file.replace(__dirname, '')}: ${m[1]}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});

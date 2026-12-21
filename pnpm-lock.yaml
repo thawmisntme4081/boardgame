@@ -217,12 +217,18 @@ importers:
       '@bomb-busters/rules':
         specifier: workspace:*
         version: link:../rules
+      '@fontsource/rajdhani':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@platform/ui':
         specifier: workspace:*
         version: link:../../../packages/ui
       i18next:
         specifier: ^26.4.2
         version: 26.4.2(typescript@6.0.3)
+      lucide-react:
+        specifier: ^1.48.0
+        version: 1.48.0(react@19.3.0)
       react:
         specifier: ^19.3.0
         version: 19.3.0
@@ -1391,6 +1397,9 @@ packages:
 
   '@fontsource/barlow@5.3.1':
     resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
+
+  '@fontsource/rajdhani@5.3.1':
+    resolution: {integrity: sha512-2rE8x/2ITnmSPlzmSC050mY7E3D/JYxKtNwKHj1BsMemLa7XpNnJEZz0Bf/KxYIIU2NOfuimKArutW3NePeHyw==}
 
   '@formatjs/ecma402-abstract@2.3.6':
     resolution: {integrity: sha512-HJnTFeRM2kVFVr5gr5kH1XP6K0JcJtE7Lzvtr3FS/so5f1kpsqqqxy5JF+FRaO6H2qmcMfAUIox7AJteieRtVw==}
@@ -6934,6 +6943,8 @@ snapshots:
   '@fontsource/barlow-condensed@5.3.1': {}
 
   '@fontsource/barlow@5.3.1': {}
+
+  '@fontsource/rajdhani@5.3.1': {}
 
   '@formatjs/ecma402-abstract@2.3.6':
     dependencies:

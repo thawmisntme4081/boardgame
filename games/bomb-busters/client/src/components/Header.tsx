@@ -4,6 +4,7 @@ import { GameHeader } from '@platform/ui/GameHeader';
 import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
 import { missionName, seatName } from '../lib/text';
+import { RulesDialog } from './RulesDialog';
 import { platform } from '../platform';
 
 export function Header({ view, presence }: { view: TableView; presence: SeatPresence | null }) {
@@ -33,10 +34,26 @@ export function Header({ view, presence }: { view: TableView; presence: SeatPres
         </div>
       }
       status={
-        <p role="status" data-testid="turn-status" className="text-sm font-semibold">
-          {status}
-        </p>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm">
+          <p
+            role="status"
+            data-testid="turn-status"
+            className={`rounded-full px-3 py-1 font-semibold ${
+              mine && view.phase !== 'over'
+                ? 'bg-green-600 text-white'
+                : 'bg-muted text-muted-foreground'
+            }`}
+          >
+            {status}
+          </p>
+          {view.phase !== 'over' && (
+            <span className="rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900">
+              {t('board.talkReminder')}
+            </span>
+          )}
+        </div>
       }
+      actions={<RulesDialog />}
       // The wires stay on the table for whoever takes the seat (`meta.leave: 'hold'`).
       leave={{
         button: t('leave.button'),

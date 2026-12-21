@@ -1,5 +1,8 @@
-// The table's open information as text: the detonator dial, the markers, the Validation tokens,
-// what the mission put in play, and the last action as a line.
+// The board row between the teammates' stands and the player's own: the mission card, the
+// shared board (the Equipment spaces above the number track with its markers and Validation
+// tokens, then the last action as a line) and the detonator dial. The table's facts are also
+// written out for screen readers (and the end-to-end tests): the dial, the markers, the
+// Validation tokens and what the mission put in play.
 import {
   DIAL_SECTIONS,
   SKULL,
@@ -11,7 +14,12 @@ import {
 import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
 import { t as tr } from '../i18n';
+import { useFeedbackOf } from '../lib/feedback';
 import { faceLabel, seatName, valueLabel, wireLabel } from '../lib/text';
+import { Dial } from './Dial';
+import { EquipmentRow } from './EquipmentRow';
+import { MissionCard } from './MissionCard';
+import { NumberTrack } from './NumberTrack';
 
 /** The blue numbers in play: "1-12" when they follow each other, else listed. */
 function blueRange(values: readonly number[]): string {
@@ -63,7 +71,20 @@ function lastActionLine(
   }
 }
 
-export function TableInfo({ view, presence }: { view: TableView; presence: SeatPresence | null }) {
+/** How the last action went: green for a cut, red for a mistake, plain otherwise. */
+function toneOf(action: LastAction | null): 'good' | 'bad' | 'plain' {
+  if (action?.type !== 'dual-cut') return action?.type === 'solo-cut' ? 'good' : 'plain';
+  return action.result === 'cut' ? 'good' : 'bad';
+}
+
+const TONE = {
+  good: 'border-bb-good/35 bg-bb-good-fill text-[#14633a]',
+  bad: 'border-[#f2b8ae] bg-[#fdeeea] text-[#8f2414]',
+  plain: 'border-bb-border bg-[#f4f6f8] text-bb-ink',
+} as const;
+
+/** The table's facts as text, read out instead of the drawings and read by the tests. */
+function TableFacts({ view }: { view: TableView }) {
   const { t } = useTranslation('bomb-busters');
   const section = DIAL_SECTIONS[view.dial] as DialSection;
   const markers = view.markers.map((marker) =>
@@ -72,10 +93,7 @@ export function TableInfo({ view, presence }: { view: TableView; presence: SeatP
       : faceLabel(marker.face),
   );
   return (
-    <section aria-labelledby="bb-table" className="flex flex-col gap-1 rounded border p-3 text-sm">
-      <h2 id="bb-table" className="font-semibold">
-        {t('table.heading')}
-      </h2>
+    <div className="sr-only">
       <p data-testid="dial">
         {t('table.dial', {
           section: t(`table.section.${section}`),
@@ -97,9 +115,53 @@ export function TableInfo({ view, presence }: { view: TableView; presence: SeatP
           yellow: view.inPlay.yellow,
         })}
       </p>
-      <p data-testid="last-action" aria-live="polite" className="font-medium">
-        {t('last.line', { line: lastActionLine(view, presence, view.lastAction) })}
-      </p>
-    </section>
+    </div>
+  );
+}
+
+export function TableInfo({ view, presence }: { view: TableView; presence: SeatPresence | null }) {
+  const { t } = useTranslation('bomb-busters');
+  const feedback = useFeedbackOf();
+  return (
+    <div className="grid grid-cols-[236px_minmax(0,1fr)_250px] gap-2.5">
+      <MissionCard mission={view.mission} players={view.seats.length} />
+      <section
+        aria-labelledby="bb-table"
+        className="flex min-w-0 flex-col gap-2 rounded-[10px] border border-bb-border bg-white px-3.5 py-2.5"
+      >
+        <h2 id="bb-table" className="sr-only">
+          {t('table.heading')}
+        </h2>
+        {/* No Equipment in the view until Bomb Busters 05: every space is empty. */}
+        <EquipmentRow cards={[]} />
+        <NumberTrack markers={view.markers} validated={view.validated} />
+        <p
+          data-testid="last-action"
+          aria-live="polite"
+          className={`flex min-h-10 items-center rounded-lg border px-3 py-0.5 text-[13px] leading-[17px] font-medium ${
+            TONE[toneOf(view.lastAction)]
+          }`}
+        >
+          {t('last.line', { line: lastActionLine(view, presence, view.lastAction) })}
+        </p>
+        <TableFacts view={view} />
+      </section>
+      <section
+        aria-labelledby="bb-dial"
+        className="flex flex-col gap-2 rounded-[10px] border border-bb-border bg-white px-3.5 py-2.5"
+      >
+        <h2 id="bb-dial" className="text-sm font-semibold text-bb-ink">
+          {t('dial.title')}
+        </h2>
+        <div className="flex flex-1 items-center justify-center">
+          <Dial
+            dial={view.dial}
+            size={150}
+            moved={!!feedback?.dial}
+            flash={feedback?.dial ? feedback.id : null}
+          />
+        </div>
+      </section>
+    </div>
   );
 }

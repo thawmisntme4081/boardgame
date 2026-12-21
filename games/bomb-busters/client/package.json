@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "@bomb-busters/rules": "workspace:*",
+    "@fontsource/rajdhani": "^5.3.1",
     "@platform/ui": "workspace:*",
     "i18next": "^26.4.2",
+    "lucide-react": "^1.48.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-i18next": "^17.0.15",

@@ -5,6 +5,41 @@
     "body": "Your seat is freed; your wires stay on the table for whoever takes it.",
     "stay": "Stay"
   },
+  "rules": {
+    "button": "Rules",
+    "title": "How a turn works",
+    "turn": {
+      "title": "Your turn",
+      "items": [
+        "Dual Cut: point at one of a teammate's wires and say its value, using a wire of that value from your own stand. If you are right, both wires are cut.",
+        "Solo Cut: if every remaining wire of a value is in your hand (2 or 4), cut them all yourself.",
+        "Reveal your red wires: only when all your uncut wires are red; show them all."
+      ]
+    },
+    "wrong": {
+      "title": "A wrong cut",
+      "items": [
+        "Blue or yellow wire: the detonator dial moves one section and your teammate places an Info token showing that wire's real value.",
+        "Red wire: the bomb explodes at once."
+      ]
+    },
+    "end": {
+      "title": "End of the mission",
+      "items": [
+        "Success: every wire on every stand is cut.",
+        "Failure: a red wire is cut, or the dial reaches the skull.",
+        "Players with no wires, or no allowed action, are skipped."
+      ]
+    },
+    "numbers": {
+      "title": "Numbers",
+      "items": [
+        "Once all 4 wires of a value are cut, a Validation token marks that number (12 in all).",
+        "Red and yellow markers show which values are in play; a \"?\" means only some of them are really wires.",
+        "With N players the Nth mistake sets off the bomb."
+      ]
+    }
+  },
   "lobby": {
     "players": "Players",
     "mission": "Mission",
@@ -20,6 +55,7 @@
     "missionDev": "Development mission",
     "seat": "Player {{n}}",
     "captain": "Captain: {{name}}",
+    "talkReminder": "Do not talk about your wires",
     "wire": "{{name}}, wire {{position}}",
     "wireOnStand": "{{name}}, stand {{stand}}, wire {{position}}",
     "status": {
@@ -31,15 +67,15 @@
       "lost": "Mission failed"
     },
     "yourWires": "Your wires",
+    "youName": "You ({{name}})",
+    "youNoWires": "You have no wires left: your turns are skipped",
+    "ownNote": "Only you can see these; your cut wires lie in front.",
+    "ownNoteStands": "Both stands are one hand; your cut wires lie in front.",
     "teammates": "Teammates",
     "players": "Players",
     "you": "you",
-    "captainTag": "Captain",
-    "turnTag": "plays now",
     "offline": "offline",
     "stand": "Stand {{n}}",
-    "info": "Info {{value}}",
-    "revealed": "revealed",
     "cut": "cut",
     "hidden": "hidden",
     "ownWireLabel": "Your wire {{stand}}-{{position}}: {{face}}",
@@ -80,25 +116,38 @@
     "revealRed_one": "{{name}} revealed {{count}} red wire.",
     "revealRed_other": "{{name}} revealed {{count}} red wires."
   },
+  "mates": {
+    "pointedAt": "Pointed at wire {{position}}",
+    "pointedAtStand": "Pointed at stand {{stand}}, wire {{position}}",
+    "playing": "Playing",
+    "placing": "Placing Info token",
+    "noWires": "No wires left"
+  },
   "actions": {
-    "heading": "Your actions",
-    "waiting": "Wait for your turn.",
+    "headingDual": "Dual Cut",
+    "headingInfo": "Info token",
+    "headingWaiting": "Waiting",
+    "waitingTurn": "It is {{name}}'s turn. You can look at your wires, but you cannot act yet.",
+    "waitingInfo": "{{name}} is placing an Info token on one of their blue wires.",
+    "infoPlaced": "Your Info token is placed.",
+    "infoLater": "You place yours when your turn comes.",
     "infoHint": "Pick one of your blue wires, then place your Info token on it.",
     "infoPicked": "Info token on: {{wire}}",
     "infoNone": "Info token on: pick one of your blue wires",
     "placeInfo": "Place Info token",
-    "dualCutHint": "Dual Cut: point at a teammate's wire, name a value you hold, then pick which of your wires of that value is cut.",
-    "target": "Wire pointed at: {{wire}}",
-    "targetNone": "Wire pointed at: pick a teammate's wire",
-    "valueLabel": "Value named:",
+    "stepPoint": "1. Point at a teammate's wire:",
+    "stepPointNone": "click one on their stand",
+    "stepValue": "2. Name a value you hold:",
+    "valueLabel": "Value named",
     "nameValue": "Name {{value}}",
-    "own": "Your wire: {{wire}}",
-    "ownNone": "Your wire: pick one of yours with that value",
+    "own": "Your wire cut: {{wire}}",
+    "ownNone": "Your wire cut: name a value or click one of your wires",
     "dualCut": "Dual Cut",
+    "dualCutValue": "Dual Cut: {{value}}",
     "clear": "Clear",
-    "soloCutLabel": "Solo Cut:",
-    "soloCut": "Solo Cut {{value}}",
-    "revealRed": "Reveal your red wires"
+    "soloCutButton": "Solo Cut",
+    "soloCut": "Solo Cut: {{value}}",
+    "revealRed": "Reveal red wires"
   },
   "end": {
     "won": "Mission complete",
@@ -115,7 +164,9 @@
     "waitingFor": "Waiting for {{names}}.",
     "accept": "Accept",
     "takeBack": "Take back",
-    "notNow": "Not now"
+    "notNow": "Not now",
+    "showTable": "Show the table",
+    "showResult": "Mission result"
   },
   "missions": {
     "training": {
@@ -131,10 +182,103 @@
       "failure": "The development bomb went off."
     }
   },
+  "outcome": {
+    "boom": "BOOM!",
+    "boomLabel": "Boom! The bomb exploded.",
+    "success": "Mission complete"
+  },
+  "character": {
+    "captain": "Captain",
+    "used": "{{name}}'s character card, used",
+    "count_one": "{{count}} wire, {{cut}} cut",
+    "count_other": "{{count}} wires, {{cut}} cut",
+    "countStands_one": "{{count}} wire on {{stands}} stands, {{cut}} cut",
+    "countStands_other": "{{count}} wires on {{stands}} stands, {{cut}} cut",
+    "withNote": "{{count}}. {{note}}"
+  },
   "values": {
     "yellow": "Yellow",
     "red": "Red",
     "yellowFace": "Yellow {{face}}",
     "redFace": "Red {{face}}"
+  },
+  "tiles": {
+    "back": "hidden wire",
+    "infoNumber": "Info token {{value}}",
+    "infoYellow": "Info token: yellow",
+    "emptySlot": "cut wire",
+    "stand": "Stand {{n}}"
+  },
+  "numberTrack": {
+    "title": "Numbers",
+    "legend": "Green: all four wires cut. Markers sit between two numbers, yellow above, red below; ? means one of several",
+    "label": "Number track",
+    "number": "{{n}}",
+    "numberCut": "{{n}}: all four wires cut",
+    "marker": {
+      "red": "Red marker between {{low}} and {{high}}",
+      "redMaybe": "Red marker between {{low}} and {{high}}, one of several",
+      "yellow": "Yellow marker between {{low}} and {{high}}",
+      "yellowMaybe": "Yellow marker between {{low}} and {{high}}, one of several"
+    }
+  },
+  "dial": {
+    "title": "Detonator",
+    "section": {
+      "5": "5",
+      "4": "4",
+      "3": "3",
+      "2": "2",
+      "empty": "the empty section",
+      "skull": "the skull"
+    },
+    "label_one": "Detonator: needle on {{section}}, {{count}} step from the skull",
+    "label_other": "Detonator: needle on {{section}}, {{count}} steps from the skull",
+    "labelSkull": "Detonator: needle on the skull",
+    "caption_one": "Needle on {{section}}. One more mistake and it reaches the skull.",
+    "caption_other": "Needle on {{section}}. {{count}} more mistakes and it reaches the skull.",
+    "captionSkull": "The needle reached the skull."
+  },
+  "missionCard": {
+    "setup": "Setup",
+    "blue": "Blue wires {{low}} to {{high}}",
+    "redExact": "{{n}} red",
+    "redOutOf": "{{keep}} red out of {{of}}",
+    "yellowExact": "{{n}} yellow",
+    "yellowOutOf": "{{keep}} yellow out of {{of}}",
+    "twoPlayers": "{{line}} (2 players)",
+    "noRules": "No special rules."
+  },
+  "equipment": {
+    "title": "Equipment",
+    "hint": "Cut a pair of a card's value to bring it into play",
+    "label": "Equipment spaces",
+    "card": "Equipment {{n}}",
+    "ready": "Ready to use on your turn",
+    "locked": "Cut a pair of {{n}} to unlock",
+    "empty": "Empty Equipment space"
+  },
+  "errors": {
+    "already-cut": "That wire is already cut.",
+    "bad-seat": "That seat does not exist.",
+    "bad-value": "Name a number from 1 to 12, or yellow.",
+    "cannot-name-red": "You cannot name a red wire.",
+    "game-over": "The mission is over.",
+    "no-such-wire": "There is no such wire.",
+    "no-wires": "You have no wires left to reveal.",
+    "not-a-teammate": "Choose a wire on a teammate's stand.",
+    "not-all-in-hand": "A solo cut needs every remaining wire of that number to be in your hand.",
+    "not-all-red": "You can only reveal your wires when all of them are red.",
+    "not-allowed": "You cannot do that.",
+    "not-blue": "Choose a blue wire for the info token.",
+    "not-info-phase": "It is not time to place an info token.",
+    "not-playing": "The mission is not being played.",
+    "not-seated": "You have no seat at this table.",
+    "not-started": "The mission has not started yet.",
+    "not-your-turn": "It is not your turn.",
+    "not-your-wire": "Choose one of your own wires.",
+    "room-full": "That mission already has all its players.",
+    "value-not-in-hand": "You have no wire of that number.",
+    "wrong-own-wire": "That wire does not match the number you named."
   }
 }

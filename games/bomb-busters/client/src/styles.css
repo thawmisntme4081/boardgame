@@ -5,3 +5,296 @@
   --color-bb-red: #c62828;
   --color-bb-yellow: #e0a800;
 }
+
+/* The drawn board (Bomb Busters 03): the approved mock-up's colors. */
+@theme static {
+  --color-bb-ground: #e8ecef;
+  --color-bb-border: #d3dae1;
+  --color-bb-muted: #5b6673;
+  --color-bb-rail: #212a36;
+  --color-bb-wire-blue: #2563d9;
+  --color-bb-wire-red: #d4263a;
+  --color-bb-wire-yellow: #f5b800;
+  --color-bb-pointed: #ff5a1f;
+  --color-bb-good: #1e8e4e;
+  --color-bb-good-fill: #ddf3e6;
+  --color-bb-info-gray: #c9d1d9;
+  --font-bb-num: Rajdhani, Inter, system-ui, sans-serif;
+}
+
+/* A teammate's cut wire flips over on its stand: back on one face, value on the other. */
+.bb-flip {
+  perspective: 400px;
+}
+.bb-flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.bb-flip-inner[data-flipped='true'] {
+  transform: rotateY(180deg);
+}
+.bb-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.bb-flip-face[data-side='front'] {
+  transform: rotateY(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bb-flip-inner {
+    transition: transform 0.5s ease-in-out;
+  }
+}
+
+/*
+ * Feedback (Bomb Busters 03, task 8): every effect below starts only when a view changes (see
+ * `lib/feedback.ts`). The plain rules are the reduced-motion version: the same information as
+ * a static state held for the effect's time (`steps(1, end)` keeps the first frame, then the
+ * last); the moving version replaces them only with `prefers-reduced-motion: no-preference`.
+ */
+
+/* The detonator's needle turns forward to its new section (it only sets on a new mission). */
+@media (prefers-reduced-motion: no-preference) {
+  .bb-needle[data-moving] {
+    transition: transform 0.8s cubic-bezier(0.45, 0, 0.25, 1);
+  }
+}
+
+/* The section the needle enters flashes once (held, without motion). */
+.bb-dial-flash {
+  opacity: 0;
+  animation: bb-dial-hold 1.4s steps(1, end);
+}
+@keyframes bb-dial-hold {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bb-dial-flash {
+    animation: bb-dial-flash 0.9s ease-out 0.7s both;
+  }
+}
+@keyframes bb-dial-flash {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* A ring around a tile just cut (green) or pointed at by a failed cut (red). */
+.bb-fx-glow,
+.bb-fx-alert {
+  opacity: 0;
+  animation: bb-fx-hold 1.8s steps(1, end);
+}
+.bb-fx-glow {
+  box-shadow:
+    0 0 0 3px var(--color-bb-good),
+    0 0 10px 2px rgb(30 142 78 / 0.55);
+}
+.bb-fx-alert {
+  box-shadow:
+    0 0 0 3px var(--color-bb-wire-red),
+    0 0 10px 2px rgb(212 38 58 / 0.5);
+}
+@keyframes bb-fx-hold {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bb-fx-glow,
+  .bb-fx-alert {
+    animation: bb-fx-fade 1.8s ease-out both;
+  }
+}
+@keyframes bb-fx-fade {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The tile a failed cut pointed at shakes (two names, so a second failure in a row restarts). */
+@media (prefers-reduced-motion: no-preference) {
+  .bb-shake[data-fx='0'] {
+    animation: bb-shake-0 0.5s ease-in-out;
+  }
+  .bb-shake[data-fx='1'] {
+    animation: bb-shake-1 0.5s ease-in-out;
+  }
+}
+@keyframes bb-shake-0 {
+  0%,
+  100% {
+    translate: 0;
+  }
+  20% {
+    translate: -4px;
+  }
+  40% {
+    translate: 4px;
+  }
+  60% {
+    translate: -3px;
+  }
+  80% {
+    translate: 2px;
+  }
+}
+@keyframes bb-shake-1 {
+  0%,
+  100% {
+    translate: 0;
+  }
+  20% {
+    translate: -4px;
+  }
+  40% {
+    translate: 4px;
+  }
+  60% {
+    translate: -3px;
+  }
+  80% {
+    translate: 2px;
+  }
+}
+
+/* An Info token just placed pops in (outlined for a moment, without motion). */
+.bb-token-new {
+  animation: bb-token-hold 1.8s steps(1, end);
+}
+@keyframes bb-token-hold {
+  from {
+    box-shadow: 0 0 0 2px var(--color-bb-pointed);
+  }
+  to {
+    box-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bb-token-new {
+    animation:
+      bb-token-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 0.25s both,
+      bb-token-ring 1.8s ease-out 0.25s both;
+  }
+}
+@keyframes bb-token-pop {
+  from {
+    scale: 0.2;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes bb-token-ring {
+  0%,
+  50% {
+    box-shadow: 0 0 0 2px var(--color-bb-pointed);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+/* The explosion and the success: static for their time without motion; otherwise the red
+   flash, the burst growing and the text slamming in, then everything fades. */
+@media (prefers-reduced-motion: no-preference) {
+  .bb-outcome {
+    animation: bb-outcome-out 0.4s ease-in 2.1s both;
+  }
+  .bb-boom-flash {
+    animation: bb-boom-flash 1.6s ease-out both;
+  }
+  .bb-boom-burst {
+    animation: bb-boom-burst 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+  .bb-boom-text {
+    animation: bb-boom-text 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.12s both;
+  }
+  .bb-success {
+    animation: bb-success-in 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  }
+}
+@keyframes bb-outcome-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes bb-boom-flash {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.45;
+  }
+}
+@keyframes bb-boom-burst {
+  from {
+    scale: 0.15;
+    rotate: -12deg;
+  }
+  to {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+@keyframes bb-boom-text {
+  from {
+    scale: 2.4;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes bb-success-in {
+  from {
+    translate: 0 -24px;
+    scale: 0.9;
+    opacity: 0;
+  }
+  to {
+    translate: 0;
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+/* The shared tile back: a dark diagonal pattern. */
+.bb-back {
+  background-color: #2b3441;
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgb(255 255 255 / 0.07) 0 2px,
+    transparent 2px 5px
+  );
+}
