@@ -11,7 +11,7 @@ Needs [Bomb Busters 02](phase-02-walking-skeleton.md) and the epic's [product de
 ## Feature scope
 
 - **In:** a design proposal approved by the user before any drawing; wire tiles drawn in SVG (blue, red, yellow; front for the owner, back for the others; cut; with an Info token; pointed at); one or two stands per player; the board's number track 1-12 with the red and yellow markers (blank or "?") and Validation tokens, the five Equipment spaces (empty until 05), the detonator dial with its sections and the skull (settled in [phase 01](phase-01-rules-core.md#settled-with-the-user-2026-12-15)), the mission card (front and back, from the mission data); character cards shown (the Captain's marked); the setup token step; Dual Cut by pointing, Solo Cut, Reveal Red; the last action shown on the table; the dial's advance, cuts, the explosion and the success; whose turn, skipped players, the communication reminder; a "Rules" dialog; the game-over dialog with "Retry"; server error codes as toasts (`errorText`).
-- **Out:** the Double Detector (04); Equipment controls (05); the mission picker and history (06); translations beyond English (07).
+- **Out:** the Double Detector (04); Equipment controls (05); the mission picker and history (06); translations beyond English (12, the last phase).
 
 ## Tasks
 

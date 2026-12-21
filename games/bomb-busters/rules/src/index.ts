@@ -18,3 +18,4 @@ export * from './moves';
 export * from './legal';
 export * from './views';
 export * from './table';
+export * from './record';

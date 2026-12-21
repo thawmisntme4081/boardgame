@@ -46,6 +46,12 @@
     "players": "Players",
     "mission": "Mission",
     "missionOption": "Mission {{number}} - {{title}}",
+    "group": {
+      "novice": "Novice",
+      "intermediate": "Intermediate",
+      "expert": "Expert"
+    },
+    "recommended": "Recommended: play the missions in order, 1 to 8. None is locked.",
     "waitingForPlayers_one": "Waiting for 1 more player",
     "waitingForPlayers_other": "Waiting for {{count}} more players",
     "seated": "Seated: {{seats}}",
@@ -217,7 +223,9 @@
       "detonator": "The detonator reached the skull."
     },
     "retry": "Retry",
-    "nextMission": "Next mission: {{mission}}",
+    "nextMission": "Next mission",
+    "offerNext": "Offer {{mission}}",
+    "cancelNext": "Cancel",
     "offeredRetry": "{{name}} offers to retry this mission.",
     "offeredNext": "{{name}} offers to play {{mission}}.",
     "waitingFor": "Waiting for {{names}}.",
@@ -459,5 +467,19 @@
     "next": "Next expert",
     "number": "Number",
     "seatCard": "{{name}}'s card"
+  },
+  "record": {
+    "title": "Mission record",
+    "tabGames": "Missions played",
+    "number": "#",
+    "wins": "Won",
+    "losses": "Lost",
+    "wonMark": "Won at least once",
+    "empty": "No mission finished yet.",
+    "players_one": "{{count}} player",
+    "players_other": "{{count}} players",
+    "with": "with {{names}}",
+    "captain": "Captain: {{name}}",
+    "youCaptain": "you were Captain"
   }
 }

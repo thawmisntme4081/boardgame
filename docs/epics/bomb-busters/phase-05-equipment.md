@@ -13,7 +13,7 @@ The rulebook prints none of the 12 cards' texts: their texts are in "Settled" be
 ## Feature scope
 
 - **In:** the 12 cards' data (value, name, text, when it may be used, its effect) from the physical cards; as many cards on the board as players, chosen as Q2 says, or none when the mission says so; unlocking the first time 2 wires of a card's value are cut; one use per card, shown facedown afterwards; `use-equipment` from any seat (allowed by `validate`, not listed in `actors`), several in a row; the cards that change a Dual Cut (Triple Detector, Super Detector, X or Y Ray, Stabilizer, as their texts say) and their combinations; the "=" and "≠" tokens; the views.
-- **Out:** equipment from the Surprise boxes (08+).
+- **Out:** equipment from the Surprise boxes (07+).
 
 ## Tasks
 

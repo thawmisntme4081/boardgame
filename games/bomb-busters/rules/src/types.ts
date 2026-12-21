@@ -77,7 +77,7 @@ export interface InPlay {
 
 /**
  * The personal equipment on a character card (rulebook page 7). Every base card's is the Double
- * Detector (settled with the user, Q4); other characters come with later boxes (phase 08+).
+ * Detector (settled with the user, Q4); other characters come with later boxes (phase 09+).
  */
 export type PersonalEquipment = 'double-detector';
 

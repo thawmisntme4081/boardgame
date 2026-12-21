@@ -9,10 +9,13 @@ import { Button } from '@platform/ui/components/button';
 import { GameOverFrame, OfferNote } from '@platform/ui/GameOver';
 import { seatInfo, type RematchState, type SeatPresence } from '@platform/ui/game';
 import { Bomb, Hourglass, PartyPopper, RefreshCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MissionPicker } from './MissionPicker';
+import { wonMissions } from '../lib/record';
 import { missionName, missionText, nextMission, seatName } from '../lib/text';
 import { platform } from '../platform';
+import { useBombBusters } from '../store';
 import { OUTCOME_MS } from './Outcome';
 
 export function MissionEnd({
@@ -29,10 +32,15 @@ export function MissionEnd({
 }) {
   const { t } = useTranslation('bomb-busters');
   const [pending, setPending] = useState(false);
+  // The picker of the next mission, open with the choice made (the next mission preselected).
+  const [choosing, setChoosing] = useState<MissionId | null>(null);
   // The result hidden to look at the table; a new rematch offer (or taking it back) shows it again.
   const [hiddenFor, setHiddenFor] = useState<string | null | false>(false);
   // The overlay of the mission's end plays alone first; a reload opens the dialog at once.
   const [shownFor, setShownFor] = useState<number | null>(null);
+  // The player's Mission record (this mission already in it) marks the won missions in the picker.
+  const records = useBombBusters((s) => s.records);
+  const wonBefore = useMemo(() => wonMissions(records), [records]);
   useEffect(() => {
     if (outcomeId === null) return;
     const timer = setTimeout(() => setShownFor(outcomeId), OUTCOME_MS);
@@ -96,7 +104,7 @@ export function MissionEnd({
         )}
         {you && (
           <div className="flex flex-wrap justify-center gap-2">
-            {!offered && (
+            {!offered && choosing === null && (
               <>
                 <Button
                   data-testid="retry"
@@ -112,12 +120,40 @@ export function MissionEnd({
                     variant="outline"
                     className="h-11"
                     disabled={pending}
-                    onClick={() => void ask(() => platform().rematch({ mission: next }))}
+                    onClick={() => setChoosing(next)}
                   >
-                    {t('end.nextMission', { mission: missionName(next) })}
+                    {t('end.nextMission')}
                   </Button>
                 )}
               </>
+            )}
+            {!offered && choosing !== null && (
+              <div className="flex w-full flex-col gap-3">
+                <MissionPicker
+                  id="bomb-busters-next-mission"
+                  value={choosing}
+                  won={wonBefore}
+                  onChange={setChoosing}
+                />
+                <div className="flex justify-center gap-2">
+                  <Button
+                    data-testid="offer-next-mission"
+                    className="h-11"
+                    disabled={pending}
+                    onClick={() => void ask(() => platform().rematch({ mission: choosing }))}
+                  >
+                    {t('end.offerNext', { mission: missionName(choosing) })}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-11"
+                    disabled={pending}
+                    onClick={() => setChoosing(null)}
+                  >
+                    {t('end.cancelNext')}
+                  </Button>
+                </div>
+              </div>
             )}
             {offered && !answered && (
               <Button

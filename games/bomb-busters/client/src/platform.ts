@@ -14,3 +14,6 @@ export function platform(): PlatformApi<BombBustersMove, BombBustersLobby> {
   if (!api) throw new Error('Bomb Busters used before the platform connected it');
   return api;
 }
+
+/** Whether the player is signed in (false before the platform connected, as in unit tests). */
+export const signedIn = (): boolean => api?.signedIn() ?? false;

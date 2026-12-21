@@ -1,5 +1,6 @@
 import {
   EQUIPMENT,
+  isMissionRecord,
   type BombBustersMove,
   type BombBustersView,
   type DetectorKind,
@@ -10,10 +11,11 @@ import {
 import type { SeatPresence } from '@platform/ui/game';
 import { toast } from 'sonner';
 import { create } from 'zustand';
-import { t } from './i18n';
+import { NS, t } from './i18n';
 import type { Flow } from './lib/equipment';
+import { clearRecords, loadRecords, recordFor, saveRecord, type MissionRecord } from './lib/record';
 import { seatName, wireLabel } from './lib/text';
-import { platform } from './platform';
+import { platform, signedIn } from './platform';
 
 /**
  * Bomb Busters' own UI state, next to the platform's store (connection, session, the latest view
@@ -59,6 +61,14 @@ export interface BombBustersStore {
     presence?: SeatPresence | null,
   ) => void;
   reset: () => void;
+  /** The Mission record shown: the account's (from the server) when signed in, else the device's; newest first. */
+  records: MissionRecord[];
+  /**
+   * Loads the right Mission record: signed in, the device's missions from before go to the
+   * account first (the device's copy is cleared once the server has them), then the account's
+   * record; signed out, the device's.
+   */
+  syncRecords: () => Promise<void>;
 }
 
 export const useBombBusters = create<BombBustersStore>((set, get) => ({
@@ -105,6 +115,11 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
   onView: (view, before, presence = null) => {
     const live = !get().stale;
     if (!live) set({ stale: false });
+    // A mission that just ended goes into the Mission record (once): signed in, the server wrote
+    // the account's entry before this view was sent; a guest keeps it on this device.
+    const record = recordFor(before, view, presence, Date.now());
+    if (record && signedIn()) void get().syncRecords();
+    else if (record) set({ records: saveRecord(record) });
     const sameMission =
       view.phase !== 'waiting' &&
       !!before &&
@@ -145,6 +160,15 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
     }
   },
   reset: () => set({ choices: {}, flow: null, busy: false, stale: false }),
+  records: loadRecords(),
+  syncRecords: async () => {
+    if (!signedIn()) return void set({ records: loadRecords() });
+    // First time signed in on this device: its missions go to the account, then the copy goes.
+    const local = loadRecords();
+    if (local.length > 0 && (await platform().importFlightLog(NS, local))) clearRecords();
+    const records = await platform().flightLog(NS);
+    if (records && signedIn()) set({ records: records.filter(isMissionRecord) });
+  },
 }));
 
 /** The new entries of the Equipment log, when `view` follows `before`. */

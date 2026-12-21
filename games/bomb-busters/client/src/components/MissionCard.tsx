@@ -72,7 +72,7 @@ export function MissionCard({
         <ul className="flex flex-col gap-1 text-sm" aria-label={t('missionCard.setup')}>
           {someBlues && (
             <li className="flex items-center gap-2" data-testid="mission-blue">
-              <span aria-hidden className="size-[18px] shrink-0 rounded-[3px] bg-bb-wire-blue" />
+              <span aria-hidden className="size-4.5 shrink-0 rounded-[3px] bg-bb-wire-blue" />
               <span>{t('missionCard.blue', { low: blues[0], high: blues[blues.length - 1] })}</span>
             </li>
           )}

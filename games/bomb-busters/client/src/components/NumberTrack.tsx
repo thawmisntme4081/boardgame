@@ -28,7 +28,7 @@ export function MarkerChip({
       data-testid="marker"
       data-color={color}
       data-side={side}
-      className={`inline-flex size-[18px] shrink-0 items-center justify-center rounded-[3px] font-bb-num text-xs leading-none font-bold ${fill} ${className}`}
+      className={`inline-flex size-4.5 shrink-0 items-center justify-center rounded-[3px] font-bb-num text-xs leading-none font-bold ${fill} ${className}`}
     >
       {side === '?' ? '?' : null}
     </span>
@@ -92,7 +92,7 @@ export function NumberTrack({
                 {value}
               </span>
               {value < BLUE_VALUES.length && (
-                <span className="relative w-[22px] shrink-0">
+                <span className="relative w-5.5 shrink-0">
                   {yellow && (
                     <MarkerChip
                       color="yellow"

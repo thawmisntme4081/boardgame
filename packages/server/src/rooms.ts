@@ -225,7 +225,8 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
 
   /**
    * Adds games a device kept before sign-in to the account's Flight Log. Invalid records are
-   * skipped; one already there (same game, scenario, seat and end time) is not added twice.
+   * skipped; one already there (same game and the same key from the game's `importRecord`, e.g.
+   * Sky Team's scenario, seat and end time) is not added twice.
    * Returns how many records were valid, or `undefined` if the game cannot import.
    */
   importFlightLog(userId: string, gameId: string, raw: unknown[]): number | undefined {
@@ -234,11 +235,10 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
     const entries = raw.flatMap((item) => {
       const parsed = entry.importRecord!(item);
       if (!parsed) return [];
-      const { seat, scenario } = parsed.record as { seat: string; scenario: string };
       return [
         {
           userId,
-          matchId: `import:${gameId}:${scenario}:${seat}:${parsed.at}`,
+          matchId: `import:${gameId}:${parsed.key}`,
           gameId,
           endedAt: parsed.at,
           record: parsed.record,
@@ -845,11 +845,12 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
     const { definition, flightRecord } = this.entry(room);
     if (!this.store || !flightRecord) return;
     const players = this.players(room);
+    const names = Object.fromEntries(players.map((p) => [p.seat, p.name]));
     const entries = players.flatMap((player) => {
       if (!player.userId) return [];
       const view = definition.view(room.game, player.seat, at);
       const others = players.filter((p) => p !== player).map((p) => p.name);
-      const record = flightRecord(view, others, at);
+      const record = flightRecord(view, others, at, names);
       return record == null
         ? []
         : [

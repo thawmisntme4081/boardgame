@@ -1,17 +1,17 @@
-# Bomb Busters 07: Translations
+# Bomb Busters 12: Translations
 
 [← Bomb Busters epic](EPIC.md) · [Master plan](../../PLAN.md) · **Status: ⏳ Not started** · Effort: **medium**
 
-Needs [Bomb Busters 06](phase-06-setup-missions-and-history.md), so the translations cover every text at once. Follow Sky Team 10's, Pandemic 07's and Fantastic Factories 07's way of working: glossary first, then the files. Languages per product decision 4 (recommended EN, VI, FR).
+The last phase (settled 2026-12-21): it comes after the base game (06) and after every Surprise box the user wanted (07-11, on hold until wanted), so every text is translated once. Until then the game is English only (`vi` and `fr` point to the English file in `i18n.ts`). A box added later brings its English texts and a translation task of its own. Follow Sky Team 10's, Pandemic 07's and Fantastic Factories 07's way of working: glossary first, then the files. Languages per product decision 4 (recommended EN, VI, FR).
 
 ## Goals
 
-- The game in English, Vietnamese and French: the board, the actions, the mission cards' texts, the Equipment and character cards.
+- The game in English, Vietnamese and French: the board, the actions, the mission cards' texts (every mission built so far, the training ones and the boxes), the Equipment and character cards.
 
 ## Feature scope
 
 - **In:** `games/bomb-busters/client/src/locales/{en,vi,fr}.json` (same keys); a glossary in this file (wire, tile stand, cut, Dual Cut, Solo Cut, Reveal Your Red Wires, Info token, Validation token, detonator dial, Captain, bomb disposal expert, Equipment, character, mission, Novice / Intermediate / Expert, success, failure); plurals `_one` / `_other`; French spacing (no-break spaces before `: ; ! ?`); the mission and Equipment texts fitting on the drawn cards in every language.
-- **Out:** the Surprise boxes' texts (each box's phase brings its own in the three languages); the audio files (product decision 13).
+- **Out:** the texts of boxes not built yet (a box added later extends the three files itself); the audio files (product decision 13).
 
 ## Tasks
 

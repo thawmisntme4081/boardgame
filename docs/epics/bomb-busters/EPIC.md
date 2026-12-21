@@ -1,6 +1,6 @@
 # Epic: Bomb Busters
 
-[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (phase 06 next)** · Effort: **high overall; every task low or medium**
+[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (base game in English done; boxes 07-11 on hold, translations 12 last)** · Effort: **high overall; every task low or medium**
 
 ## Goal
 
@@ -15,12 +15,12 @@ The rules reference, written from the rulebook, is [`docs/reference/bomb-busters
 - **Equipment used by anyone at any time**, outside their turn. Optional out-of-turn moves are allowed by `validate` and left out of `actors` (Pandemic 05); no change expected.
 - **A turn order that skips players** whose stands are empty: game logic in `actors`.
 - **Missions in sequence and a rotating Captain.** The mission is part of the config; "Retry" and "Next mission" are a rematch (`room:rematch { matchId, config }`, every seated player accepts, as Sky Team's scenario picker after a game); the Captain moves to the next seat through `setup.previous`. No campaign concept in the platform: progress is each account's Flight Log.
-- **The second game with a Flight Log, the first with 2-5 players in it.** `flightRecord(view, others, at)` already takes every other player's name, but `RoomManager.importFlightLog` (`packages/server/src/rooms.ts`) builds the import key from the record's `seat` and `scenario` fields, which is Sky Team's record shape. A generic key is the one platform change found so far (phase 06, if the Flight Log is wanted).
+- **The second game with an account record, the first with 2-5 players in it.** `flightRecord(view, others, at)` already takes every other player's name, but `RoomManager.importFlightLog` (`packages/server/src/rooms.ts`) builds the import key from the record's `seat` and `scenario` fields, which is Sky Team's record shape. A generic key is the one platform change found so far (phase 06, if the Flight Log is wanted).
 - **Saved progress:** a mission in play is saved like every match (Platform 04); nothing new.
 
 **Licensing:** a published, trademarked game (Cocktail Games; US edition by Pegasus Spiele). Fine for the private, invite-only site; a public site needs the publisher's permission or an original game. The tiles, board and cards are drawn in SVG from their data; we do not use the rulebook's pictures (to confirm, product decision 15).
 
-**Epic done when:** 2-5 players finish every training mission (1-8) on the chosen devices, with the Double Detector, every Equipment card and all rules tested, in EN, VI and FR (phases 01-07). The Surprise boxes (08 and later) come after, when wanted and when their contents are available.
+**Epic done when:** 2-5 players finish every training mission (1-8) on the chosen devices, with the Double Detector, every Equipment card and all rules tested, in English (phases 01-06), then in EN, VI and FR once, in the last phase (12, after any Surprise box built before it). The Surprise boxes (07-11) are optional, one phase per group of missions, written when the user has opened the box and asks.
 
 ## Phases
 
@@ -33,17 +33,20 @@ The rules reference, written from the rulebook, is [`docs/reference/bomb-busters
 | 03 | [Board and client](phase-03-board-and-client.md): design, drawn tiles and stands, the board (track, markers, Validation tokens, dial, mission card), pointing at a wire, setup tokens, feedback, game over | ✅ Done | High | 13 |
 | 04 | [Character cards: the Double Detector](phase-04-double-detector.md): two wires pointed at, the teammate's answer, the red-wire exception; rules and UI | ✅ Done | Medium | 7 |
 | 05 | [Equipment cards](phase-05-equipment.md): the 12 cards, unlocking, one use each, out of turn; rules and UI | ✅ Done | Medium-high | 8 |
-| 06 | [Setup, missions and history](phase-06-setup-missions-and-history.md): lobby (players, mission 1-8), Captain, Retry / Next mission, Flight Log; the epic's check | ⏳ Not started | Medium | 7 |
-| 07 | [Translations](phase-07-translations.md): EN, VI, FR | ⏳ Not started | Medium | 5 |
-| 08 | [Missions 9-19](phase-08-missions-9-19.md): the first Surprise box and the mission rule hooks (only when wanted and its contents given) | ⏸ On hold until wanted | Medium-high (estimate) | 8 (estimate) |
-| 09+ | The other Surprise boxes (20-30, 31-42, the fifth box (Q20), 55-66), one phase each; files written when each starts | ⏸ On hold until wanted | - | - |
+| 06 | [Setup, missions and history](phase-06-setup-missions-and-history.md): lobby (players, mission 1-8), Captain, Retry / Next mission, Flight Log; the epic's check | ✅ Done | Medium | 7 |
+| 07 | [Missions 9-19](phase-07-missions-9-19.md): the first Surprise box and the mission rule hooks (only when wanted and its contents given) | ⏸ On hold until wanted | Medium-high (estimate) | 8 (estimate) |
+| 08 | [Missions 20-30](phase-08-missions-20-30.md): the second Surprise box | ⏸ On hold until wanted | - | - |
+| 09 | [Missions 31-42](phase-09-missions-31-42.md): the third box, with the new character cards from mission 31 on | ⏸ On hold until wanted | - | - |
+| 10 | [Missions 43-54](phase-10-missions-43-54.md): the fourth box | ⏸ On hold until wanted | - | - |
+| 11 | [Missions 55-66](phase-11-missions-55-66.md): the fifth box | ⏸ On hold until wanted | - | - |
+| 12 | [Translations](phase-12-translations.md): EN, VI, FR, once, for everything built (the last phase, after the last box the user wanted) | ⏳ Not started | Medium | 5 |
 
 The rulebook is the spec (`docs/rulebooks/BombBusters.pdf`, 8 pages, kept out of git). Every unclear rule goes into the phase file's Open questions, marked "Assumption (to confirm)" or "Question"; the product questions are below.
 
 ## Order and dependencies
 
 - Needs the [Platform epic](../platform/EPIC.md) (done), and reuses what [Pandemic](../pandemic/EPIC.md) (N seats, prompts, out-of-turn moves, the waiting table) and [Fantastic Factories](../fantastic-factories/EPIC.md) (5 seats, the held seat) proved. Its place in the [master plan's order](../../PLAN.md#order) is the user's choice (product decision 16).
-- Phases run in order 01 → 07; 04 and 05 are independent of each other once 03 is done; 08 needs 06 and adds its own texts in the three languages.
+- Phases run in order 01 → 06 (the base game, in English); 04 and 05 are independent of each other once 03 is done; 07-11 are one phase per group of missions (66 in all: the 8 training missions, then 9-19, 20-30, 31-42, 43-54, 55-66), optional and written only when the user has opened the box and asks for it (07 also builds the mission rule hooks the later ones reuse); **12, the translations, is last** (settled 2026-12-21) so that no text is translated twice: it covers the base game and every box built before it. The epic is playable in English after 06 and finished after 12.
 - Layout (as Fantastic Factories): `games/bomb-busters/rules` (its `GameDefinition`, imported only as `<rules package>/definition`) and `games/bomb-busters/client` (a `GameClientModule`, lazy chunk `assets/bomb-busters-*.js`), registered in `packages/server/src/games.ts` and `packages/web/src/games.ts`, plus `games.bomb-busters` in the platform texts and an `@import` / `@source` in `packages/web/src/index.css`. The packages are `@bomb-busters/rules` and `@bomb-busters/client` (product decision 14).
 - Epic done when also: no Bomb Busters code in the platform packages.
 
@@ -54,8 +57,8 @@ Settled with the user: 6 and 14 (2026-12-15), all the others as recommended (202
 1. **Player counts in the first version.** Recommended: **all of 2-5** from phase 01. The 2- and 3-player double stands are a small rule (two stands, one hand), and the platform already runs 5 seats.
 2. **Missions in scope.** Recommended: **the 8 training missions** in this epic, with their setup data typed in from the user's cards; each Surprise box later as its own phase, on hold until wanted, from the box's contents (they are spoilers and not in the rulebook).
 3. **Devices.** Recommended: **desktop only**, like Pandemic and Fantastic Factories (no phone or tablet layout, no iPhone or Pixel runs). Five players with up to two stands each do not fit a phone well. Alternative: mobile-first like Sky Team, at a higher cost in phase 03.
-4. **Languages.** Recommended: **EN, VI and FR** (phase 07). Equipment and mission names translated too (they are plain words that say what the card does), unlike Fantastic Factories' card names; to confirm.
-5. **Mission progress.** Recommended: a **Flight Log per account** (each player's wins and losses per mission, like the table on the back of the box; guests on the device, as Sky Team), a check mark on won missions in the picker, and **no locking**: any mission can be chosen, in the recommended order. Locks do not fit rooms where players have different progress.
+4. **Languages.** Recommended: **EN, VI and FR** (phase 12, the last). Equipment and mission names translated too (they are plain words that say what the card does), unlike Fantastic Factories' card names; to confirm.
+5. **Mission progress.** Recommended: a **Mission record per account** (the game's own name; the platform's tables and API keep their Sky Team names `flight_log`, `/api/flight-log`) (each player's wins and losses per mission, like the table on the back of the box; guests on the device, as Sky Team), a check mark on won missions in the picker, and **no locking**: any mission can be chosen, in the recommended order. Locks do not fit rooms where players have different progress.
 6. **A player who leaves mid-mission.** Settled (2026-12-15): the seat is **held** (`meta.leave: 'hold'`), as Pandemic and Fantastic Factories: the others wait for someone to take it over (its wires stay).
 7. **Turn timer.** Recommended: **none**.
 8. **Undo.** Recommended: **none** (a cut reveals hidden wires; it cannot be taken back).
