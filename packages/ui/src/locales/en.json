@@ -18,6 +18,10 @@
     "fantastic-factories": {
       "name": "Fantastic Factories",
       "blurb": "Two to five players, competitive: draft cards, roll your dice and build the best factories."
+    },
+    "bomb-busters": {
+      "name": "Bomb Busters",
+      "blurb": "Two to five players, cooperative: cut every wire before the bomb goes off."
     }
   },
   "gate": {

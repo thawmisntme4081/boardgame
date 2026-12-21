@@ -1,21 +1,39 @@
 // The table before the mission: players take seats, and once the number the creator chose in the
 // lobby is seated (never earlier with fewer) the wires are dealt.
 import type { MissionId } from './missions';
-import { createGame } from './setup';
+import { createGame, nextCaptain } from './setup';
 import { SEATS, fail, ok, type BombBustersState, type Check, type SeatId } from './types';
 
-/** A table for `players` players: the mission is dealt if they are all seated. */
+/**
+ * A table for `players` players: the mission is dealt if they are all seated. After a mission
+ * (`lastCaptain`, its Captain) the next seat after that Captain's is the Captain; a new table
+ * draws one at random.
+ */
 export function openTable(options: {
   seats: readonly SeatId[];
   players: number;
   mission: MissionId;
   seed: number;
+  lastCaptain?: SeatId;
 }): BombBustersState {
-  const { seats, players, mission, seed } = options;
+  const { seats, players, mission, seed, lastCaptain } = options;
   if (seats.length >= players) {
-    return createGame({ seats: [...seats].sort().slice(0, players), mission, seed });
+    const dealt = [...seats].sort().slice(0, players);
+    return createGame({
+      seats: dealt,
+      mission,
+      seed,
+      ...(lastCaptain && { captain: nextCaptain(dealt, lastCaptain) }),
+    });
   }
-  return { phase: 'waiting', seated: [...seats], players, mission, seed };
+  return {
+    phase: 'waiting',
+    seated: [...seats],
+    players,
+    mission,
+    seed,
+    ...(lastCaptain && { lastCaptain }),
+  };
 }
 
 /**
@@ -49,5 +67,6 @@ export function seatJoined(state: BombBustersState, seat: SeatId): BombBustersSt
     players: state.players,
     mission: state.mission,
     seed: state.seed,
+    ...(state.lastCaptain && { lastCaptain: state.lastCaptain }),
   });
 }

@@ -60,7 +60,7 @@ describe('the engine test kit', () => {
     });
   }
 
-  for (const mission of ['m1', 'm2', 'm3', 'm4', 'm5'] as const) {
+  for (const mission of ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'] as const) {
     it(`plays and replays training mission ${mission} for 2 to 5 players`, () => {
       for (const players of [2, 3, 4, 5]) {
         for (let seed = 1; seed <= 5; seed++) {
@@ -189,6 +189,79 @@ describe('the definition', () => {
     const next = setup(4, ['p1', 'p2', 'p3'], dealt()) as GameState;
     expect(next.seats).toEqual(['p1', 'p2', 'p3']);
     expect(setup(4, ['p1'], dealt())).toMatchObject({ phase: 'waiting', players: 4 });
+  });
+
+  describe("the Captain's rotation", () => {
+    const over = (seats: SeatId[], captain: SeatId): GameState => ({
+      ...(setup(seats.length, seats) as GameState),
+      captain,
+      phase: 'over',
+      ended: { won: false, reason: 'red-wire' },
+    });
+    const captainOf = (state: BombBustersState) => (state as GameState).captain;
+
+    it('passes to the next seat at every new mission, going round', () => {
+      const seats: SeatId[] = ['p1', 'p2', 'p3', 'p4', 'p5'];
+      let game = over(seats, 'p3');
+      const captains: SeatId[] = [];
+      for (let i = 0; i < 5; i++) {
+        game = { ...(setup(5, seats, game) as GameState), phase: 'over' };
+        captains.push(game.captain);
+      }
+      expect(captains).toEqual(['p4', 'p5', 'p1', 'p2', 'p3']);
+    });
+
+    it('starts the turns and the deal with the new Captain', () => {
+      const next = setup(3, ['p1', 'p2', 'p3'], over(['p1', 'p2', 'p3'], 'p1')) as GameState;
+      expect(next).toMatchObject({ phase: 'info', captain: 'p2', turn: 'p2' });
+      // With three players the Captain holds two stands.
+      expect(next.stands.p2).toHaveLength(2);
+      expect(next.stands.p1).toHaveLength(1);
+    });
+
+    it('keeps the players and lets the rematch change the mission', () => {
+      const previous = { ...over(['p1', 'p2', 'p3'], 'p2'), mission: 'm1' as const };
+      const next = bombBusters.setup({
+        config: { players: 3, mission: 'm2' },
+        seats: ['p1', 'p2', 'p3'],
+        host: 'p1',
+        seed: 9,
+        previous,
+      }) as GameState;
+      expect(next).toMatchObject({ mission: 'm2', seats: ['p1', 'p2', 'p3'], captain: 'p3' });
+    });
+
+    it('skips a seat given up, even the last Captain', () => {
+      const four: SeatId[] = ['p1', 'p2', 'p3', 'p4'];
+      expect(captainOf(setup(4, ['p1', 'p3', 'p4'], over(four, 'p1')))).toBe('p3');
+      // The last Captain (p3) left: the seat after theirs.
+      expect(captainOf(setup(4, ['p1', 'p2', 'p4'], over(four, 'p3')))).toBe('p4');
+      expect(captainOf(setup(4, ['p1', 'p2'], over(four, 'p4')))).toBe('p1');
+    });
+
+    it('remembers the last Captain while a table waits again, then deals after them', () => {
+      let table = setup(3, ['p3'], over(['p1', 'p2', 'p3'], 'p3'));
+      expect(table).toMatchObject({ phase: 'waiting', seated: ['p3'], lastCaptain: 'p3' });
+      // A new setup while waiting keeps it.
+      table = setup(2, ['p3'], table);
+      expect(table).toMatchObject({ phase: 'waiting', players: 2, lastCaptain: 'p3' });
+      table = bombBusters.apply(table, { type: 'table:join', seat: 'p1' }, system);
+      expect(table).toMatchObject({ phase: 'info', seats: ['p1', 'p3'], captain: 'p1' });
+    });
+
+    it('draws the Captain of a new table from the seed', () => {
+      const captains = new Set<SeatId>();
+      for (let seed = 1; seed <= 30; seed++) {
+        const table = bombBusters.setup({
+          config: { players: 3, mission: 'dev' },
+          seats: ['p1', 'p2', 'p3'],
+          host: 'p1',
+          seed,
+        });
+        captains.add(captainOf(table));
+      }
+      expect([...captains].sort()).toEqual(['p1', 'p2', 'p3']);
+    });
   });
 
   it('never deals to fewer players than are seated', () => {

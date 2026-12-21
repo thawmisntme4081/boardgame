@@ -18,6 +18,10 @@
     "fantastic-factories": {
       "name": "Fantastic Factories",
       "blurb": "Deux à cinq joueurs, compétitif : choisissez des cartes, lancez vos dés et bâtissez les meilleures usines."
+    },
+    "bomb-busters": {
+      "name": "Bomb Busters",
+      "blurb": "De deux à cinq joueurs, coopératif : coupez tous les fils avant que la bombe n’explose."
     }
   },
   "gate": {

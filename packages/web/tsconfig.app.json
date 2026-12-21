@@ -13,6 +13,7 @@
       "@pandemic/rules/definition": ["../../games/pandemic/rules/src/definition.ts"],
       "@factories/rules": ["../../games/fantastic-factories/rules/src/index.ts"],
       "@factories/rules/definition": ["../../games/fantastic-factories/rules/src/definition.ts"],
+      "@bomb-busters/rules": ["../../games/bomb-busters/rules/src/index.ts"],
       "@platform/engine": ["../engine/src/index.ts"],
       "@platform/protocol": ["../protocol/src/index.ts"],
       "@platform/ui/*": ["../ui/src/*"],
@@ -21,7 +22,9 @@
       "@pandemic/client": ["../../games/pandemic/client/src/index.ts"],
       "@pandemic/client/*": ["../../games/pandemic/client/src/*"],
       "@factories/client": ["../../games/fantastic-factories/client/src/index.ts"],
-      "@factories/client/*": ["../../games/fantastic-factories/client/src/*"]
+      "@factories/client/*": ["../../games/fantastic-factories/client/src/*"],
+      "@bomb-busters/client": ["../../games/bomb-busters/client/src/index.ts"],
+      "@bomb-busters/client/*": ["../../games/bomb-busters/client/src/*"]
     }
   },
   "include": [
@@ -34,7 +37,9 @@
     "../../games/sky-team/client/src",
     "../../games/pandemic/client/src",
     "../../games/fantastic-factories/rules/src",
-    "../../games/fantastic-factories/client/src"
+    "../../games/fantastic-factories/client/src",
+    "../../games/bomb-busters/rules/src",
+    "../../games/bomb-busters/client/src"
   ],
   "exclude": [
     "../../games/sky-team/rules/src/**/*.test.ts",
@@ -47,6 +52,12 @@
     "../../games/fantastic-factories/client/src/i18next.d.ts",
     "../../games/fantastic-factories/client/src/**/*.test.ts",
     "../../games/fantastic-factories/client/src/**/*.test.tsx",
+    "../../games/bomb-busters/rules/src/**/*.test.ts",
+    "../../games/bomb-busters/rules/src/test-utils.ts",
+    "../../games/bomb-busters/rules/src/random-play.ts",
+    "../../games/bomb-busters/client/src/i18next.d.ts",
+    "../../games/bomb-busters/client/src/**/*.test.ts",
+    "../../games/bomb-busters/client/src/**/*.test.tsx",
     "../../games/sky-team/client/src/i18next.d.ts",
     "../../games/pandemic/client/src/i18next.d.ts",
     "../../games/pandemic/client/src/**/*.test.ts",

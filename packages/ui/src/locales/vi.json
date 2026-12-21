@@ -18,6 +18,10 @@
     "fantastic-factories": {
       "name": "Fantastic Factories",
       "blurb": "Hai đến năm người, đối kháng: chọn bài, đổ xúc xắc và xây những nhà máy tốt nhất."
+    },
+    "bomb-busters": {
+      "name": "Bomb Busters",
+      "blurb": "Hai đến năm người, hợp tác: cắt hết dây trước khi bom phát nổ."
     }
   },
   "gate": {

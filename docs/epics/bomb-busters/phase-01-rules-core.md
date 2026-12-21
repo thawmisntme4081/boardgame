@@ -1,6 +1,6 @@
 # Bomb Busters 01: Rules core
 
-[← Bomb Busters epic](EPIC.md) · [Master plan](../../PLAN.md) · **Status: 🚧 In progress (tasks 1-13 and 15 done; 14 partly; 16 after the review)** · Effort: **high**
+[← Bomb Busters epic](EPIC.md) · [Master plan](../../PLAN.md) · **Status: ✅ Done** · Effort: **high**
 
 Needs the [Platform epic](../platform/EPIC.md). Uses the epic's settled [product decisions](EPIC.md#product-decisions) 6 (a held seat) and 14 (packages). Copy the layout of `games/fantastic-factories/rules` (and its waiting table, `table.ts`). No UI in this phase. Rules reference: [`bomb-busters-rules.md`](../../reference/bomb-busters-rules.md).
 
@@ -51,7 +51,7 @@ Each task is about one sitting (**L** = low, **M** = medium effort) and ends wit
 
 ## Checklist
 
-- [x] Tile data matches the rulebook (70 tiles); every mission added matches the user's card (70 tiles tested; training missions 1-5 added and tested: wires, red and yellow pools, "2 out of 3" (mission 5), the "2 players" lines, the engine kit; their Equipment is data only until 05)
+- [x] Tile data matches the rulebook (70 tiles); every mission added matches the user's card (70 tiles tested; training missions 1-8 added and tested: wires, red and yellow pools, "x out of y" (missions 5, 7, 8), the "2 players" lines, the engine kit; their Equipment is data only until 05)
 - [x] Every action tested, legal and illegal, for one and two stands
 - [x] Dial, skull, red wire, success and skipped players tested
 - [x] Engine kit passes for 2-5 seats; 1000 random games end without an error
@@ -74,10 +74,10 @@ Each task is about one sitting (**L** = low, **M** = medium effort) and ends wit
 - **The active player's own wire (Q16):** the active player chooses which of their identical wires is cut and names it in the `dual-cut` move (used only on success; nothing about it is shown on failure).
 - **The skull (Q17):** when the needle reaches the skull the mission ends at once and no Info token is placed; the end screen may reveal every wire.
 - **Missions (Q18, the way of working):** every mission has its own setup and its own special rules; the user gives them one mission at a time, and each is added when it arrives. This phase does not wait for all eight.
-- **Mission 3's Equipment replacement:** a drawn Equipment card 2 (Walkie-Talkies) or 12 (Label =) is discarded and replaced on mission 3 only; from mission 4 on the cards are dealt at random, as many as players, with no card replaced unless the mission's card says so (recorded as data in `missions.ts`; dealt in phase 05).
+- **Mission 3's Equipment replacement:** a drawn Equipment card 11 (Coffee Mug) or 12 (Label =) is discarded and replaced on mission 3 only; from mission 4 on the cards are dealt at random, as many as players, with no card replaced unless the mission's card says so (recorded as data in `missions.ts`; dealt in phase 05).
 
 ## Open questions
 
-- **Q18. Training mission data (needed from the cards, one mission at a time).** Missions 1-5 are given (2026-12-15) and added as `m1`-`m5` (see the reference's "Missions added"); their success and failure texts are not given yet, nor mission 5's back (its special rules, if any); mission 5's blue wires (all 48) and Equipment (one per player, none replaced) are inferred from mission 4, not printed on its card. Still needed for missions 6-8: the blue values used, the red and yellow counts and their "x out of y" forms (and any pool the tiles are drawn from), the "2 players" line, whether Equipment cards are on the board, the special rules on the back, and the success and failure texts; and the success and failure texts of missions 1-5. Not blocking this phase: missions missing at its end are added later.
+- **Q18. Training mission data (settled 2026-12-21).** Missions 1-8 are given and added as `m1`-`m8` (see the reference's "Missions added"; 1-6 double-checked against the cards, which fixed mission 3's replaced Equipment cards to 11 and 12). Missions 5-8 print no blue line and no Equipment line: all 48 blue wires and one card per player (none replaced) are inferred from mission 4. Missions 1-7 print no success or failure text and share one generic pair; mission 8 prints its own.
 
-**Done when:** `definition.test.ts` passes the engine kit for 2-5 seats with the per-viewer leak checks, random games reach success and both failures, every training mission given so far plays, and nothing outside `games/bomb-busters` changed except the workspace config.
+**Done when:** `definition.test.ts` passes the engine kit for 2-5 seats with the per-viewer leak checks, random games reach success and both failures, every training mission given so far plays, and nothing outside `games/bomb-busters` changed except the workspace config. ✅ Verified (2026-12-21): the kit runs for 2-5 seats with the leak checks, random games reach success and both failures, missions 1-8 all play, and outside the package only the workspace config and docs changed.

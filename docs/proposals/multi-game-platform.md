@@ -318,6 +318,16 @@ type Outcome =
 - Backward compatible: `opponents` is optional and `Contender` is a string like `SeatId`, so Sky Team, Pandemic and the multi-player Fantastic Factories outcome are unchanged, and outcomes already stored read as before.
 - Nothing else moved: no platform code reads an outcome's kind; it goes through `rooms.ts`, `endInLog` and the match log (`matches.outcome`, JSON) as it is. The `flight_log` table and `flightRecord` are untouched (Fantastic Factories writes no Flight Log). The game's board shows the ranking from its own view, as in 4.8.
 
+### 4.10 What the fourth game changed (Bomb Busters 02)
+
+Bomb Busters is the fourth game: 2-5 seats, cooperative, a hidden hand per seat, turns in order, and a Captain who changes with each mission. Playing it on the platform needed **no change to the contract** (`@platform/engine`, `@platform/protocol`, `rooms.ts`, `handlers.ts`). What was checked, with server tests (`packages/server/src/bomb-busters.test.ts`, `bomb-busters.socket.test.ts`):
+
+- **Hidden hands per seat.** With 5 sockets, each `match:view` holds the seat's own wire values only (no teammate's, no tile set aside, no seed), before and after cuts and failed cuts; after a restart `restoreMatch` (snapshot + moves) gives the same views. `viewFor` was enough; nothing leaked.
+- **The N-player rematch offer.** Every seated player must accept; a maker's offer can be taken back; a late answer for a finished match changes nothing; a player who leaves during an offer drops their own answer, and an offer all the others have accepted starts at once. Retry (same mission) and next mission (another `mission` in the config) use the same path.
+- **`previous` and the Captain.** The Captain's rotation lives in the game's `setup`, which reads the played game through `previous` and moves the Captain to the next seat; the platform knows nothing of it. After a leave, a rematch keeps `config.players` at the old value while the deal is for those seated (two stands each for two players), as in Fantastic Factories; a lone player waits, and the table deals when the seats fill again.
+- **The held seat.** `meta.leave: 'hold'` already does it: a seat left mid-mission keeps its stands and its turn, the others' moves are refused, the turn waits, and `rooms.join` gives the seat to the next player, whose `seq` starts at 0 and who plays it. The leave before a rematch (the table shrinks) is the rematch case above, not this one.
+- **Registry and bundling.** The fourth entry in `games.ts` (lobby schema `players` 2-5 and `mission`; `keepEnded` as the other games; the platform's default `idleTtlMs`; `e2ePatch`), and the server's `tsup` bundles `@bomb-busters/rules` with the other workspace packages.
+
 ## 5. Scaling path
 
 Scale in stages, each triggered by a measurement rather than a guess.

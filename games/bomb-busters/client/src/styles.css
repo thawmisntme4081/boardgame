@@ -1,0 +1,7 @@
+/* Bomb Busters' own tokens (the plain board of Bomb Busters 02; the real board comes in 03). */
+@theme static {
+  --color-bb-ink: #1b1b1f;
+  --color-bb-blue: #2563b8;
+  --color-bb-red: #c62828;
+  --color-bb-yellow: #e0a800;
+}

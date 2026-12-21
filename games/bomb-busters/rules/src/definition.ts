@@ -105,15 +105,29 @@ export const bombBusters: GameDefinition<
   configSchema: bombBustersConfigSchema,
   moveSchema: bombBustersMoveSchema,
 
-  // The mission waits until the number of players chosen in the lobby is seated, then is dealt.
-  // A new mission after one was played: whoever is still seated (2 or more) plays it, with the
-  // Captain drawn anew from the new seed (the rotation comes in Bomb Busters 06). Nobody seated
-  // is ever left out of the deal.
+  // The mission waits until the number of players chosen in the lobby is seated, then is dealt,
+  // with a Captain drawn from the seed. A new mission after one was played (a retry, or another
+  // mission from the rematch's config): whoever is still seated (2 or more) plays it, and the
+  // Captain is the next seat after the last Captain, among those seated (the last Captain may
+  // have left). Nobody seated is ever left out of the deal.
   setup({ config, seats, seed, previous }) {
     const again = previous !== undefined && previous.phase !== 'waiting';
     const players =
       again && seats.length >= MIN_PLAYERS ? seats.length : Math.max(config.players, seats.length);
-    return openTable({ seats: seats as SeatId[], players, mission: config.mission, seed });
+    // A table that waits again after a mission (and changed its setup meanwhile) keeps the turn.
+    const lastCaptain =
+      previous === undefined
+        ? undefined
+        : previous.phase === 'waiting'
+          ? previous.lastCaptain
+          : previous.captain;
+    return openTable({
+      seats: seats as SeatId[],
+      players,
+      mission: config.mission,
+      seed,
+      ...(lastCaptain && { lastCaptain }),
+    });
   },
   actors,
   validate: check,

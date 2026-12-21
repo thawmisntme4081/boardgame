@@ -4,9 +4,11 @@
 @import '@sky/client/styles.css';
 @import '@pandemic/client/styles.css';
 @import '@factories/client/styles.css';
+@import '@bomb-busters/client/styles.css';
 
 /* Classes used in the kit and in every installed game. */
 @source '../../ui/src';
 @source '../../../games/sky-team/client/src';
 @source '../../../games/pandemic/client/src';
 @source '../../../games/fantastic-factories/client/src';
+@source '../../../games/bomb-busters/client/src';

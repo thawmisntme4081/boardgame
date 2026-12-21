@@ -10,6 +10,8 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@bomb-busters/client": "workspace:*",
+    "@bomb-busters/rules": "workspace:*",
     "@factories/client": "workspace:*",
     "@factories/rules": "workspace:*",
     "@platform/ui": "workspace:*",

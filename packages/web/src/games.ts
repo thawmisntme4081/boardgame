@@ -3,6 +3,7 @@
 import type { GameClientModule, PlatformApi } from '@platform/ui/game';
 import { addLocales } from '@platform/ui/i18n';
 import { useEffect, useState } from 'react';
+import bombBustersImage from './assets/thumbnails/bomb-busters.svg';
 import factoriesImage from './assets/thumbnails/fantastic-factories.svg';
 import pandemicImage from './assets/thumbnails/pandemic.webp';
 import skyTeamImage from './assets/thumbnails/sky-team.webp';
@@ -28,6 +29,11 @@ export const GAMES: readonly GameInfo[] = [
     id: 'fantastic-factories',
     load: () => import('@factories/client') as Promise<{ default: GameClientModule }>,
     image: factoriesImage,
+  },
+  {
+    id: 'bomb-busters',
+    load: () => import('@bomb-busters/client') as Promise<{ default: GameClientModule }>,
+    image: bombBustersImage,
   },
 ];
 

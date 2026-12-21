@@ -1,0 +1,69 @@
+// The plain board's words for seats, values, wires and missions (texts from the game's locale
+// files; the drawn board comes in Bomb Busters 03).
+import {
+  MISSION_IDS,
+  missionOf,
+  parseWireId,
+  tileOf,
+  type Face,
+  type MissionId,
+  type PlayValue,
+  type SeatId,
+  type TableView,
+} from '@bomb-busters/rules';
+import { playerName, type SeatPresence } from '@platform/ui/game';
+import { t } from '../i18n';
+
+/** A seat's player by name, or "Player N" when nobody was seen there. */
+export function seatName(presence: SeatPresence | null, seat: SeatId): string {
+  return playerName(presence, seat) ?? t('board.seat', { n: seat.slice(1) });
+}
+
+/** A value as named in play: a blue number, "Yellow" or "Red". */
+export function valueLabel(value: PlayValue): string {
+  if (value === 'yellow') return t('values.yellow');
+  if (value === 'red') return t('values.red');
+  return String(value);
+}
+
+/** A tile's face as printed, with its color for red and yellow tiles ("Yellow 4.1"). */
+export function faceLabel(face: Face): string {
+  const tile = tileOf(face);
+  if (tile.color === 'yellow') return t('values.yellowFace', { face });
+  if (tile.color === 'red') return t('values.redFace', { face });
+  return face;
+}
+
+/** A wire by its owner and place: "Ann, wire 4", or "Ann, stand 2, wire 4" with two stands. */
+export function wireLabel(view: TableView, presence: SeatPresence | null, id: string): string {
+  const place = parseWireId(id);
+  if (!place) return id;
+  const name = seatName(presence, place.seat);
+  return (view.stands[place.seat]?.length ?? 0) > 1
+    ? t('board.wireOnStand', { name, stand: place.stand, position: place.position })
+    : t('board.wire', { name, position: place.position });
+}
+
+/** A mission's name: "Mission 3 - TRAINING, Day 3", or the development mission's. */
+export function missionName(id: MissionId): string {
+  const mission = missionOf(id);
+  if (mission.number === null || !mission.card) return t('board.missionDev');
+  return t('lobby.missionOption', { number: mission.number, title: mission.card.title });
+}
+
+/** The printed mission after `id` (its number plus one), or `null` when none is written yet. */
+export function nextMission(id: MissionId): MissionId | null {
+  const number = missionOf(id).number;
+  if (number === null) return null;
+  const next = MISSION_IDS.map(missionOf).find((m) => !m.development && m.number === number + 1);
+  return next?.id ?? null;
+}
+
+type MissionTextKey = `missions.${'training' | 'm8' | 'dev'}.${'success' | 'failure'}`;
+
+/** The mission's success or failure text (the generic training one if the card prints none). */
+export function missionText(id: MissionId, won: boolean): string {
+  const texts = missionOf(id).texts;
+  const key = texts ? (won ? texts.success : texts.failure) : null;
+  return t((key ?? `missions.training.${won ? 'success' : 'failure'}`) as MissionTextKey);
+}

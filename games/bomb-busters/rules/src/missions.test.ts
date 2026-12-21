@@ -14,7 +14,7 @@ import { RED_FACES, YELLOW_FACES } from './wires';
 
 describe('missions', () => {
   it('has the development mission, marked as development data', () => {
-    expect(MISSION_IDS).toEqual(['dev', 'm1', 'm2', 'm3', 'm4', 'm5']);
+    expect(MISSION_IDS).toEqual(['dev', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8']);
     expect(DEFAULT_MISSION).toBe('dev');
     const dev = missionOf('dev');
     expect(dev.development).toBe(true);
@@ -25,13 +25,13 @@ describe('missions', () => {
     expect(dev.yellow).toEqual({ kind: 'exact', count: 2 });
     expect(dev.equipment).toEqual({ kind: 'none' });
     expect(isMissionId('dev')).toBe(true);
-    expect(isMissionId('m6')).toBe(false);
+    expect(isMissionId('m9')).toBe(false);
     expect(isMissionId(1)).toBe(false);
   });
 
-  it('has the training missions 1 to 5 as on their cards', () => {
-    const training = (['m1', 'm2', 'm3', 'm4', 'm5'] as const).map(missionOf);
-    expect(training.map((m) => m.number)).toEqual([1, 2, 3, 4, 5]);
+  it('has the training missions 1 to 6 as on their cards', () => {
+    const training = (['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] as const).map(missionOf);
+    expect(training.map((m) => m.number)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(training.every((m) => !m.development && m.rules.length === 0)).toBe(true);
     expect(training.map((m) => m.card?.title)).toEqual([
       'TRAINING, Day 1',
@@ -39,17 +39,19 @@ describe('missions', () => {
       'TRAINING, Day 3',
       'TRAINING: First Day in the Field',
       'TRAINING: Second Day in the Field',
+      'TRAINING: Third Day in the Field',
     ]);
-    // Only mission 5 has setup data that its card does not print.
+    // Only missions 5 and 6 have setup data that its card does not print.
     expect(training.map((m) => m.inferred)).toEqual([
       undefined,
       undefined,
       undefined,
       undefined,
       ['blueValues', 'equipment'],
+      ['blueValues', 'equipment'],
     ]);
-    // The success and failure texts are not given yet.
-    expect(training.every((m) => m.texts === null)).toBe(true);
+    // Missions 1 to 6 print no texts: the generic training pair.
+    expect(training.every((m) => m.texts?.success === 'missions.training.success')).toBe(true);
     expect(isMissionId('m1')).toBe(true);
   });
 
@@ -92,7 +94,7 @@ describe('missions', () => {
     expect(m3.red).toEqual({ kind: 'exact', count: 1, pool: { lowest: '1.5', highest: '9.5' } });
     expect(poolOf(RED_FACES, m3.red)).toHaveLength(9);
     expect(poolOf(RED_FACES, m3.red)).not.toContain('10.5');
-    expect(m3.equipment).toEqual({ kind: 'per-player', redraw: [2, 12] });
+    expect(m3.equipment).toEqual({ kind: 'per-player', redraw: [11, 12] });
   });
 
   it('mission 4: all blue, 1 red, 2 yellow, and 4 yellow with 2 players', () => {
@@ -101,7 +103,7 @@ describe('missions', () => {
       expect(m4.blueValues).toHaveLength(12);
       expect(m4.red).toEqual({ kind: 'exact', count: 1 });
       expect(m4.yellow).toEqual({ kind: 'exact', count: 2 });
-      // Mission 3's replacement of cards 2 and 12 does not carry over.
+      // Mission 3's replacement of cards 11 and 12 does not carry over.
       expect(m4.equipment).toEqual({ kind: 'per-player', redraw: [] });
     }
     const two = setupFor(MISSIONS.m4, 2);
@@ -124,6 +126,42 @@ describe('missions', () => {
     expect(two.red).toEqual({ kind: 'exact', count: 2 });
     expect(two.yellow).toEqual({ kind: 'out-of', keep: 2, of: 3 });
     expect(two.blueValues).toHaveLength(12);
+  });
+
+  it('mission 6: all blue, 1 red, 4 yellow, and 2 red with 2 players', () => {
+    for (const players of [3, 4, 5]) {
+      expect(setupFor(MISSIONS.m6, players)).toEqual({
+        blueValues: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        red: { kind: 'exact', count: 1 },
+        yellow: { kind: 'exact', count: 4 },
+        equipment: { kind: 'per-player', redraw: [] },
+      });
+    }
+    const two = setupFor(MISSIONS.m6, 2);
+    expect(two.red).toEqual({ kind: 'exact', count: 2 });
+    expect(two.yellow).toEqual({ kind: 'exact', count: 4 });
+    expect(two.blueValues).toHaveLength(12);
+  });
+
+  it('mission 7: all blue, red 1 out of 2 (1 out of 3 with 2 players)', () => {
+    const four = setupFor(MISSIONS.m7, 4);
+    expect(four.red).toEqual({ kind: 'out-of', keep: 1, of: 2 });
+    expect(four.yellow).toBeNull();
+    expect(four.blueValues).toHaveLength(12);
+    expect(setupFor(MISSIONS.m7, 2).red).toEqual({ kind: 'out-of', keep: 1, of: 3 });
+  });
+
+  it('mission 8: red 1 out of 2, yellow 2 out of 3; 2 players: red 1 out of 3, 4 yellow', () => {
+    const four = setupFor(MISSIONS.m8, 4);
+    expect(four.red).toEqual({ kind: 'out-of', keep: 1, of: 2 });
+    expect(four.yellow).toEqual({ kind: 'out-of', keep: 2, of: 3 });
+    const two = setupFor(MISSIONS.m8, 2);
+    expect(two.red).toEqual({ kind: 'out-of', keep: 1, of: 3 });
+    expect(two.yellow).toEqual({ kind: 'exact', count: 4 });
+    expect(MISSIONS.m8.texts).toEqual({
+      success: 'missions.m8.success',
+      failure: 'missions.m8.failure',
+    });
   });
 
   it('applies the "2 players" line only with 2 players', () => {

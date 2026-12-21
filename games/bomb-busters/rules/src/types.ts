@@ -139,6 +139,11 @@ export interface WaitingState {
   players: number;
   mission: MissionId;
   seed: number;
+  /**
+   * The Captain of the mission played before, when the table waits again after one (too few
+   * players stayed): the deal makes the next seat after theirs the Captain.
+   */
+  lastCaptain?: SeatId;
 }
 
 export type BombBustersState = WaitingState | GameState;

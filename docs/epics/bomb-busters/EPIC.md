@@ -1,6 +1,6 @@
 # Epic: Bomb Busters
 
-[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (phase 01)** · Effort: **high overall; every task low or medium**
+[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (phase 03 next)** · Effort: **high overall; every task low or medium**
 
 ## Goal
 
@@ -28,8 +28,8 @@ The rules reference, written from the rulebook, is [`docs/reference/bomb-busters
 
 | # | Phase | Status | Effort | Tasks |
 | --- | --- | --- | --- | --- |
-| 01 | [Rules core](phase-01-rules-core.md): wire tiles, mission data, setup for 2-5 (stands, "x out of y", deal, sorting, first Info tokens), Dual Cut, Solo Cut, Reveal Red, yellow and red wires, Validation tokens, detonator dial, win and loss, `GameDefinition`, views, engine kit | 🚧 In progress | High | 16 |
-| 02 | [Platform changes and walking skeleton](phase-02-walking-skeleton.md): registry, hidden hands per seat over the wire, Captain rotation and next mission as a rematch, held seat, a plain client; 3 players finish a mission | ⏳ Not started | Medium-high | 10 |
+| 01 | [Rules core](phase-01-rules-core.md): wire tiles, mission data, setup for 2-5 (stands, "x out of y", deal, sorting, first Info tokens), Dual Cut, Solo Cut, Reveal Red, yellow and red wires, Validation tokens, detonator dial, win and loss, `GameDefinition`, views, engine kit | ✅ Done | High | 16 |
+| 02 | [Platform changes and walking skeleton](phase-02-walking-skeleton.md): registry, hidden hands per seat over the wire, Captain rotation and next mission as a rematch, held seat, a plain client; 3 players finish a mission | ✅ Done | Medium-high | 10 |
 | 03 | [Board and client](phase-03-board-and-client.md): design, drawn tiles and stands, the board (track, markers, Validation tokens, dial, mission card), pointing at a wire, setup tokens, feedback, game over | ⏳ Not started | High | 13 |
 | 04 | [Character cards: the Double Detector](phase-04-double-detector.md): two wires pointed at, the teammate's answer, the red-wire exception; rules and UI | ⏳ Not started | Medium | 7 |
 | 05 | [Equipment cards](phase-05-equipment.md): the 12 cards, unlocking, one use each, out of turn; rules and UI | ⏳ Not started | Medium-high | 8 |
@@ -49,7 +49,7 @@ The rulebook is the spec (`docs/rulebooks/BombBusters.pdf`, 8 pages, kept out of
 
 ## Product decisions
 
-Settled with the user (2026-12-15): 6 and 14, as recommended. The others are still to settle; each has a recommendation.
+Settled with the user: 6 and 14 (2026-12-15), all the others as recommended (2026-12-21).
 
 1. **Player counts in the first version.** Recommended: **all of 2-5** from phase 01. The 2- and 3-player double stands are a small rule (two stands, one hand), and the platform already runs 5 seats.
 2. **Missions in scope.** Recommended: **the 8 training missions** in this epic, with their setup data typed in from the user's cards; each Surprise box later as its own phase, on hold until wanted, from the box's contents (they are spoilers and not in the rulebook).

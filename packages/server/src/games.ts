@@ -1,6 +1,8 @@
 // The game registry: the only place the platform code learns which games it hosts. A room
 // names its game by id; the lobby's choices and the server's own settings make its config.
 import type { GameDefinition } from '@platform/engine';
+import type { BombBustersState } from '@bomb-busters/rules';
+import { bombBusters, bombBustersLobbySchema } from '@bomb-busters/rules/definition';
 import type { FactoriesState } from '@factories/rules';
 import { factoriesLobbySchema, fantasticFactories } from '@factories/rules/definition';
 import { armAutoRoll, recordOf } from '@sky/rules';
@@ -138,6 +140,19 @@ export function createRegistry(settings: GameSettings = {}): GameRegistry {
         idleTtlMs: FACTORIES_IDLE_TTL_MS,
         // A prepared position: the patch's fields replace the game's (test routes only).
         e2ePatch: (game, patch) => ({ ...game, ...patch }) as FactoriesState,
+      }),
+    ],
+    [
+      bombBusters.id,
+      register({
+        definition: bombBusters,
+        lobby: bombBustersLobbySchema,
+        settings: settings[bombBusters.id] ?? {},
+        // Kept like the other games' ended matches (no Flight Log for now). No `idleTtlMs`: a
+        // mission takes about 30 minutes, so the platform default applies. No timer.
+        keepEnded: SKY_TEAM_KEEP_ENDED,
+        // A prepared position: the patch's fields replace the game's (test routes only).
+        e2ePatch: (game, patch) => ({ ...game, ...patch }) as BombBustersState,
       }),
     ],
   ]);

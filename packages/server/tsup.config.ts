@@ -12,6 +12,7 @@ export default defineConfig({
     '@sky/rules',
     '@pandemic/rules',
     '@factories/rules',
+    '@bomb-busters/rules',
     '@platform/engine',
     '@platform/protocol',
   ],

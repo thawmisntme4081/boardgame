@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@bomb-busters/rules": "workspace:*",
     "@factories/rules": "workspace:*",
     "@pandemic/rules": "workspace:*",
     "@platform/engine": "workspace:*",

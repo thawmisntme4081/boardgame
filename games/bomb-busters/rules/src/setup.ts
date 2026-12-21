@@ -77,6 +77,19 @@ function drawColor(
   };
 }
 
+/**
+ * The Captain of a later mission (page 2: the role passes to the left, Q14): the first of `seats`
+ * after `last` in table order, going round. `last` may have left the table since.
+ */
+export function nextCaptain(seats: readonly SeatId[], last: SeatId): SeatId {
+  const from = SEATS.indexOf(last);
+  for (let i = 1; i <= SEATS.length; i++) {
+    const seat = SEATS[(from + i) % SEATS.length] as SeatId;
+    if (seats.includes(seat)) return seat;
+  }
+  throw new Error('no seat for the Captain');
+}
+
 export interface CreateGameOptions {
   /** The seats taken, in table order (2 to 5). */
   seats: readonly SeatId[];
