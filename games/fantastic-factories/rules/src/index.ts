@@ -13,6 +13,7 @@ export * from './powers';
 export * from './triggers';
 export * from './waiting';
 export * from './endRound';
+export * from './machine';
 export * from './outcome';
 export * from './moves';
 export * from './legal';

@@ -133,11 +133,11 @@ const setup = (players: number, seats: SeatId[], previous?: FactoriesState) =>
 const dealt = () => setup(2, ['p1', 'p2']) as GameState;
 
 describe('the definition', () => {
-  it('describes a competitive game for 2 to 5 players whose seats are held', () => {
+  it('describes a competitive game for 1 (against The Machine) to 5 players whose seats are held', () => {
     expect(fantasticFactories.id).toBe('fantastic-factories');
     expect(fantasticFactories.meta).toMatchObject({
       seats: SEATS,
-      minPlayers: 2,
+      minPlayers: 1,
       maxPlayers: 5,
       mode: 'competitive',
       leave: 'hold',
@@ -146,11 +146,20 @@ describe('the definition', () => {
 
   it('checks the setup', () => {
     expect(fantasticFactories.configSchema.parse({})).toEqual({ players: 2 });
-    expect(fantasticFactories.configSchema.safeParse({ players: 1 }).success).toBe(false);
+    expect(fantasticFactories.configSchema.safeParse({ players: 1 }).success).toBe(true);
+    expect(fantasticFactories.configSchema.safeParse({ players: 0 }).success).toBe(false);
+    expect(fantasticFactories.configSchema.parse({ solo: 'insane' })).toEqual({
+      players: 2,
+      solo: 'insane',
+    });
+    expect(fantasticFactories.configSchema.safeParse({ solo: 'nightmare' }).success).toBe(false);
     expect(fantasticFactories.configSchema.safeParse({ players: 6 }).success).toBe(false);
     expect(factoriesLobbySchema.parse({})).toEqual({});
     expect(factoriesLobbySchema.safeParse({ players: 5 }).success).toBe(true);
     expect(factoriesLobbySchema.safeParse({ players: 2.5 }).success).toBe(false);
+    expect(factoriesLobbySchema.safeParse({ players: 0 }).success).toBe(false);
+    expect(factoriesLobbySchema.parse({ solo: 'hard' })).toEqual({ solo: 'hard' });
+    expect(factoriesLobbySchema.safeParse({ solo: 'nightmare' }).success).toBe(false);
   });
 
   it('checks the shape of every move', () => {

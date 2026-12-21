@@ -4,16 +4,19 @@
 // (`structuredClone`) and changes the copy in place with small helpers like the draws below,
 // which say so in their comment ("on a draft").
 import { nextRandom } from '@platform/engine';
-import { BLUEPRINT_IDS, TOOLS, type BlueprintId } from './cards';
+import { BLUEPRINT_IDS, CARD_TYPES, TOOLS, blueprintOf, type BlueprintId } from './cards';
 import { contractorDeck, type ContractorId } from './contractors';
 import {
+  MACHINE_START_CARDS,
   MARKET_SPACES,
   MAX_PLAYERS,
-  MIN_PLAYERS,
+  SOLO_PLAYERS,
   START_ENERGY,
   START_HAND,
   START_METAL,
+  type Difficulty,
   type GameState,
+  type MachineState,
   type PerSeat,
   type PlayerState,
   type SeatId,
@@ -77,11 +80,41 @@ export function drawInto(state: GameState, seat: SeatId, count: number): void {
 }
 
 export interface CreateGameOptions {
-  /** The seated players (2 to 5), in table order. */
+  /** The seated players (1 to 5; one is a solo game), in table order. */
   seats: readonly SeatId[];
   seed: number;
   /** Who starts; drawn at random when absent, as every game the platform deals is. */
   firstPlayer?: SeatId;
+  /** Solo: the Machine's difficulty; needs exactly one seat. */
+  solo?: Difficulty;
+}
+
+/** `cards` ordered by type (`CARD_TYPES` order), keeping their order within a type. */
+export function groupByType(cards: readonly BlueprintId[]): BlueprintId[] {
+  const rank = (card: BlueprintId) => CARD_TYPES.indexOf(blueprintOf(card).type);
+  return cards
+    .map((card, index) => ({ card, index }))
+    .sort((a, b) => rank(a.card) - rank(b.card) || a.index - b.index)
+    .map(({ card }) => card);
+}
+
+/**
+ * The Machine's start: the difficulty's number of blueprints dealt face up; a Monument is
+ * discarded and another dealt, so none is ever among them (on a draft).
+ */
+function dealMachine(state: GameState, difficulty: Difficulty): MachineState {
+  const wanted = MACHINE_START_CARDS[difficulty];
+  const dealt: BlueprintId[] = [];
+  // Each draw takes a card from the deck or the discard pile, so this stops by itself; the
+  // bound only guards a pile of nothing but Monuments.
+  let draws = state.blueprintDeck.length + state.blueprintDiscard.length;
+  while (dealt.length < wanted && draws-- > 0) {
+    const card = drawBlueprint(state);
+    if (!card) break;
+    if (blueprintOf(card).type === 'monument') state.blueprintDiscard.push(card);
+    else dealt.push(card);
+  }
+  return { difficulty, compound: groupByType(dealt), goods: 0, dice: [] };
 }
 
 const freshPlayer = (): PlayerState => ({
@@ -98,12 +131,15 @@ const freshPlayer = (): PlayerState => ({
  * each hand, 1 metal and 2 energy each, 4 blueprints and 4 contractors in the marketplace, and
  * the tool order above the contractors drawn at random.
  */
-export function createGame({ seats, seed, firstPlayer }: CreateGameOptions): GameState {
-  if (seats.length < MIN_PLAYERS || seats.length > MAX_PLAYERS) {
-    throw new Error(`a game needs ${MIN_PLAYERS} to ${MAX_PLAYERS} players`);
+export function createGame({ seats, seed, firstPlayer, solo }: CreateGameOptions): GameState {
+  if (seats.length < SOLO_PLAYERS || seats.length > MAX_PLAYERS) {
+    throw new Error(`a game needs ${SOLO_PLAYERS} to ${MAX_PLAYERS} players`);
   }
   if (firstPlayer !== undefined && !seats.includes(firstPlayer)) {
     throw new Error(`${firstPlayer} is not seated`);
+  }
+  if (solo !== undefined && seats.length !== SOLO_PLAYERS) {
+    throw new Error('the Machine plays against one player');
   }
   let rngState = seed;
   const blueprints = shuffle(BLUEPRINT_IDS, rngState);
@@ -141,6 +177,7 @@ export function createGame({ seats, seed, firstPlayer }: CreateGameOptions): Gam
     rngState,
   };
   for (const seat of seats) drawInto(state, seat, START_HAND);
+  if (solo !== undefined) state.machine = dealMachine(state, solo);
   for (let i = 0; i < MARKET_SPACES; i++) {
     state.marketplace.blueprints.push(drawBlueprint(state));
     state.marketplace.contractors.push(drawContractor(state));

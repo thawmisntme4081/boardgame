@@ -1,5 +1,6 @@
 // The opponents column: one box per opponent with their state, dice, resources, goods, hand
-// size and the 10 compound spaces, live as each view arrives. Hovering, focusing or clicking a
+// size and the 10 compound spaces, live as each view arrives (a solo game has The Machine's box
+// instead, `MachinePanel`). Hovering, focusing or clicking a
 // building shows its full card to the left of the column, with what it gave this round.
 import {
   blueprintOf,
@@ -21,6 +22,7 @@ import { TYPE_BANNERS } from '../lib/typeColor';
 import { BlueprintCard } from './art/BlueprintCard';
 import { Die } from './art/Die';
 import { SymbolIcon } from './art/symbols';
+import { MachinePanel } from './MachinePanel';
 import { MadeLine } from './Made';
 import { WaitingLabel } from './WaitingLabel';
 
@@ -160,6 +162,7 @@ export function Players({ view, presence }: { view: TableView; presence: SeatPre
   return (
     <section aria-label={t('players.title')} className="font-ff-text text-ff-ink">
       <ul className="flex flex-col gap-2">
+        {view.machine && <MachinePanel machine={view.machine} />}
         {view.seats
           .filter((seat) => seat !== view.you)
           .map((seat, i) => (

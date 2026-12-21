@@ -139,9 +139,12 @@ function endMarketTurn(state: GameState): void {
   state.market = { seat: nextSeat(state.seats, market.seat), played, refreshed: false };
 }
 
-/** The other player when there are only two, or the one named in the move. */
-function opponentOf(state: GameState, seat: SeatId, named: SeatId | undefined): SeatId {
-  return named ?? (state.seats.find((other) => other !== seat) as SeatId);
+/**
+ * The other player when there are only two, or the one named in the move; nobody in a solo
+ * game, where what a contractor gives to an opponent is ignored.
+ */
+function opponentOf(state: GameState, seat: SeatId, named: SeatId | undefined): SeatId | undefined {
+  return named ?? state.seats.find((other) => other !== seat);
 }
 
 /** A contractor's effect for `seat` (on a draft). */
@@ -155,17 +158,20 @@ function hireEffect(
   switch (contractorKindOf(contractor)) {
     case 'architect': {
       drawInto(state, seat, 3);
-      drawInto(state, opponentOf(state, seat, named), 1);
+      const opponent = opponentOf(state, seat, named);
+      if (opponent) drawInto(state, opponent, 1);
       return;
     }
     case 'electrician': {
       player.energy += 5;
-      (state.players[opponentOf(state, seat, named)] as PlayerState).energy += 2;
+      const opponent = opponentOf(state, seat, named);
+      if (opponent) (state.players[opponent] as PlayerState).energy += 2;
       return;
     }
     case 'miner': {
       player.metal += 3;
-      (state.players[opponentOf(state, seat, named)] as PlayerState).metal += 1;
+      const opponent = opponentOf(state, seat, named);
+      if (opponent) (state.players[opponent] as PlayerState).metal += 1;
       return;
     }
     case 'investor': {

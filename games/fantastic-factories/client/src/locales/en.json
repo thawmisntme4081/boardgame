@@ -10,7 +10,17 @@
     "waitingForPlayers_one": "Waiting for 1 more player",
     "waitingForPlayers_other": "Waiting for {{count}} more players",
     "playerCount_one": "A game for {{count}} player",
-    "playerCount_other": "A game for {{count}} players"
+    "playerCount_other": "A game for {{count}} players",
+    "mode": "Opponent",
+    "withPlayers": "Other players",
+    "solo": "The Machine (solo)",
+    "difficulty": "Difficulty",
+    "difficulties": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard",
+      "insane": "Insane"
+    }
   },
   "board": {
     "title": "Fantastic Factories",
@@ -331,6 +341,7 @@
     "close": "Close"
   },
   "gameOver": {
+    "machine": "The Machine",
     "title": "Final scores",
     "playAgain": "Play again",
     "offered": "{{name}} wants to play again.",
@@ -344,6 +355,12 @@
       "energy": "Tie broken by energy: {{energy}}",
       "cards": "Tie broken by blueprints in hand: {{cards}}",
       "shared": "Shared place"
+    },
+    "machineParts": "{{goods}} goods + {{prestige}} for its compound",
+    "result": {
+      "win": "You beat The Machine!",
+      "lose": "The Machine wins.",
+      "loseTie": "Equal points: The Machine wins."
     }
   },
   "errors": {
@@ -508,5 +525,32 @@
       "title": "End of the game",
       "text": "Once a player has {{goods}} goods or {{built}} cards built, finish the round and play one more. The highest score wins. Ties: most metal, then energy, then blueprints in hand; else the place is shared."
     }
+  },
+  "machine": {
+    "name": "The Machine",
+    "difficulty": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard",
+      "insane": "Insane"
+    },
+    "compound": "The Machine's compound",
+    "cards_one": "{{count}} card",
+    "cards_other": "{{count}} cards",
+    "points_one": "{{count}} point",
+    "points_other": "{{count}} points",
+    "made": "made 1 good",
+    "noGood": "made no good",
+    "noCards": "No cards",
+    "took": "Took {{name}}",
+    "tookNothing": "Took no blueprint",
+    "discarded": {
+      "blueprints": "Discarded the blueprints",
+      "contractors": "Discarded the contractors"
+    },
+    "lastTurn": "Its turn in round {{round}}",
+    "notYet": "It plays after your work phase.",
+    "cardPoints_one": "Counts {{count}} point for The Machine",
+    "cardPoints_other": "Counts {{count}} points for The Machine"
   }
 }

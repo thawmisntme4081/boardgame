@@ -8,7 +8,17 @@
   "lobby": {
     "players": "Số người chơi",
     "waitingForPlayers_other": "Đang chờ thêm {{count}} người chơi",
-    "playerCount_other": "Ván {{count}} người chơi"
+    "playerCount_other": "Ván {{count}} người chơi",
+    "mode": "Đối thủ",
+    "withPlayers": "Người chơi khác",
+    "solo": "Cỗ máy (chơi một mình)",
+    "difficulty": "Độ khó",
+    "difficulties": {
+      "easy": "Dễ",
+      "medium": "Trung bình",
+      "hard": "Khó",
+      "insane": "Cực khó"
+    }
   },
   "board": {
     "title": "Fantastic Factories",
@@ -323,6 +333,7 @@
     "close": "Đóng"
   },
   "gameOver": {
+    "machine": "Cỗ máy",
     "title": "Điểm chung cuộc",
     "playAgain": "Chơi lại",
     "offered": "{{name}} muốn chơi lại.",
@@ -335,6 +346,12 @@
       "energy": "Phân định hòa bằng năng lượng: {{energy}}",
       "cards": "Phân định hòa bằng số bản thiết kế trên tay: {{cards}}",
       "shared": "Đồng hạng"
+    },
+    "machineParts": "{{goods}} hàng hóa + {{prestige}} từ khu nhà máy",
+    "result": {
+      "win": "Bạn đã thắng Cỗ máy!",
+      "lose": "Cỗ máy thắng.",
+      "loseTie": "Bằng điểm: Cỗ máy thắng."
     }
   },
   "errors": {
@@ -495,5 +512,29 @@
       "title": "Kết thúc ván",
       "text": "Khi có người đạt {{goods}} hàng hóa hoặc xây được {{built}} thẻ, chơi hết vòng rồi thêm một vòng nữa. Điểm cao nhất thắng. Hòa: nhiều kim loại nhất, rồi năng lượng, rồi bản thiết kế trên tay; nếu vẫn hòa thì đồng hạng."
     }
+  },
+  "machine": {
+    "name": "Cỗ máy",
+    "difficulty": {
+      "easy": "Dễ",
+      "medium": "Trung bình",
+      "hard": "Khó",
+      "insane": "Cực khó"
+    },
+    "compound": "Khu nhà máy của Cỗ máy",
+    "cards_other": "{{count}} thẻ",
+    "points_other": "{{count}} điểm",
+    "made": "tạo 1 hàng hóa",
+    "noGood": "không tạo hàng hóa",
+    "noCards": "Chưa có thẻ nào",
+    "took": "Đã lấy {{name}}",
+    "tookNothing": "Không lấy được bản thiết kế",
+    "discarded": {
+      "blueprints": "Đã bỏ hàng bản thiết kế",
+      "contractors": "Đã bỏ hàng nhà thầu"
+    },
+    "lastTurn": "Lượt của nó ở vòng {{round}}",
+    "notYet": "Cỗ máy chơi sau khi bạn làm việc xong.",
+    "cardPoints_other": "Tính {{count}} điểm cho Cỗ máy"
   }
 }
