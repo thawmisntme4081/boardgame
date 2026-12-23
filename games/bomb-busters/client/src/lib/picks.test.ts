@@ -30,6 +30,7 @@ const state: GameState = {
   phase: 'playing',
   mission: 'm1',
   seats: ['p1', 'p2', 'p3'],
+  held: [],
   captain: 'p1',
   turn: 'p1',
   stands: {
@@ -49,7 +50,10 @@ const state: GameState = {
   equipment: [],
   labels: [],
   equipmentLog: [],
+  missionData: {},
   setAside: [],
+  equipmentDeck: [],
+  missionSecret: {},
   rngState: 1,
 };
 

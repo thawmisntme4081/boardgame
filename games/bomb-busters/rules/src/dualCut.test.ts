@@ -172,7 +172,7 @@ describe('Dual Cut: failure', () => {
       const hands = Object.fromEntries(seats.map((s) => [s, [['1', '2', '3']]]));
       let state = board(hands);
       for (let mistake = 1; mistake <= players; mistake++) {
-        const seat = state.turn;
+        const seat = state.turn!;
         const other = seats[(seats.indexOf(seat) + 1) % players]!;
         const tokensBefore = seats
           .flatMap((s) => state.stands[s]![0]!)

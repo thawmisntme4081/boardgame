@@ -1,13 +1,15 @@
 // The mission picker shared by the lobby and the game-over dialog: the printed missions in
-// recommended order (1 to 8), grouped Novice / Intermediate / Expert, none locked. `won` marks the
+// recommended order, grouped Novice / Intermediate / Expert and Box (9 to 19, the ones built), none locked. `won` marks the
 // missions the player has won with a check (filled from the Mission record).
 import { isMissionId, MISSION_IDS, missionOf, type MissionId } from '@bomb-busters/rules';
 import { useTranslation } from 'react-i18next';
+import { missionTitle } from '../lib/text';
 
 const GROUPS = [
   { id: 'novice', from: 1, to: 3 },
   { id: 'intermediate', from: 4, to: 7 },
   { id: 'expert', from: 8, to: 8 },
+  { id: 'box1', from: 9, to: 19 },
 ] as const;
 
 /** The missions a player may pick: the printed ones (not the development data). */
@@ -48,7 +50,7 @@ export function MissionPicker({
               {missions.map((m) => (
                 <option key={m.id} value={m.id}>
                   {won?.has(m.id) ? '✓ ' : ''}
-                  {t('lobby.missionOption', { number: m.number, title: m.card?.title })}
+                  {t('lobby.missionOption', { number: m.number, title: missionTitle(m.id) })}
                 </option>
               ))}
             </optgroup>

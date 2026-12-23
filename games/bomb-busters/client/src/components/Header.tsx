@@ -1,26 +1,55 @@
 // The header: the shared game bar with the mission, the Captain and whose turn it is.
-import type { TableView } from '@bomb-busters/rules';
+import { redStandChoosers, type TableView } from '@bomb-busters/rules';
 import { GameHeader } from '@platform/ui/GameHeader';
 import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
 import { missionName, seatName } from '../lib/text';
+import { MissionTimer } from './MissionTimer';
 import { RulesDialog } from './RulesDialog';
 import { platform } from '../platform';
 
 export function Header({ view, presence }: { view: TableView; presence: SeatPresence | null }) {
   const { t } = useTranslation('bomb-busters');
   const mine = view.turn === view.you;
-  const name = seatName(presence, view.turn);
+  const name = view.turn ? seatName(presence, view.turn) : '';
+  const radar = view.missionData['bat-radar'];
+  const value = radar?.card ?? 0;
+  // Mission 10: a turn is claimed with Snip!; mission 18: the active expert indicates who cuts.
+  function playingStatus(): string {
+    if (radar && radar.card !== null) {
+      const active = radar.active ? seatName(presence, radar.active) : '';
+      if (radar.indicated === null) {
+        return mine
+          ? t('board.status.indicateYours', { value })
+          : t('board.status.indicateOther', { name: active, value });
+      }
+      return mine
+        ? t('board.status.cutYours', { value })
+        : t('board.status.cutOther', { name, value });
+    }
+    if (view.missionData.snip) {
+      return mine ? t('board.status.snippedYours') : t('board.status.snippedOther', { name });
+    }
+    return mine ? t('board.status.yours') : t('board.status.other', { name });
+  }
+  const playing = view.turn === null ? t('board.status.snip') : playingStatus();
+  // Mission 13: an expert chooses the stand of their red wire before the deal (Q63).
+  const choosers = redStandChoosers(view);
+  const choosing = view.you !== null && choosers.includes(view.you);
   const status =
     view.phase === 'over'
       ? t(view.ended?.won ? 'board.status.won' : 'board.status.lost')
-      : view.phase === 'info'
-        ? mine
-          ? t('board.status.infoYours')
-          : t('board.status.infoOther', { name })
-        : mine
-          ? t('board.status.yours')
-          : t('board.status.other', { name });
+      : view.phase === 'info' && choosers.length > 0
+        ? choosing
+          ? t('board.status.redStandYours')
+          : t('board.status.redStandOther', {
+              names: choosers.map((seat) => seatName(presence, seat)).join(', '),
+            })
+        : view.phase === 'info'
+          ? mine
+            ? t('board.status.infoYours')
+            : t('board.status.infoOther', { name })
+          : playing;
   return (
     <GameHeader
       info={
@@ -39,13 +68,14 @@ export function Header({ view, presence }: { view: TableView; presence: SeatPres
             role="status"
             data-testid="turn-status"
             className={`rounded-full px-3 py-1 font-semibold ${
-              mine && view.phase !== 'over'
+              (mine || choosing) && view.phase !== 'over'
                 ? 'bg-green-600 text-white'
                 : 'bg-muted text-muted-foreground'
             }`}
           >
             {status}
           </p>
+          <MissionTimer view={view} />
           {view.phase !== 'over' && (
             <span className="rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900">
               {t('board.talkReminder')}

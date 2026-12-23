@@ -17,9 +17,10 @@ import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
 import { t as tr } from '../i18n';
 import { useFeedbackOf } from '../lib/feedback';
-import { faceLabel, pointedLabel, seatName, valueLabel, wireLabel } from '../lib/text';
+import { faceLabel, pointedLabel, seatName, valueLabel, wireLabel, wiresLabel } from '../lib/text';
 import { Dial } from './Dial';
 import { EquipmentRow } from './EquipmentRow';
+import { NumberCards } from './NumberCards';
 import { MissionCard } from './MissionCard';
 import { NumberTrack } from './NumberTrack';
 
@@ -52,6 +53,9 @@ function lastActionLine(
       return action.stabilized ? tr('last.withStabilizer', { line }) : line;
     }
     case 'solo-cut':
+      if (action.result) {
+        return tr(`last.soloResult.${action.result}`, { name, value: valueLabel(action.value) });
+      }
       return tr('last.soloCut', {
         name,
         count: action.wires.length,
@@ -59,6 +63,11 @@ function lastActionLine(
       });
     case 'reveal-red':
       return tr('last.revealRed', { name, count: action.wires.length });
+    case 'cut-reds':
+      return tr(`last.cutReds.${action.result}`, {
+        name,
+        wires: wiresLabel(view, presence, action.wires),
+      });
   }
 }
 
@@ -121,6 +130,8 @@ function dualCutLine(
 
 /** How the last action went: green for a cut, red for a mistake, plain otherwise. */
 function toneOf(action: LastAction | null): 'good' | 'bad' | 'plain' {
+  if (action?.type === 'cut-reds') return action.result === 'cut' ? 'good' : 'bad';
+  if (action?.type === 'solo-cut' && action.result) return 'bad';
   if (action?.type !== 'dual-cut') return action?.type === 'solo-cut' ? 'good' : 'plain';
   return action.result === 'cut' ? 'good' : 'bad';
 }
@@ -172,7 +183,10 @@ export function TableInfo({ view, presence }: { view: TableView; presence: SeatP
   const feedback = useFeedbackOf();
   return (
     <div className="grid grid-cols-[236px_minmax(0,1fr)_250px] gap-2.5">
-      <MissionCard mission={view.mission} players={view.seats.length} />
+      <div className="flex min-w-0 flex-col gap-2">
+        <MissionCard mission={view.mission} players={view.seats.length} />
+        <NumberCards board={view} presence={presence} />
+      </div>
       <section
         aria-labelledby="bb-table"
         className="flex min-w-0 flex-col gap-2 rounded-[10px] border border-bb-border bg-white px-3.5 py-2.5"

@@ -11,10 +11,13 @@
 // played: a detector (`detector`: the Double Detector of the character card with `second`, the
 // Triple Detector with `second` and `third`, the Super Detector on `target`'s whole stand), the
 // X or Y Ray (`ray`: a second value and the player's own wire of it), or both. The Stabilizer is
-// flipped before, with `use-equipment` (`stabilized`). How it all resolves: `detector.ts`.
+// flipped before, with `use-equipment` (`stabilized`). How it all resolves: `detector.ts`, which
+// also runs the mission modules' `onNamed` hook (a locked value named explodes the bomb at once,
+// missions 9 and 16; the move itself stays legal).
 import { checkDetector, resolveDualCut } from './detector';
 import { checkCardReady } from './equipment';
 import { checkActionTurn, heldOf, valueOf } from './hand';
+import { missionCheckAction } from './missions/modules';
 import {
   fail,
   ok,
@@ -100,7 +103,10 @@ export function checkDualCutRule(board: Board, seat: SeatId, move: DualCutMove):
 
 export function checkDualCut(board: Board, seat: SeatId, move: DualCutMove): Check {
   const turn = checkActionTurn(board, seat);
-  return turn.ok ? checkDualCutRule(board, seat, move) : turn;
+  if (!turn.ok) return turn;
+  // A mission rule may refuse it now (mission 18: only the indicated seat's cut of the value).
+  const mission = missionCheckAction(board, seat, move);
+  return mission.ok ? checkDualCutRule(board, seat, move) : mission;
 }
 
 /** Plays the cut (on a draft; the move must be legal). The turn passes in `moves.ts`. */

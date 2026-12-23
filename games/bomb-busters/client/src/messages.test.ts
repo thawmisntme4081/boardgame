@@ -18,15 +18,30 @@ const sources = (dir: string): string[] =>
 describe('errorText', () => {
   const codes = [
     ...new Set(
-      readdirSync(rules)
-        .filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f))
-        .flatMap((f) => [...readFileSync(join(rules, f), 'utf8').matchAll(/fail\('([^']+)'/g)])
+      sources(rules)
+        .filter((f) => !f.includes('/scripts/'))
+        .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/fail\('([^']+)'/g)])
         .map((m) => m[1]!),
     ),
   ];
 
-  it('finds the 49 reason codes of the rules', () => {
-    expect(codes).toHaveLength(49);
+  it('finds the reason codes of the rules, the mission modules included', () => {
+    expect(codes.length).toBeGreaterThan(49);
+    for (const code of [
+      'turn-taken',
+      'must-cut-value',
+      'indicate-first',
+      'three-wires',
+      'reveal-red-off',
+      'rookie-no-stabilizer',
+      'rhett-no-equipment',
+      'radar-automatic',
+      'instant-effect',
+      'no-red-stand-choice',
+      'no-such-stand',
+    ]) {
+      expect(codes, code).toContain(code);
+    }
   });
 
   it('has an English text for every one', () => {

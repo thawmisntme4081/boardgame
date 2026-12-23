@@ -10,7 +10,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { t as text } from '../i18n';
 import { missionStats, type MissionRecord, type WinLoss } from '../lib/record';
-import { missionName } from '../lib/text';
+import { missionName, missionTitle } from '../lib/text';
 import { useBombBusters } from '../store';
 
 /** The missions a player may pick: the printed ones, in recommended order. */
@@ -66,7 +66,7 @@ function RecordTable({ records }: { records: readonly MissionRecord[] }) {
                 <td className="px-2 py-1.5 font-semibold tabular-nums">{m.number}</td>
                 <td className="px-2 py-1.5">
                   <span className="flex items-center gap-1.5">
-                    {m.card?.title}
+                    {missionTitle(m.id)}
                     {!!score?.won && (
                       <Check aria-label={t('record.wonMark')} className="size-4 text-emerald-600" />
                     )}

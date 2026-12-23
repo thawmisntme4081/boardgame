@@ -9,13 +9,42 @@ import {
 import { checkDualCut, dualCut, type DualCutMove } from './dualCut';
 import { checkUseEquipment, playEquipment, type UseEquipmentMove } from './equipmentUse';
 import { checkPlaceInfo, placeInfo, type PlaceInfoMove } from './info';
+import type { IndicateMove } from './missions/batRadar';
+import { missionCheckMove, missionPlayMove, missionPopup } from './missions/modules';
+import type { ChooseRedStandMove, CutRedsMove } from './missions/redAlert';
+import type { SnipMove } from './missions/snip';
+import type { AckPopupMove } from './missions/timer';
 import { checkRevealRed, revealRed, type RevealRedMove } from './revealRed';
 import { checkSoloCut, soloCut, type SoloCutMove } from './soloCut';
 import { afterAction } from './turns';
 import { fail, type Board, type Check, type GameState, type SeatId } from './types';
 import { checkSwapAnswer, swapWires, type ChooseSwapMove } from './walkieTalkies';
 
+/**
+ * The moves a mission module brings (checked and played by its module, `missions/modules.ts`):
+ * mission 10's `snip`, mission 18's `indicate`, mission 13's `cut-reds` (the turn's action) and
+ * `choose-red-stand` (a setup step, before the blue wires are dealt), mission 19's `ack-popup`.
+ */
+export type MissionMove = SnipMove | IndicateMove | CutRedsMove | ChooseRedStandMove | AckPopupMove;
+
+/** The move types of `MissionMove`. */
+const MISSION_MOVE_TYPES: readonly string[] = [
+  'snip',
+  'indicate',
+  'cut-reds',
+  'choose-red-stand',
+  'ack-popup',
+] satisfies MissionMove['type'][];
+
+/** Whether `move` is a mission module's move. */
+export const isMissionMove = (move: { type: string }): move is MissionMove =>
+  MISSION_MOVE_TYPES.includes(move.type);
+
+/** The actions of a turn (a mission module may refuse one: `checkAction`). */
+export type ActionMove = DualCutMove | SoloCutMove | RevealRedMove;
+
 export type BombBustersMove =
+  | MissionMove
   | PlaceInfoMove
   | DualCutMove
   | SoloCutMove
@@ -24,14 +53,44 @@ export type BombBustersMove =
   | ChooseInfoMove
   | ChooseSwapMove
   | UseEquipmentMove;
+/** The mission timer ran out: made by the platform when the module schedules it. */
+export interface TimeUpMove {
+  type: 'time-up';
+}
+/** The mission timer's surprise popup opens (mission 19): made by the platform at its moment. */
+export interface TimerPopupMove {
+  type: 'timer-popup';
+}
+
+/**
+ * Moves only the platform makes, as `'system'`, when a mission module's `schedule` says so
+ * (never in the client's move schema).
+ */
+export type BombBustersSystemMove = TimeUpMove | TimerPopupMove;
+
+/** The move types of `BombBustersSystemMove`. */
+const SYSTEM_MOVE_TYPES: readonly string[] = [
+  'time-up',
+  'timer-popup',
+] satisfies BombBustersSystemMove['type'][];
+
+/** Whether `move` is one only the platform makes for a mission module. */
+export const isSystemMove = (move: { type: string }): move is BombBustersSystemMove =>
+  SYSTEM_MOVE_TYPES.includes(move.type);
+
 export type {
+  AckPopupMove,
   AnswerMove,
   ChooseCutMove,
+  ChooseRedStandMove,
+  CutRedsMove,
   ChooseInfoMove,
   ChooseSwapMove,
   DualCutMove,
+  IndicateMove,
   PlaceInfoMove,
   RevealRedMove,
+  SnipMove,
   SoloCutMove,
   UseEquipmentMove,
 };
@@ -40,6 +99,10 @@ export type {
 export function checkMove(board: Board, seat: SeatId, move: BombBustersMove): Check {
   if (board.phase === 'over') return fail('game-over');
   if (!board.seats.includes(seat)) return fail('not-seated');
+  // A popup waits for every seat's OK (mission 19): nothing else may happen, a pending answer
+  // included.
+  if (move.type === 'ack-popup') return missionCheckMove(board, seat, move);
+  if (missionPopup(board)) return fail('popup-open');
   // A detector or the Walkie-Talkies wait for a teammate's answer: nothing else may happen, no
   // Equipment either (Q12).
   if (board.pending?.kind === 'swap') return checkSwapAnswer(board, seat, move);
@@ -52,13 +115,18 @@ export function checkMove(board: Board, seat: SeatId, move: BombBustersMove): Ch
     case 'solo-cut':
       return checkSoloCut(board, seat, move);
     case 'reveal-red':
-      return checkRevealRed(board, seat);
+      return checkRevealRed(board, seat, move);
     case 'choose-cut':
     case 'choose-info':
     case 'choose-swap':
       return fail('no-answer-pending');
     case 'use-equipment':
       return checkUseEquipment(board, seat, move);
+    case 'snip':
+    case 'indicate':
+    case 'cut-reds':
+    case 'choose-red-stand':
+      return missionCheckMove(board, seat, move);
   }
 }
 
@@ -69,6 +137,12 @@ export function applyMove(game: GameState, seat: SeatId, move: BombBustersMove):
   const state = structuredClone(game);
   if (move.type === 'place-info') {
     placeInfo(state, seat, move);
+    return state;
+  }
+  // A mission move (Snip!, mission 18's indicate) is not an action, unless its module says it
+  // was the turn's action (mission 13's "cut the 3 red wires"): the action then ends as usual.
+  if (isMissionMove(move)) {
+    if (missionPlayMove(state, seat, move) && !state.pending) afterAction(state);
     return state;
   }
   // Equipment is not an action: the turn passes only if the card's effect says so.

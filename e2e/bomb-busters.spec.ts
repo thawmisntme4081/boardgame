@@ -288,17 +288,16 @@ test('a Double Detector where both wires match: the teammate chooses the wire to
   await ana.getByTestId('dual-cut').click();
 
   // Ben is asked; Ana and Cleo wait, and nothing is cut yet.
-  await expect(ben.getByTestId('answer-p2:1:1')).toBeEnabled();
-  await expect(ben.getByTestId('answer-p2:1:2')).toBeEnabled();
+  await expect(ben.getByTestId('wire-p2:1:1')).toBeEnabled();
+  await expect(ben.getByTestId('wire-p2:1:2')).toBeEnabled();
   for (const page of [ana, cleo]) {
     await expect(page.getByTestId('answer-waiting')).toBeVisible();
-    await expect(page.getByTestId('answer-p2:1:1')).toHaveCount(0);
   }
   await expect(ana.getByTestId('wire-p1:1:1')).toHaveAttribute('data-status', 'uncut');
   // Ana's card lies facedown on the others' boards.
   await expect(cleo.getByTestId('detector-used-p1')).toBeVisible();
 
-  await ben.getByTestId('answer-p2:1:2').click();
+  await ben.getByTestId('wire-p2:1:2').click();
   for (const page of pages) {
     await expect(page.getByTestId('wire-p2:1:2')).toHaveAttribute('data-status', 'cut');
     await expect(page.getByTestId('wire-p2:1:1')).toHaveAttribute('data-status', 'uncut');
@@ -344,14 +343,14 @@ test('a Double Detector with exactly one red wire: no explosion, the token goes 
   await ana.getByTestId('dual-cut').click();
 
   // Ben is asked as for any failure, but the red wire's button is off.
-  await expect(ben.getByTestId('answer-p2:1:1')).toBeDisabled();
-  await expect(ben.getByTestId('answer-p2:1:2')).toBeEnabled();
+  await expect(ben.getByTestId('wire-p2:1:1')).toBeDisabled();
+  await expect(ben.getByTestId('wire-p2:1:2')).toBeEnabled();
   for (const page of [ana, cleo]) {
     await expect(page.getByTestId('answer-waiting')).toBeVisible();
     await expect(page.getByTestId('mission-end')).toBeHidden();
   }
 
-  await ben.getByTestId('answer-p2:1:2').click();
+  await ben.getByTestId('wire-p2:1:2').click();
   for (const page of pages) {
     // No explosion; the needle moved one section; Ben's 2 shows an Info token.
     await expect(page.getByTestId('mission-end')).toBeHidden();
@@ -459,12 +458,11 @@ test('a Triple Detector: three wires, the teammate chooses the wire to cut', asy
   await ana.getByTestId('dual-cut').click();
 
   // Ben is asked, Ana and Cleo wait; nothing is cut yet and the card lies facedown.
-  await expect(ben.getByTestId('answer-p2:1:1')).toBeEnabled();
-  await expect(ben.getByTestId('answer-p2:1:2')).toBeEnabled();
-  await expect(ben.getByTestId('answer-p2:1:3')).toBeDisabled();
+  await expect(ben.getByTestId('wire-p2:1:1')).toBeEnabled();
+  await expect(ben.getByTestId('wire-p2:1:2')).toBeEnabled();
+  await expect(ben.getByTestId('wire-p2:1:3')).toBeDisabled();
   for (const page of [ana, cleo]) {
     await expect(page.getByTestId('answer-waiting')).toBeVisible();
-    await expect(page.getByTestId('answer-p2:1:1')).toHaveCount(0);
   }
   for (const page of pages) {
     await expect(page.locator('[data-card="triple-detector"]')).toHaveAttribute(
@@ -474,7 +472,7 @@ test('a Triple Detector: three wires, the teammate chooses the wire to cut', asy
   }
   await expect(ana.getByTestId('wire-p1:1:1')).toHaveAttribute('data-status', 'uncut');
 
-  await ben.getByTestId('answer-p2:1:2').click();
+  await ben.getByTestId('wire-p2:1:2').click();
   for (const page of pages) {
     await expect(page.getByTestId('wire-p2:1:2')).toHaveAttribute('data-status', 'cut');
     await expect(page.getByTestId('wire-p2:1:1')).toHaveAttribute('data-status', 'uncut');

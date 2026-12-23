@@ -14,7 +14,11 @@ import { RED_FACES, YELLOW_FACES } from './wires';
 
 describe('missions', () => {
   it('has the development mission, marked as development data', () => {
-    expect(MISSION_IDS).toEqual(['dev', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8']);
+    expect(MISSION_IDS).toEqual([
+      'dev',
+      ...['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'],
+      ...['m9', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15', 'm16', 'm17', 'm18', 'm19'],
+    ]);
     expect(DEFAULT_MISSION).toBe('dev');
     const dev = missionOf('dev');
     expect(dev.development).toBe(true);
@@ -25,7 +29,8 @@ describe('missions', () => {
     expect(dev.yellow).toEqual({ kind: 'exact', count: 2 });
     expect(dev.equipment).toEqual({ kind: 'none' });
     expect(isMissionId('dev')).toBe(true);
-    expect(isMissionId('m9')).toBe(false);
+    expect(isMissionId('m9')).toBe(true);
+    expect(isMissionId('m20')).toBe(false);
     expect(isMissionId(1)).toBe(false);
   });
 

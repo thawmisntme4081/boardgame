@@ -1,37 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 280" width="740" height="280" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13" role="img" aria-label="Bomb Busters phases 01 to 07 make the base game; 01 to 03 are done; 08 is missions 9 to 19 and on hold">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 230" width="740" height="230" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13" role="img" aria-label="Bomb Busters phases 01 to 07 are done (07 is the first Surprise box, missions 9 to 19); 08 to 11 are the other Surprise boxes, on hold; 12 is the translations, last">
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b7280"/></marker></defs>
 <path d="M160 35H198" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
 <path d="M350 35H388" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
 <path d="M540 35H578" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
-<path d="M160 135H198" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
-<path d="M350 135H388" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
-<path d="M540 135H578" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
-<path d="M655.0 60V85H85.0V108" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
-<path d="M655.0 170V185H85.0V208" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<path d="M655 60V85H85V108" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M140 135H153" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M285 135H298" fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M430 135H443" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<path d="M575 135H588" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
 <rect x="10" y="10" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<text x="85.0" y="39.5" text-anchor="middle" fill="#14532d">01 Rules core</text>
+<text x="85" y="39.5" text-anchor="middle" fill="#14532d">01 Rules core</text>
 <rect x="200" y="10" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<text x="275.0" y="31.5" text-anchor="middle" fill="#14532d">02 Platform</text>
-<text x="275.0" y="47.5" text-anchor="middle" fill="#14532d">+ skeleton</text>
+<text x="275" y="31.5" text-anchor="middle" fill="#14532d">02 Platform</text>
+<text x="275" y="47.5" text-anchor="middle" fill="#14532d">+ skeleton</text>
 <rect x="390" y="10" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<text x="465.0" y="31.5" text-anchor="middle" fill="#14532d">03 Board</text>
-<text x="465.0" y="47.5" text-anchor="middle" fill="#14532d">and client</text>
+<text x="465" y="31.5" text-anchor="middle" fill="#14532d">03 Board</text>
+<text x="465" y="47.5" text-anchor="middle" fill="#14532d">and client</text>
 <rect x="580" y="10" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<text x="655.0" y="31.5" text-anchor="middle" fill="#14532d">04 Double</text>
-<text x="655.0" y="47.5" text-anchor="middle" fill="#14532d">Detector</text>
-<rect x="10" y="110" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<text x="85.0" y="131.5" text-anchor="middle" fill="#14532d">05 Equipment</text>
-<text x="85.0" y="147.5" text-anchor="middle" fill="#14532d">cards</text>
-<rect x="200" y="110" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
-<text x="275.0" y="131.5" text-anchor="middle" fill="#14532d">06 Setup,</text>
-<text x="275.0" y="147.5" text-anchor="middle" fill="#14532d">missions, history</text>
-<rect x="390" y="110" width="150" height="50" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<text x="465.0" y="139.5" text-anchor="middle" fill="#374151">12 Translations (last)</text>
-<rect x="580" y="110" width="150" height="60" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
-<text x="655.0" y="128.5" text-anchor="middle" fill="#374151">Epic done:</text>
-<text x="655.0" y="144.5" text-anchor="middle" fill="#374151">2-5 players,</text>
-<text x="655.0" y="160.5" text-anchor="middle" fill="#374151">missions 1-8</text>
-<rect x="10" y="210" width="150" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text x="85.0" y="231.5" text-anchor="middle" fill="#14532d">07-11 Missions 9-66:</text>
-<text x="85.0" y="247.5" text-anchor="middle" fill="#14532d">(on hold)</text>
-<text x="10" y="268" fill="#6b7280" font-size="12">Dashed: the Surprise boxes (07-11) are on hold until wanted; translations (12) come last.</text></svg>
+<text x="655" y="31.5" text-anchor="middle" fill="#14532d">04 Double</text>
+<text x="655" y="47.5" text-anchor="middle" fill="#14532d">Detector</text>
+<rect x="10" y="110" width="130" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="75" y="131.5" text-anchor="middle" fill="#14532d">05 Equipment</text>
+<text x="75" y="147.5" text-anchor="middle" fill="#14532d">cards</text>
+<rect x="155" y="110" width="130" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="220" y="131.5" text-anchor="middle" fill="#14532d">06 Setup,</text>
+<text x="220" y="147.5" text-anchor="middle" fill="#14532d">missions, history</text>
+<rect x="300" y="110" width="130" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="365" y="131.5" text-anchor="middle" fill="#14532d">07 Box 1</text>
+<text x="365" y="147.5" text-anchor="middle" fill="#14532d">missions 9-19</text>
+<rect x="445" y="110" width="130" height="50" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="510" y="131.5" text-anchor="middle" fill="#374151">08-11 Boxes</text>
+<text x="510" y="147.5" text-anchor="middle" fill="#374151">missions 20-66</text>
+<rect x="590" y="110" width="130" height="50" rx="8" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="655" y="131.5" text-anchor="middle" fill="#374151">12 Translations</text>
+<text x="655" y="147.5" text-anchor="middle" fill="#374151">EN, VI, FR (last)</text>
+<text x="10" y="195" fill="#6b7280" font-size="12">Base game (01-06) and box 1 (07, missions 9-19) play in English. Dashed: the other</text>
+<text x="10" y="212" fill="#6b7280" font-size="12">Surprise boxes (08-11, one phase per box) are on hold until wanted; translations come once, last.</text></svg>

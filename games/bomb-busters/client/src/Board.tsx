@@ -15,6 +15,7 @@ import { Header } from './components/Header';
 import { MissionEnd } from './components/MissionEnd';
 import { OwnStands, Teammates } from './components/Stands';
 import { Outcome } from './components/Outcome';
+import { TimerPopup } from './components/TimerPopup';
 import { TableInfo } from './components/TableInfo';
 import { FeedbackContext, useFeedback } from './lib/feedback';
 import { useBombBusters } from './store';
@@ -55,6 +56,7 @@ export function Board({ view, presence, connection, rematch }: BoardProps<BombBu
             outcomeId={feedback?.end ? feedback.id : null}
           />
         )}
+        <TimerPopup view={view} presence={presence} />
         {feedback?.end && <Outcome key={feedback.id} kind={feedback.end} />}
       </div>
     </FeedbackContext>

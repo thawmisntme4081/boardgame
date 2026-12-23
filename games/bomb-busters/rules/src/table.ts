@@ -52,15 +52,26 @@ export function checkJoin(state: BombBustersState, seat: SeatId): Check {
   return open ? ok : fail('room-full');
 }
 
-/** A seat is given up: while waiting it is free again; in a mission it stays the mission's. */
+/**
+ * A seat is given up: while waiting it is free again; in a mission it stays the mission's and is
+ * held (`held`) until someone takes it over. The mission modules' clocks follow (`definition.ts`:
+ * a mission timer pauses while a seat is held).
+ */
 export function seatLeft(state: BombBustersState, seat: SeatId): BombBustersState {
-  if (state.phase !== 'waiting') return state;
+  if (state.phase !== 'waiting') {
+    return state.held.includes(seat) ? state : { ...state, held: [...state.held, seat] };
+  }
   return { ...state, seated: state.seated.filter((taken) => taken !== seat) };
 }
 
-/** A seat is taken; the last one deals the mission. A seat taken over mid-mission changes nothing. */
+/**
+ * A seat is taken; the last one deals the mission. A seat taken over mid-mission is no longer
+ * held (a mission timer resumes once no seat is held).
+ */
 export function seatJoined(state: BombBustersState, seat: SeatId): BombBustersState {
-  if (state.phase !== 'waiting') return state;
+  if (state.phase !== 'waiting') {
+    return { ...state, held: state.held.filter((taken) => taken !== seat) };
+  }
   const seated = [...state.seated, seat];
   return openTable({
     seats: seated,

@@ -119,11 +119,14 @@ describe('the numbers', () => {
 });
 
 describe('nextMission', () => {
-  it('goes from each printed mission to the next, none after mission 8 or for dev', () => {
+  it('goes from each printed mission to the next, none after mission 19 or for dev', () => {
     expect(nextMission('m1')).toBe('m2');
     expect(nextMission('m3')).toBe('m4');
     expect(nextMission('m7')).toBe('m8');
-    expect(nextMission('m8')).toBeNull();
+    expect(nextMission('m8')).toBe('m9');
+    expect(nextMission('m17')).toBe('m18');
+    expect(nextMission('m18')).toBe('m19');
+    expect(nextMission('m19')).toBeNull();
     expect(nextMission('dev')).toBeNull();
   });
 });

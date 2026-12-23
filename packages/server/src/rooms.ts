@@ -20,6 +20,7 @@ import {
   type GameSettings,
   type GameState,
 } from './games';
+import { log } from './log';
 import {
   fromStored,
   hashToken,
@@ -132,8 +133,8 @@ const newMatchId = (code: string, number: number) =>
 
 /**
  * A match from its log: the latest snapshot, then the moves made after it. A match saved by
- * an older rules version goes through the game's `migrate` first; without one it cannot be
- * loaded (`undefined`).
+ * an older rules version goes through the game's `migrate` first; without one, or when `migrate`
+ * throws (a version it does not support), it cannot be loaded (`undefined`, logged as a warning).
  */
 export function restoreMatch<S, M, V, C>(
   definition: GameDefinition<S, M, V, C>,
@@ -142,8 +143,23 @@ export function restoreMatch<S, M, V, C>(
   const { match, snapshot, moves } = loaded;
   let state: S;
   if (match.rulesVersion === definition.version) state = snapshot.state as S;
-  else if (definition.migrate) state = definition.migrate(snapshot.state, match.rulesVersion);
-  else return undefined;
+  else if (definition.migrate) {
+    try {
+      state = definition.migrate(snapshot.state, match.rulesVersion);
+    } catch (error) {
+      log.warn(
+        {
+          game: definition.id,
+          match: match.id,
+          from: match.rulesVersion,
+          to: definition.version,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'match not migrated',
+      );
+      return undefined;
+    }
+  } else return undefined;
   const played = moves.map(({ move, by, at }) => ({ move: move as M, by, at }));
   return { state: replay(definition, state, played), version: moves.at(-1)?.n ?? snapshot.n };
 }

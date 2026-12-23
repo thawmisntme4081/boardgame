@@ -13,7 +13,8 @@ import {
   type TableView,
 } from '@bomb-busters/rules';
 import { playerName, type SeatPresence } from '@platform/ui/game';
-import { t } from '../i18n';
+import i18n from '@platform/ui/i18n';
+import { NS, t } from '../i18n';
 
 /** A seat's player by name, or "Player N" when nobody was seen there. */
 export function seatName(presence: SeatPresence | null, seat: SeatId): string {
@@ -74,11 +75,21 @@ export function pointedLabel(
     : t('last.stand', { name });
 }
 
+/**
+ * A box mission's title or subtitle as printed (`missionNames` in the locale, so a language can
+ * translate it); the card's own English text for a mission with no entry.
+ */
+export function missionTitle(id: MissionId, part: 'title' | 'subtitle' = 'title'): string {
+  const key = `missionNames.${id}.${part}`;
+  if (i18n.exists(key, { ns: NS })) return t(key as 'missionNames.m9.title');
+  return missionOf(id).card?.[part] ?? '';
+}
+
 /** A mission's name: "Mission 3 - TRAINING, Day 3", or the development mission's. */
 export function missionName(id: MissionId): string {
   const mission = missionOf(id);
   if (mission.number === null || !mission.card) return t('board.missionDev');
-  return t('lobby.missionOption', { number: mission.number, title: mission.card.title });
+  return t('lobby.missionOption', { number: mission.number, title: missionTitle(id) });
 }
 
 /** The printed mission after `id` (its number plus one), or `null` when none is written yet. */
@@ -89,11 +100,17 @@ export function nextMission(id: MissionId): MissionId | null {
   return next?.id ?? null;
 }
 
-type MissionTextKey = `missions.${'training' | 'm8' | 'dev'}.${'success' | 'failure'}`;
+type MissionTextKey = `missions.${'training' | 'm8' | 'm19' | 'dev'}.${'success' | 'failure'}`;
 
 /** The mission's success or failure text (the generic training one if the card prints none). */
 export function missionText(id: MissionId, won: boolean): string {
   const texts = missionOf(id).texts;
   const key = texts ? (won ? texts.success : texts.failure) : null;
   return t((key ?? `missions.training.${won ? 'success' : 'failure'}`) as MissionTextKey);
+}
+
+/** The villain's extra line for a loss by time (mission 19), or `null` when the mission has none. */
+export function missionTimeUpText(id: MissionId): string | null {
+  const key = missionOf(id).texts?.timeUp;
+  return key ? t(key as 'missions.m19.timeUp') : null;
 }

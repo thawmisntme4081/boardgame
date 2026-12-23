@@ -7,3 +7,4 @@ Needs [Bomb Busters 06](phase-06-setup-missions-and-history.md) and the mission 
 ## Open questions
 
 - **Contents of the box (needed from the box).** Each mission's setup and special rules, new pieces, and any rule for the rulebook's frames (A), (B), (C) (Q19 in phase 08).
+- **Q19, frames (B) and (C) of the rulebook (moved here from phase 07, 2026-12-22).** Pages 2 and 4 hold three empty frames, "A new rule will soon appear here...". Frame (A) is the 13th Equipment card (phase 07); the user gives (B) and (C) with the box that brings them (this one, or a later one: move the question again if so).

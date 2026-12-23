@@ -100,6 +100,8 @@ export interface WireProps {
   label: string;
   onPick?: () => void;
   fx?: WireFx | null;
+  /** A blue wire a mission treats as red (mission 11): marked with a red outline and an "R". */
+  actsRed?: boolean;
 }
 
 export function Wire({
@@ -113,7 +115,9 @@ export function Wire({
   label,
   onPick,
   fx = null,
+  actsRed = false,
 }: WireProps) {
+  const { t } = useTranslation('bomb-busters');
   const lying = kind === 'lying';
   const height = Math.round(width * TILE_RATIO * (lying ? LYING_RATIO : 1));
   const ringClass =
@@ -159,6 +163,18 @@ export function Wire({
       style={{ width, height }}
     >
       {body}
+      {actsRed && (
+        <span
+          data-testid={`acts-red-${id}`}
+          title={t('wire.actsRed')}
+          className="pointer-events-none absolute inset-0 rounded-[3px] border-[3px] border-bb-wire-red"
+        >
+          <span className="absolute -top-2 -right-2 flex size-4 items-center justify-center rounded-full bg-bb-wire-red font-bb-num text-[10px] leading-none font-bold text-white">
+            R
+          </span>
+          <span className="sr-only">{t('wire.actsRed')}</span>
+        </span>
+      )}
       {fx && (
         <span
           key={fx.id}

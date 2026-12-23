@@ -3,8 +3,9 @@
 // registry in `equipmentUse.ts` (`check`, `apply`, `moves`). Every one logs what it did in
 // `equipmentLog` (public: the table saw it); the tokens also stay on the board.
 import type { EquipmentLogEntry } from './equipment';
-import { handOf, valueOf } from './hand';
+import { actsAsRed, handOf, valueAsPlayed, valueOf } from './hand';
 import type { EquipmentEffect } from './equipmentUse';
+import { missionActsAsRed } from './missions/modules';
 import { plays, skipTurnTo } from './turns';
 import {
   dialStart,
@@ -28,7 +29,8 @@ const log = (state: GameState, entry: EquipmentLogEntry) => state.equipmentLog.p
 
 /**
  * Whether `wires` are 2 adjacent wires of one of `seat`'s own stands (cut ones allowed), and what
- * their values are (the owner knows every face of its stand, and cut faces are open).
+ * their values are (the owner knows every face of its stand, and cut faces are open), a wire that
+ * acts as red (mission 11) counting as red.
  */
 function adjacentPair(
   board: Board,
@@ -46,7 +48,7 @@ function adjacentPair(
   if (pa.stand !== pb.stand || Math.abs(pa.position - pb.position) !== 1) {
     return fail('not-adjacent');
   }
-  return { values: [valueOf(first.slot), valueOf(second.slot)] };
+  return { values: [valueAsPlayed(board, first.slot), valueAsPlayed(board, second.slot)] };
 }
 
 type LabelId = 'label-not-equal' | 'label-equal';
@@ -57,7 +59,7 @@ function labelEffect<K extends LabelId>(kind: 'not-equal' | 'equal'): EquipmentE
       const pair = adjacentPair(board, seat, move.params.wires);
       if ('ok' in pair) return pair;
       // Yellow wires are all "yellow" and red wires all "red" in play, so 2 of one color are
-      // identical and never different.
+      // identical and never different; so are 2 wires that act as red (mission 11, Q40).
       const same = pair.values[0] === pair.values[1];
       if (kind === 'not-equal') return same ? fail('not-different') : ok;
       return same ? ok : fail('not-same');
@@ -99,6 +101,7 @@ export const postIt: EquipmentEffect<'post-it'> = {
     if (found.seat !== seat) return fail('not-your-wire');
     if (found.slot.status !== 'uncut') return fail('already-cut');
     if (typeof valueOf(found.slot) !== 'number') return fail('not-blue');
+    if (actsAsRed(board, found.slot)) return fail('info-on-red');
     if (found.slot.info !== null) return fail('has-info');
     return ok;
   },
@@ -108,11 +111,16 @@ export const postIt: EquipmentEffect<'post-it'> = {
     log(state, { card: 'post-it', seat, wire: move.params.wire });
   },
   moves(board, seat) {
-    return handOf(board, seat).map(({ id }) => ({
-      type: 'use-equipment',
-      card: 'post-it',
-      params: { wire: id },
-    }));
+    return handOf(board, seat)
+      .filter(
+        ({ slot }) =>
+          typeof valueOf(slot) === 'number' && !actsAsRed(board, slot) && slot.info === null,
+      )
+      .map(({ id }) => ({
+        type: 'use-equipment',
+        card: 'post-it',
+        params: { wire: id },
+      }));
   },
 };
 
@@ -182,21 +190,32 @@ export const coffeeMug: EquipmentEffect<'coffee-mug'> = {
 
 // --- General Radar ---------------------------------------------------------------------------
 
+/**
+ * General Radar's answers on `value`: `answers[seat][stand]` says whether that stand has an uncut
+ * blue wire of it (stands from 0). Every player answers truthfully. Shared with mission 18, whose
+ * module runs it on each turn's Number card.
+ */
+export function radarAnswers(state: GameState, value: number): PerSeat<boolean[]> {
+  const answers: PerSeat<boolean[]> = {};
+  for (const who of state.seats) {
+    const stands = state.stands[who] ?? [];
+    answers[who] = stands.map((stand) =>
+      stand.some((slot) => slot.status === 'uncut' && valueOf(slot) === value),
+    );
+  }
+  return answers;
+}
+
 export const generalRadar: EquipmentEffect<'general-radar'> = {
-  check(_board, _seat, move) {
+  check(board, _seat, move) {
     const value = move.params.value;
-    return Number.isInteger(value) && BLUE_VALUES.includes(value) ? ok : fail('bad-value');
+    if (!Number.isInteger(value) || !BLUE_VALUES.includes(value)) return fail('bad-value');
+    // Mission 11 (Q40): the value treated as red cannot be named.
+    return missionActsAsRed(board, value) ? fail('radar-red-value') : ok;
   },
   apply(state, seat, move) {
     const value = move.params.value;
-    const answers: PerSeat<boolean[]> = {};
-    for (const who of state.seats) {
-      const stands = state.stands[who] ?? [];
-      answers[who] = stands.map((stand) =>
-        stand.some((slot) => slot.status === 'uncut' && valueOf(slot) === value),
-      );
-    }
-    log(state, { card: 'general-radar', seat, value, answers });
+    log(state, { card: 'general-radar', seat, value, answers: radarAnswers(state, value) });
   },
   moves(board) {
     return board.inPlay.blue.map((value) => ({

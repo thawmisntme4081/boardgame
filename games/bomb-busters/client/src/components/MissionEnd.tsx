@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MissionPicker } from './MissionPicker';
 import { wonMissions } from '../lib/record';
-import { missionName, missionText, nextMission, seatName } from '../lib/text';
+import { missionName, missionText, missionTimeUpText, nextMission, seatName } from '../lib/text';
 import { platform } from '../platform';
 import { useBombBusters } from '../store';
 import { OUTCOME_MS } from './Outcome';
@@ -89,6 +89,11 @@ export function MissionEnd({
         <p data-testid="mission-text" className="text-sm">
           {missionText(view.mission, won)}
         </p>
+        {!won && reason === 'time' && missionTimeUpText(view.mission) && (
+          <p data-testid="mission-time-up" className="text-sm font-semibold italic">
+            {missionTimeUpText(view.mission)}
+          </p>
+        )}
         {offered && (
           <div data-testid="rematch-offer">
             <OfferNote icon={answered ? Hourglass : RefreshCw}>

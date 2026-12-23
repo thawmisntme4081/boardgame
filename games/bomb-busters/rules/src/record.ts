@@ -3,7 +3,7 @@
 // `importRecord`). The client keeps it on the device (a guest) and the server per account; both
 // build it here.
 import { MISSION_IDS, type MissionId } from './missions';
-import { SEATS, type EndReason, type SeatId } from './types';
+import { END_REASONS, SEATS, type EndReason, type SeatId } from './types';
 import type { BombBustersView } from './views';
 
 export interface MissionRecord {
@@ -13,7 +13,7 @@ export interface MissionRecord {
   /** The player's own seat. */
   seat: SeatId;
   result: 'won' | 'lost';
-  /** How it ended: `defused` for a win, the failure (`red-wire`, `detonator`) for a loss. */
+  /** How it ended: `defused` for a win, the failure (`red-wire`, `detonator`, `locked`, `rookie`, `time`) for a loss. */
   reason: EndReason;
   /** How many players took part (stands dealt to seats). */
   players: number;
@@ -52,7 +52,7 @@ export function missionRecord(
   };
 }
 
-const REASONS: readonly EndReason[] = ['defused', 'red-wire', 'detonator'];
+const REASONS: readonly EndReason[] = END_REASONS;
 
 /** A loose check of a record read back from storage (the server checks imports with Zod). */
 export const isMissionRecord = (r: unknown): r is MissionRecord => {

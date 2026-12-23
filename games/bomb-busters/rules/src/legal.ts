@@ -8,18 +8,29 @@
 // each teammate's stand, the X or Y Ray on every wire with every pair of values, and with each
 // detector on those same wires (the Double Detector on 2 wires next to each other). The Equipment
 // cards a seat may use come last: any seat's `any-time` cards, and the turn's seat's others too; a
-// card whose effect is not written is left out. While a teammate's answer is pending, only that
-// teammate has moves: the answers that pass (a matching wire to cut, a wire that is not red
-// for the Info token, or any uncut wire of theirs to give back for the Walkie-Talkies).
+// card whose effect is not written is left out. The mission's own moves (mission 10's Snip!, any
+// seat while nobody is active; mission 18's indicate, the active expert; a sample of mission 13's
+// "cut the 3 red wires", the turn's seat's own red wires completed with teammates' wires) come
+// first. While a popup is open (mission 19), the only move is its OK, from each seat that has not
+// pressed. While a teammate's answer is pending, only that teammate has moves: the answers that
+// pass (a matching wire to cut, a wire that is not red for the Info token, with each value named
+// when Rhett chooses it, or any uncut wire of theirs to give back for the Walkie-Talkies).
+import { infoChoices } from './detector';
 import { checkCardReady } from './equipment';
 import { equipmentCandidates } from './equipmentUse';
-import { handOf, heldOf, namedValuesIn, valueOf } from './hand';
+import { handOf, heldOf, namedValuesIn } from './hand';
+import { infoMoves } from './info';
+import { missionCheckAction, missionMoves, missionPopup } from './missions/modules';
 import { checkMove, type BombBustersMove, type DualCutMove } from './moves';
 import type { Board, DetectorKind, SeatId, WireId } from './types';
 import type { NamedValue } from './wires';
 
 export function legalMoves(board: Board, seat: SeatId): BombBustersMove[] {
   if (!board.seats.includes(seat)) return [];
+  // Only the OK while a popup is open (the sampled cuts below skip `checkMove`).
+  if (missionPopup(board)) {
+    return missionMoves(board, seat).filter((move) => checkMove(board, seat, move).ok);
+  }
   const pending = board.pending;
   if (pending) {
     if (pending.seat !== seat || !pending.prompt || board.phase !== 'playing') return [];
@@ -31,20 +42,25 @@ export function legalMoves(board: Board, seat: SeatId): BombBustersMove[] {
       }));
     }
     const prompt = pending.prompt;
-    // The red wire of a `choose-info` is not a legal answer (`info-on-red`).
+    // The red wire of a `choose-info` is not a legal answer (`info-on-red`); an owner who chooses
+    // the token's value (mission 17's Rhett after the X or Y Ray) answers with each value named.
+    const values = (prompt === 'choose-info' && infoChoices(board, pending)) || [undefined];
     return pending.wires
-      .map((wire): BombBustersMove => ({ type: prompt, wire }))
+      .flatMap((wire) =>
+        values.map((value): BombBustersMove =>
+          value === undefined ? { type: prompt, wire } : { type: 'choose-info', wire, value },
+        ),
+      )
       .filter((move) => checkMove(board, seat, move).ok);
   }
-  const equipment = equipmentCandidates(board, seat).filter(
+  const equipment = [...missionMoves(board, seat), ...equipmentCandidates(board, seat)].filter(
     (move) => checkMove(board, seat, move).ok,
   );
   if (board.turn !== seat) return equipment;
   const moves: BombBustersMove[] = [];
   if (board.phase === 'info') {
-    for (const { id, slot } of handOf(board, seat)) {
-      if (typeof valueOf(slot) === 'number') moves.push({ type: 'place-info', wire: id });
-    }
+    // A true token on each blue wire, or a fake one with each other value (mission 17's Rhett).
+    moves.push(...infoMoves(board, seat));
   } else if (board.phase === 'playing') {
     moves.push({ type: 'reveal-red' });
     const values = namedValuesIn(board, seat);
@@ -64,7 +80,9 @@ export function legalMoves(board: Board, seat: SeatId): BombBustersMove[] {
   return [
     ...legal,
     ...doubleDetectorCuts(board, seat, legal),
-    ...equipmentCuts(board, seat, legal),
+    // Sampled without `checkMove` (legal by construction), but a mission may refuse the cards
+    // (mission 17: Rhett uses none).
+    ...equipmentCuts(board, seat, legal).filter((move) => missionCheckAction(board, seat, move).ok),
     ...equipment,
   ];
 }

@@ -2,12 +2,16 @@
 // names its game by id; the lobby's choices and the server's own settings make its config.
 import type { GameDefinition } from '@platform/engine';
 import {
+  END_REASONS,
   MISSION_IDS,
   missionRecord,
   SEATS as BOMB_BUSTERS_SEATS,
-  type BombBustersState,
 } from '@bomb-busters/rules';
-import { bombBusters, bombBustersLobbySchema } from '@bomb-busters/rules/definition';
+import {
+  bombBusters,
+  bombBustersLobbySchema,
+  e2ePatch as bombBustersE2ePatch,
+} from '@bomb-busters/rules/definition';
 import type { FactoriesState } from '@factories/rules';
 import { factoriesLobbySchema, fantasticFactories } from '@factories/rules/definition';
 import { armAutoRoll, recordOf } from '@sky/rules';
@@ -98,7 +102,7 @@ const bombBustersRecord = z.object({
   mission: z.enum(MISSION_IDS),
   seat: z.enum(BOMB_BUSTERS_SEATS),
   result: z.enum(['won', 'lost']),
-  reason: z.enum(['defused', 'red-wire', 'detonator']),
+  reason: z.enum(END_REASONS),
   players: z.number().int().min(1).max(5),
   others: z.array(z.string().max(40)).max(4),
   captain: z.string().max(40).nullable(),
@@ -178,7 +182,8 @@ export function createRegistry(settings: GameSettings = {}): GameRegistry {
         lobby: bombBustersLobbySchema,
         settings: settings[bombBusters.id] ?? {},
         // Kept like the other games' ended matches. No `idleTtlMs`: a mission takes about 30
-        // minutes, so the platform default applies. No timer.
+        // minutes, so the platform default applies. Mission 10's timer is the game's own
+        // (`schedule` / `time-up`).
         keepEnded: SKY_TEAM_KEEP_ENDED,
         // The account's Mission record (the game's name for its Flight Log entries).
         flightRecord: (view, _others, at, names) => missionRecord(view, names, at),
@@ -188,8 +193,9 @@ export function createRegistry(settings: GameSettings = {}): GameRegistry {
           const { mission, seat, at } = parsed.data;
           return { record: parsed.data, at, key: `${mission}:${seat}:${at}` };
         },
-        // A prepared position: the patch's fields replace the game's (test routes only).
-        e2ePatch: (game, patch) => ({ ...game, ...patch }) as BombBustersState,
+        // A prepared position: the patch's fields replace the game's, and a mission timer starts
+        // again from now, so it is armed afresh (test routes only).
+        e2ePatch: (game, patch, now) => bombBustersE2ePatch(game, patch, now),
       }),
     ],
   ]);

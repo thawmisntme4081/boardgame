@@ -12,9 +12,13 @@
 // Walkie-Talkies wait for the teammate's wire, everyone sees who swaps with whom and the place of
 // the wire offered facedown, never its value; only the asked teammate gets the prompt. After the
 // swap each of the two sees the wire received as any own wire, the others see only the places
-// (`equipmentLog`).
+// (`equipmentLog`). The mission modules' open data is copied through each module's `view` hook
+// (`missionDataFor`); their hidden data (`missionSecret`: decks and their order, mission 10's
+// deadline) never is: a mission timer shows only its time left at the view's `now`. Which seats
+// are held (a player left mid-mission) is open.
 import type { Viewer } from '@platform/engine';
 import type { MissionId } from './missions';
+import { missionDataFor } from './missions/modules';
 import {
   wireId,
   type Board,
@@ -51,8 +55,11 @@ export interface WaitingView {
 
 export type BombBustersView = WaitingView | TableView;
 
-/** The view of a dealt mission for `viewer`; every field is copied by name, never spread. */
-export function gameViewFor(state: GameState, viewer: Viewer): TableView {
+/**
+ * The view of a dealt mission for `viewer` at `now` (ms since epoch, for the modules that show a
+ * time left; 0 where no clock matters); every field is copied by name, never spread.
+ */
+export function gameViewFor(state: GameState, viewer: Viewer, now = 0): TableView {
   const you = state.seats.includes(viewer as SeatId) ? (viewer as SeatId) : null;
   const over = state.phase === 'over';
   const stands: PerSeat<WireView[][]> = {};
@@ -71,6 +78,7 @@ export function gameViewFor(state: GameState, viewer: Viewer): TableView {
     phase: state.phase,
     mission: state.mission,
     seats: state.seats,
+    held: state.held,
     captain: state.captain,
     turn: state.turn,
     stands,
@@ -86,6 +94,7 @@ export function gameViewFor(state: GameState, viewer: Viewer): TableView {
     equipment: state.equipment,
     labels: state.labels,
     equipmentLog: state.equipmentLog,
+    missionData: missionDataFor(state, you, now),
   });
 }
 
@@ -107,7 +116,7 @@ function pendingFor(pending: StatePendingAnswer, you: SeatId | null): PendingAns
     kind: 'detector',
     seat: pending.seat,
     by: pending.by,
-    detector: pending.detector,
+    ...(pending.detector && { detector: pending.detector }),
     wires: pending.wires,
     value: pending.value,
     ...(pending.ray !== undefined && { ray: pending.ray }),
@@ -115,8 +124,8 @@ function pendingFor(pending: StatePendingAnswer, you: SeatId | null): PendingAns
   };
 }
 
-/** What `viewer` sees of the table, before or during the mission. */
-export function viewFor(state: BombBustersState, viewer: Viewer): BombBustersView {
+/** What `viewer` sees of the table at `now`, before or during the mission. */
+export function viewFor(state: BombBustersState, viewer: Viewer, now = 0): BombBustersView {
   if (state.phase === 'waiting') {
     return {
       phase: 'waiting',
@@ -126,5 +135,5 @@ export function viewFor(state: BombBustersState, viewer: Viewer): BombBustersVie
       mission: state.mission,
     };
   }
-  return gameViewFor(state, viewer);
+  return gameViewFor(state, viewer, now);
 }

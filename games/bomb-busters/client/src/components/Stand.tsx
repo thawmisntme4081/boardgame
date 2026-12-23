@@ -36,6 +36,8 @@ export interface StandProps {
    * stand, an Info token on a teammate's), so the stand does not grow at the first cut or token.
    */
   reserveFront?: boolean;
+  /** The blue value a mission treats as red (mission 11), drawn marked on an own stand. */
+  redValue?: number | null;
 }
 
 export function Stand({
@@ -48,6 +50,7 @@ export function Stand({
   onPick,
   labelOf,
   reserveFront = false,
+  redValue = null,
 }: StandProps) {
   const feedback = useFeedbackOf();
   // A failed cut wins over "cut": the red wire that exploded shakes, it does not glow green.
@@ -65,6 +68,9 @@ export function Stand({
   const reserved = own
     ? Math.round(width * TILE_RATIO * LYING_RATIO)
     : Math.round(Math.round(width * INFO_RATIO.width) * INFO_RATIO.height);
+  // The 2 wires a Label token joins stand out: blue for =, yellow for != (also once cut).
+  const labelOfWire = (i: number) =>
+    labels.find((token) => i === token.first || i === token.first + 1)?.kind;
   const cell = (wire: WireView, i: number, kind: 'own' | 'lying' | 'mate') => (
     <Wire
       id={wire.id}
@@ -77,6 +83,7 @@ export function Stand({
       label={labelOf(wire, i)}
       onPick={() => onPick?.(wire)}
       fx={fxOf(wire)}
+      actsRed={kind === 'own' && redValue !== null && wire.face === String(redValue)}
     />
   );
   return (
@@ -89,7 +96,18 @@ export function Stand({
       }}
     >
       {wires.map((wire, i) => (
-        <div key={`t${wire.id}`} style={{ gridColumn: i + 1, gridRow: 1 }} className="-m-0.5 p-0.5">
+        <div
+          key={`t${wire.id}`}
+          style={{ gridColumn: i + 1, gridRow: 1 }}
+          data-label-kind={labelOfWire(i)}
+          className={`-m-0.5 rounded-[5px] p-0.5 ${
+            labelOfWire(i) === 'equal'
+              ? 'bg-bb-wire-blue/25 ring-[3px] ring-bb-wire-blue'
+              : labelOfWire(i) === 'not-equal'
+                ? 'bg-bb-wire-yellow/40 ring-[3px] ring-[#c49300]'
+                : ''
+          }`}
+        >
           {front(wire) ? <EmptySlot width={width} /> : cell(wire, i, own ? 'own' : 'mate')}
         </div>
       ))}
@@ -99,7 +117,8 @@ export function Stand({
         style={{ gridColumn: '1 / -1', gridRow: 2, marginInline: -4 }}
       />
       {labels.map((token) => {
-        const size = Math.min(22, Math.max(14, Math.round(width * 0.5)));
+        const size = Math.min(34, Math.max(22, Math.round(width * 0.6)));
+        const equal = token.kind === 'equal';
         return (
           <div
             key={`l${token.first}`}
@@ -107,16 +126,26 @@ export function Stand({
             style={{ gridColumn: `${token.first + 1} / span 2`, gridRow: 2, height: 5 }}
           >
             <span
+              aria-hidden="true"
+              className={`absolute inset-x-0 top-0 h-[5px] rounded-full ${
+                equal ? 'bg-bb-wire-blue' : 'bg-[#c49300]'
+              }`}
+            />
+            <span
               role="img"
               data-testid="label-token"
               data-kind={token.kind}
               data-wires={`${wires[token.first]?.id ?? ''} ${wires[token.first + 1]?.id ?? ''}`}
               aria-label={token.label}
               title={token.label}
-              className="absolute top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-bb-ink bg-white leading-none font-bold text-bb-ink"
-              style={{ width: size, height: size, fontSize: Math.round(size * 0.7) }}
+              className={`absolute top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] leading-none font-black shadow-md ${
+                equal
+                  ? 'border-white bg-bb-wire-blue text-white'
+                  : 'border-bb-ink bg-bb-wire-yellow text-bb-ink'
+              }`}
+              style={{ width: size, height: size, fontSize: Math.round(size * 0.8) }}
             >
-              {token.kind === 'equal' ? '=' : '≠'}
+              {equal ? '=' : '\u2260'}
             </span>
           </div>
         );

@@ -21,6 +21,7 @@
 import {
   DUAL_CUT_CARDS,
   EQUIPMENT,
+  FALSE_BOTTOM,
   checkCardReady,
   markCardUsed,
   type EquipmentId,
@@ -35,6 +36,7 @@ import {
   rewinder,
   stabilizer,
 } from './equipmentEffects';
+import { missionCheckEquipment } from './missions/modules';
 import { fail, type Board, type Check, type GameState, type SeatId, type WireId } from './types';
 import { walkieTalkies } from './walkieTalkies';
 
@@ -82,8 +84,19 @@ export interface UseEquipmentMoveOf<K extends EquipmentId> {
   params: EquipmentParams[K];
 }
 
+/**
+ * False Bottom named in a `use-equipment`: always refused (`instant-effect`), since the game
+ * plays it itself as soon as it unlocks (`cutWires`).
+ */
+export interface UseFalseBottomMove {
+  type: 'use-equipment';
+  card: typeof FALSE_BOTTOM;
+  params: NoParams;
+}
+
 /** Using any Equipment card: a union discriminated by `card`. */
-export type UseEquipmentMove = { [K in EquipmentId]: UseEquipmentMoveOf<K> }[EquipmentId];
+export type UseEquipmentMove =
+  { [K in EquipmentId]: UseEquipmentMoveOf<K> }[EquipmentId] | UseFalseBottomMove;
 
 /** One card's own rules, after the common ones (on the board, unlocked, unused, its moment). */
 export interface EquipmentEffect<K extends EquipmentId> {
@@ -120,9 +133,14 @@ export const effectOf = <K extends EquipmentId>(card: K): EquipmentEffect<K> | u
 
 /** Whether `seat` may use `move`'s card now (the caller checks the phase, the seat, Q12). */
 export function checkUseEquipment(board: Board, seat: SeatId, move: UseEquipmentMove): Check {
+  // An instant effect: nobody uses it, the game plays it when it unlocks (Q36).
+  if (move.card === FALSE_BOTTOM) return fail('instant-effect');
   const ready = checkCardReady(board, move.card);
   if (!ready.ok) return ready;
   if (board.phase !== 'playing') return fail('not-playing');
+  // A mission rule may refuse the card (mission 18: General Radar is run by the game only).
+  const mission = missionCheckEquipment(board, seat, move);
+  if (!mission.ok) return mission;
   // The detectors and the X or Y Ray are named in the Dual Cut itself (`dualCut.ts`).
   if (DUAL_CUT_CARDS.includes(move.card)) return fail('use-in-dual-cut');
   if (EQUIPMENT[move.card].moment !== 'any-time' && board.turn !== seat) {
@@ -135,6 +153,7 @@ export function checkUseEquipment(board: Board, seat: SeatId, move: UseEquipment
 
 /** Uses the card (on a draft; the move must be legal): it turns facedown, then its effect. */
 export function playEquipment(state: GameState, seat: SeatId, move: UseEquipmentMove): void {
+  if (move.card === FALSE_BOTTOM) throw new Error('instant-effect');
   markCardUsed(state, seat, move.card);
   (effectOf(move.card) as EquipmentEffect<EquipmentId>).apply(state, seat, move);
 }
@@ -145,6 +164,7 @@ export function playEquipment(state: GameState, seat: SeatId, move: UseEquipment
  */
 export function equipmentCandidates(board: Board, seat: SeatId): UseEquipmentMove[] {
   return board.equipment.flatMap((onBoard) => {
+    if (onBoard.id === FALSE_BOTTOM) return [];
     const effect = effectOf(onBoard.id);
     if (!effect || onBoard.used || !onBoard.unlocked) return [];
     return (effect as EquipmentEffect<EquipmentId>).moves(board, seat) as UseEquipmentMove[];

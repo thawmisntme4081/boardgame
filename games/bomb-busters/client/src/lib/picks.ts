@@ -1,16 +1,24 @@
 // What the player picked on the board (the store's `choices`), turned into moves, and which
 // picks are allowed now. Every answer comes from the shared `canActInView`, run on the view.
 import {
+  BLUE_VALUES,
+  CUT_REDS_WIRES,
   canActInView,
+  handOf,
   heldOf,
+  infoChoices,
   namedValuesIn,
   parseWireId,
   slotAt,
   valueOf,
   wiresOf,
   type DetectorKind,
+  type AnswerMove,
   type DualCutMove,
+  type PendingDetector,
+  type CutRedsMove,
   type NamedValue,
+  type PlaceInfoMove,
   type SeatId,
   type TableView,
   type WireId,
@@ -220,4 +228,84 @@ export function ownPick(choices: Choices, wire: string, value: NamedValue): Reco
     if (choices.value && !choices.rayValue) return { rayValue: named, rayOwn: wire };
   }
   return { value: named, own: wire };
+}
+
+/** The setup Info token's move for a wire (and a fake token's value), if the rules allow it now. */
+export function infoMoveOf(
+  view: TableView,
+  you: SeatId,
+  wire: string,
+  value?: number,
+): PlaceInfoMove | null {
+  const move: PlaceInfoMove = {
+    type: 'place-info',
+    wire: wire as WireId,
+    ...(value !== undefined && { value }),
+  };
+  return canActInView(view, you, move) ? move : null;
+}
+
+/**
+ * Whether the setup token may go in front of this wire: a true token on the wire as it is, a fake
+ * one (a seat whose tokens are fake, `fake`) when some value is allowed after it.
+ */
+export function canPlaceInfoOn(view: TableView, you: SeatId, wire: string, fake: boolean): boolean {
+  return fake
+    ? BLUE_VALUES.some((value) => infoMoveOf(view, you, wire, value) !== null)
+    : infoMoveOf(view, you, wire) !== null;
+}
+
+/** Whether the special action "Cut the 3 red wires" (mission 13) is being picked (`cutReds`). */
+export const cutRedsOn = (choices: Choices): boolean => choices.cutReds === '1';
+
+/** The wires picked for the special action, in the order picked. */
+export const redsOf = (choices: Choices): string[] =>
+  choices.reds ? choices.reds.split(',').filter(Boolean) : [];
+
+/** The `reds` pick after a click on `wire`: added, or taken back. */
+export function toggleRed(choices: Choices, wire: string): string | null {
+  const reds = redsOf(choices);
+  const next = reds.includes(wire) ? reds.filter((w) => w !== wire) : [...reds, wire];
+  return next.length > 0 ? next.join(',') : null;
+}
+
+/** Whether an uncut wire (on any stand) may be picked now for the special action. */
+export function canPickRed(view: TableView, wire: string, choices: Choices): boolean {
+  if (!cutRedsOn(choices) || slotAt(view, wire)?.slot.status !== 'uncut') return false;
+  return redsOf(choices).includes(wire) || redsOf(choices).length < CUT_REDS_WIRES;
+}
+
+/** The special action the picks describe, once 3 wires are picked. */
+export const cutRedsOf = (choices: Choices): CutRedsMove | null => {
+  const wires = redsOf(choices);
+  return wires.length === CUT_REDS_WIRES ? { type: 'cut-reds', wires: wires as WireId[] } : null;
+};
+
+/** Whether the special action is possible at all now (asked of the rules with any 3 wires). */
+export function canStartCutReds(view: TableView, you: SeatId): boolean {
+  const wires = view.seats.flatMap((seat) => handOf(view, seat).map(({ id }) => id));
+  return (
+    wires.length >= CUT_REDS_WIRES &&
+    canActInView(view, you, { type: 'cut-reds', wires: wires.slice(0, CUT_REDS_WIRES) })
+  );
+}
+
+/**
+ * The answers a detector's asked teammate may give by tapping `wire` on their own stand: one
+ * move (`choose-cut` or `choose-info`), or one per named value when the answer also needs a value
+ * (mission 17's Rhett). Empty when the wire may not be chosen.
+ */
+export function answerMovesFor(
+  view: TableView,
+  you: SeatId,
+  pending: PendingDetector,
+  wire: WireId,
+): AnswerMove[] {
+  const prompt = pending.seat === you ? pending.prompt : undefined;
+  if (!prompt || !pending.wires.includes(wire)) return [];
+  const values = (prompt === 'choose-info' && infoChoices(view, pending)) || null;
+  const moves: AnswerMove[] = values
+    ? values.map((value) => ({ type: 'choose-info', wire, value }))
+    : [{ type: prompt, wire }];
+  return moves.filter((move) => canActInView(view, you, move));
 }

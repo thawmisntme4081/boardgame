@@ -9,6 +9,7 @@ import {
   checkCardReady,
   equipmentCandidates,
   handOf,
+  missionCheckEquipment,
   parseWireId,
   wireId,
   type DetectorKind,
@@ -49,8 +50,18 @@ export const DETECTOR_OF: Partial<Record<EquipmentId, DetectorKind>> = {
 
 /** Whether a Dual Cut card is ready to be named in the player's Dual Cut now. */
 export function dualCutCardReady(view: TableView, you: SeatId, card: EquipmentId): boolean {
+  // A mission may refuse the card to this seat (Rhett's Dual Cut cards, mission 17).
+  const refused = !missionCheckEquipment(view, you, {
+    type: 'use-equipment',
+    card,
+    params: {},
+  } as UseEquipmentMove).ok;
   return (
-    view.phase === 'playing' && view.turn === you && !view.pending && checkCardReady(view, card).ok
+    view.phase === 'playing' &&
+    view.turn === you &&
+    !view.pending &&
+    !refused &&
+    checkCardReady(view, card).ok
   );
 }
 

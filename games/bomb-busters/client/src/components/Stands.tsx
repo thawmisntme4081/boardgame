@@ -7,16 +7,32 @@
 import {
   canActInView,
   clockwiseFrom,
+  infoIsFake,
   parseWireId,
+  redValueOf,
   valueOf,
   type SeatId,
   type TableView,
+  type WireId,
   type WireView,
 } from '@bomb-busters/rules';
 import { seatInfo, type SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
 import { canPickFlowWire, pickFlowWire, picksWires } from '../lib/equipment';
-import { canPickOwn, canPoint, detectorOf, ownPick, pointAt, pointedOf } from '../lib/picks';
+import {
+  answerMovesFor,
+  canPickOwn,
+  canPickRed,
+  canPlaceInfoOn,
+  canPoint,
+  cutRedsOn,
+  detectorOf,
+  ownPick,
+  pointAt,
+  pointedOf,
+  redsOf,
+  toggleRed,
+} from '../lib/picks';
 import { noWiresLeft } from '../lib/wires';
 import { t as tr } from '../i18n';
 import { faceLabel, seatName, wireLabel } from '../lib/text';
@@ -168,6 +184,8 @@ export function OwnStands({
   const choose = useBombBusters((s) => s.choose);
   const flow = useBombBusters((s) => s.flow);
   const setFlow = useBombBusters((s) => s.setFlow);
+  const send = useBombBusters((s) => s.send);
+  const busy = useBombBusters((s) => s.busy);
   const [ref, size] = useSize<HTMLDivElement>();
   const stands = view.stands[you] ?? [];
   const wires = stands.flat();
@@ -176,13 +194,36 @@ export function OwnStands({
   const pending = view.pending;
   // A teammate's detector points at the player's wires: they answer.
   const asked: string[] = pending?.kind === 'detector' && pending.seat === you ? pending.wires : [];
+  // The answer is given by tapping one of the pointed wires (the panel says what to tap).
+  const answering = pending?.kind === 'detector' && pending.seat === you && !!pending.prompt;
+  const answerMoves = (wire: string) =>
+    pending?.kind === 'detector' && answering
+      ? answerMovesFor(view, you, pending, wire as WireId)
+      : [];
   // A teammate's Walkie-Talkies: the player taps the wire they give back.
   const swapAsked = pending?.kind === 'swap' && pending.seat === you && !!pending.prompt;
   // The player's own Walkie-Talkies offer: the wire put in front of the teammate.
   const offered = pending?.kind === 'swap' && pending.by === you ? pending.give : null;
   const flowWires = flow && picksWires(flow.card) ? flow : null;
+  const reds = cutRedsOn(choices);
+  const fakeInfo = infoIsFake(view, you);
+  // Mission 13's drawn token: its wires stand out while the player places it.
+  const drawn = view.missionData['red-alert']?.tokens[you];
 
   const pick = (wire: WireView) => {
+    if (answering) {
+      const moves = answerMoves(wire.id);
+      const [only] = moves;
+      // One move without a value: send it at once. With values to name (Rhett), the wire is
+      // only selected and the panel's value buttons send.
+      if (moves.length === 1 && only && !('value' in only)) void send(only);
+      else if (moves.length > 0) choose('answer', choices.answer === wire.id ? null : wire.id);
+      return;
+    }
+    if (reds) {
+      choose('reds', toggleRed(choices, wire.id));
+      return;
+    }
     if (swapAsked) {
       choose('swap', choices.swap === wire.id ? null : wire.id);
       return;
@@ -192,6 +233,7 @@ export function OwnStands({
       return;
     }
     if (view.phase === 'info') {
+      if (choices.info !== wire.id) choose('infoValue', null);
       choose('info', choices.info === wire.id ? null : wire.id);
       return;
     }
@@ -202,19 +244,23 @@ export function OwnStands({
     }
   };
   const enabled = (wire: WireView) => {
+    if (reds) return mine && canPickRed(view, wire.id, choices);
+    if (answering) return !busy && answerMoves(wire.id).length > 0;
     if (pending)
       return swapAsked && canActInView(view, you, { type: 'choose-swap', wire: wire.id });
     if (flowWires) return canPickFlowWire(view, you, flowWires, wire.id);
     if (flow) return false;
     return view.phase === 'info'
-      ? canActInView(view, you, { type: 'place-info', wire: wire.id })
+      ? canPlaceInfoOn(view, you, wire.id, fakeInfo)
       : view.phase === 'playing' && canPickOwn(view, you, wire.id, choices);
   };
   const chosen = new Set(
     [
       choices.swap,
+      ...(answering ? [choices.answer] : []),
       ...(flowWires?.wires ?? []),
-      ...(pending || flow ? [] : [choices.info, choices.own, choices.rayOwn]),
+      ...(reds ? redsOf(choices) : []),
+      ...(pending || flow || reds ? [] : [choices.info, choices.own, choices.rayOwn]),
     ].filter((wire): wire is string => !!wire),
   );
 
@@ -238,9 +284,13 @@ export function OwnStands({
           cut={cutCount(wires)}
           stands={stands.length}
           note={t(stands.length > 1 ? 'board.ownNoteStands' : 'board.ownNote')}
+          role={view.characters[you]?.role}
         />
         <div className="flex shrink-0 items-center gap-1.5">
           {(asked.length > 0 || swapAsked) && <Pill tone="pointed">{t('mates.answerYou')}</Pill>}
+          {drawn?.setAside && (
+            <Pill tone="off">{t('mates.tokenAside', { value: drawn.value })}</Pill>
+          )}
           {noWiresLeft(wires) && <Pill tone="off">{t('board.youNoWires')}</Pill>}
         </div>
       </div>
@@ -264,13 +314,18 @@ export function OwnStands({
                 labels={labelsOn(view, presence, you, s)}
                 own
                 reserveFront
+                redValue={redValueOf(view)}
                 width={tile}
                 ringOf={(wire) =>
-                  asked.includes(wire.id) || offered === wire.id
-                    ? 'pointed'
-                    : chosen.has(wire.id)
-                      ? 'chosen'
-                      : null
+                  answering && choices.answer === wire.id
+                    ? 'chosen'
+                    : asked.includes(wire.id) || offered === wire.id
+                      ? 'pointed'
+                      : chosen.has(wire.id)
+                        ? 'chosen'
+                        : view.phase === 'info' && mine && drawn && enabled(wire)
+                          ? 'pointed'
+                          : null
                 }
                 isEnabled={enabled}
                 onPick={pick}
@@ -338,6 +393,9 @@ function TeammateStands({
   const offline = seatInfo(presence, seat)?.online === false;
   const placing = view.turn === seat && view.phase === 'info';
   const playing = view.turn === seat && view.phase === 'playing';
+  const reds = cutRedsOn(choices);
+  const redPicks = new Set(reds ? redsOf(choices) : []);
+  const aside = view.missionData['red-alert']?.tokens[seat];
 
   return (
     <section
@@ -357,8 +415,12 @@ function TeammateStands({
           wires={wires.length}
           cut={cutCount(wires)}
           stands={stands.length}
+          role={view.characters[seat]?.role}
         />
         <div className="flex shrink-0 items-center gap-1.5">
+          {aside?.setAside && (
+            <Pill tone="off">{t('mates.tokenAside', { value: aside.value })}</Pill>
+          )}
           {used && <DetectorMark seat={seat} name={name} />}
           {offline && <Pill tone="off">{t('board.offline')}</Pill>}
           {noWiresLeft(wires) && <Pill tone="off">{t('mates.noWires')}</Pill>}
@@ -402,6 +464,7 @@ function TeammateStands({
               reserveFront
               width={tile}
               ringOf={(wire) =>
+                redPicks.has(wire.id) ||
                 asked.includes(wire.id) ||
                 offered === wire.id ||
                 picked.has(wire.id) ||
@@ -410,14 +473,20 @@ function TeammateStands({
                   : null
               }
               isEnabled={(wire) =>
-                !!you &&
-                view.phase === 'playing' &&
-                !view.pending &&
-                !flow &&
-                view.turn === you &&
-                canPoint(view, you, wire.id, choices)
+                reds
+                  ? !!you && view.turn === you && canPickRed(view, wire.id, choices)
+                  : !!you &&
+                    view.phase === 'playing' &&
+                    !view.pending &&
+                    !flow &&
+                    view.turn === you &&
+                    canPoint(view, you, wire.id, choices)
               }
               onPick={(wire) => {
+                if (reds) {
+                  choose('reds', toggleRed(choices, wire.id));
+                  return;
+                }
                 for (const [field, value] of Object.entries(pointAt(choices, wire.id))) {
                   choose(field, value ?? null);
                 }

@@ -12,7 +12,23 @@ import type {
 import { z } from 'zod';
 import type { EquipmentId } from './equipment';
 import { DEFAULT_MISSION, MISSION_IDS } from './missions';
-import { applyMove, checkMove, type BombBustersMove } from './moves';
+import {
+  hasMissionClock,
+  missionCheckSystem,
+  missionClock,
+  missionPlaySystem,
+  missionPopup,
+  missionMoves,
+  missionRebase,
+  missionSchedule,
+} from './missions/modules';
+import {
+  applyMove,
+  checkMove,
+  isSystemMove,
+  type BombBustersMove,
+  type BombBustersSystemMove,
+} from './moves';
 import { checkJoin, openTable, seatJoined, seatLeft } from './table';
 import {
   MAX_PLAYERS,
@@ -70,11 +86,23 @@ const useEquipmentSchema = z.discriminatedUnion('card', [
   useEquipment('x-or-y-ray'),
   useEquipment('coffee-mug'),
   useEquipment('label-equal'),
+  // False Bottom: accepted by the schema so the rules refuse it with their own code
+  // (`instant-effect`).
+  z.object({
+    type: z.literal('use-equipment'),
+    card: z.literal('false-bottom'),
+    params: z.object({}),
+  }),
 ]);
 
 /** Every move a player may send. */
 export const bombBustersMoveSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('place-info'), wire }),
+  // A setup Info token; `value` only for a fake token (mission 17's Rhett: 1-12, not the wire's).
+  z.object({
+    type: z.literal('place-info'),
+    wire,
+    value: z.number().int().min(1).max(12).optional(),
+  }),
   z
     .object({
       type: z.literal('dual-cut'),
@@ -95,9 +123,24 @@ export const bombBustersMoveSchema = z.discriminatedUnion('type', [
     }),
   z.object({ type: z.literal('solo-cut'), value }),
   z.object({ type: z.literal('reveal-red') }),
+  // Mission 10: claim the next turn while nobody is active.
+  z.object({ type: z.literal('snip') }),
+  // Mission 18: the active expert names the seat who cuts the revealed Number card's value.
+  z.object({ type: z.literal('indicate'), seat: seatId }),
+  // Mission 13: the 3 wires named as the red ones, any stands (the rules refuse a repeated wire).
+  z.object({ type: z.literal('cut-reds'), wires: z.array(wire).length(3) }),
+  // Mission 13, before the blue deal: the stand (1 or 2) for the expert's one red wire (Q63).
+  z.object({ type: z.literal('choose-red-stand'), stand: z.number().int().min(1).max(2) }),
+  // Mission 19: OK on the open popup, from every seat.
+  z.object({ type: z.literal('ack-popup') }),
   // The teammate's answer to a detector.
   z.object({ type: z.literal('choose-cut'), wire }),
-  z.object({ type: z.literal('choose-info'), wire }),
+  // `value`: the token's value when the owner chooses it (mission 17's Rhett after the X or Y Ray).
+  z.object({
+    type: z.literal('choose-info'),
+    wire,
+    value: z.union([z.number().int().min(1).max(12), z.literal('yellow')]).optional(),
+  }),
   // The teammate's answer to the Walkie-Talkies: the wire they give back.
   z.object({ type: z.literal('choose-swap'), wire }),
   // Equipment, from any seat at the moments the card allows (never listed in `actors`).
@@ -118,14 +161,20 @@ export const bombBustersLobbySchema = z
   .object({ players: z.number().int().min(MIN_PLAYERS).max(MAX_PLAYERS), mission })
   .partial();
 export type BombBustersLobby = z.infer<typeof bombBustersLobbySchema>;
-export type { BombBustersMove };
+export type { BombBustersMove, BombBustersSystemMove };
 
-type AnyMove = BombBustersMove | TableMove;
+type AnyMove = BombBustersMove | BombBustersSystemMove | TableMove;
 
 const fail = (reason: string): Result => ({ ok: false, reason });
 const isSeat = (value: string): value is SeatId => SEATS.includes(value as SeatId);
 
-function check(state: BombBustersState, move: AnyMove, { by }: MoveContext): Result {
+function check(state: BombBustersState, move: AnyMove, { by, at }: MoveContext): Result {
+  // A mission module's scheduled move (the timer's `time-up` and `timer-popup`): only the platform
+  // makes it, when its module says it is due.
+  if (isSystemMove(move)) {
+    if (by !== 'system' || state.phase === 'waiting') return fail('not-allowed');
+    return missionCheckSystem(state, move, at);
+  }
   if (move.type === 'table:join') {
     return by === 'system' && isSeat(move.seat) ? checkJoin(state, move.seat) : fail('not-allowed');
   }
@@ -139,20 +188,91 @@ function check(state: BombBustersState, move: AnyMove, { by }: MoveContext): Res
 }
 
 /**
- * Who must act now: the seat placing its setup Info token, then the turn's seat; while a detector
- * or the Walkie-Talkies wait for a teammate's answer, only that teammate (`choose-cut`,
- * `choose-info` or `choose-swap`; the teammate may be the turn's seat for the Walkie-Talkies).
- * Equipment is optional and may come from any seat, so `validate` allows it and nobody is listed
- * for it (as Pandemic's event cards).
+ * Who must act now: the seat placing its setup Info token, then the turn's seat (in mission 18, the
+ * active expert until they indicate a seat, then the indicated seat, which holds the turn for its
+ * cut); while a detector or the Walkie-Talkies wait for a teammate's answer, only that teammate
+ * (`choose-cut`, `choose-info` or `choose-swap`; the teammate may be the turn's seat for the
+ * Walkie-Talkies). While a popup is open, before any of these, every seat that has not pressed OK,
+ * a held one included (`ack-popup`, mission 19).
+ * While nobody is active, every seat that may make a mission move: claim the turn (mission 10's
+ * Snip!), or choose the stand of their red wire before the deal (mission 13, Q63). Equipment is optional and may come from any seat, so `validate` allows it and nobody is
+ * listed for it (as Pandemic's event cards).
  */
 function actors(state: BombBustersState): Actor[] {
+  const popup = state.phase === 'waiting' ? null : missionPopup(state);
+  if (popup) return popup.map((seat) => ({ seat, kind: 'prompt', prompt: 'ack-popup' }));
   if (state.phase === 'playing' && state.pending) {
     return [{ seat: state.pending.seat, kind: 'prompt', prompt: state.pending.prompt }];
   }
-  if (state.phase === 'info' || state.phase === 'playing') {
-    return [{ seat: state.turn, kind: 'turn' }];
+  if (state.phase !== 'info' && state.phase !== 'playing') return [];
+  if (state.turn !== null) return [{ seat: state.turn, kind: 'turn' }];
+  return state.seats
+    .filter((seat) => missionMoves(state, seat).some((move) => checkMove(state, seat, move).ok))
+    .map((seat) => ({ seat, kind: 'turn' }));
+}
+
+/**
+ * A state saved by an older rules version, brought up to this one. Version 2 had no mission
+ * modules: a dealt mission gets their fields with their defaults (no module data, as every
+ * version-2 mission is a training mission; no seat held, as version 2 kept no record of it); a
+ * table still waiting is unchanged. No stored move
+ * changed meaning. Version 1 matches (before Bomb Busters 05) are not supported.
+ */
+export function migrateState(state: unknown, fromVersion: number): BombBustersState {
+  if (fromVersion !== 2)
+    throw new Error(`bomb-busters: cannot migrate from version ${fromVersion}`);
+  const old = state as BombBustersState;
+  if (old.phase === 'waiting') return old;
+  return {
+    ...old,
+    held: old.held ?? [],
+    missionData: old.missionData ?? {},
+    equipmentDeck: old.equipmentDeck ?? [],
+    missionSecret: old.missionSecret ?? {},
+  };
+}
+
+/**
+ * The modules' clocks after a move made at `at` (a mission timer starts, pauses, resumes or
+ * freezes): on a copy, and only for a mission whose modules keep one.
+ */
+function withClock(state: BombBustersState, at: number): BombBustersState {
+  if (state.phase === 'waiting' || !hasMissionClock(state)) return state;
+  const draft = structuredClone(state);
+  missionClock(draft, at);
+  return draft;
+}
+
+/** Plays a move (it must be valid), before the modules' clocks follow it. */
+function play(state: BombBustersState, move: AnyMove, by: MoveContext['by'], at: number) {
+  if (move.type === 'table:join') return seatJoined(state, move.seat as SeatId);
+  if (move.type === 'table:leave') return seatLeft(state, move.seat as SeatId);
+  if (move.type === 'table:choose-seat' || state.phase === 'waiting') {
+    throw new Error('not-started');
   }
-  return [];
+  if (isSystemMove(move)) {
+    const draft = structuredClone(state);
+    missionPlaySystem(draft, move, at);
+    return draft;
+  }
+  return applyMove(state, by as SeatId, move);
+}
+
+/**
+ * A prepared position (the E2E test route only): `patch`'s fields replace the game's, and a
+ * mission timer starts again from `now` with the time left the result says (the time left of the
+ * game before the patch, unless the patch sets it), so the platform arms it afresh.
+ */
+export function e2ePatch(
+  game: BombBustersState,
+  patch: Partial<BombBustersState>,
+  now: number,
+): BombBustersState {
+  const patched = { ...withClock(game, now), ...patch } as BombBustersState;
+  if (patched.phase === 'waiting') return patched;
+  const draft = structuredClone(patched);
+  missionRebase(draft, now);
+  return draft;
 }
 
 /** How the mission ended: defused (won), or lost to a red wire or to the detonator. */
@@ -173,10 +293,14 @@ export const bombBusters: GameDefinition<
   // 2: the character cards and the Double Detector's pending answer (Bomb Busters 04), and the
   // Equipment cards (Bomb Busters 05: new state fields, `equipment`, `labels`, `equipmentLog` and
   // `stabilized`, a new move and new optional `dual-cut` fields, the answer `choose-swap`, and
-  // `pending.kind`, read as a detector when missing; no stored move changed meaning). Older matches are not migrated (Bomb Busters was never deployed), so they are
-  // dropped on load; a version-2 match saved before phase 05 has no `equipment` and is not
-  // supported either (development data only).
-  version: 2,
+  // `pending.kind`, read as a detector when missing; no stored move changed meaning).
+  // 3: the mission modules and False Bottom (Bomb Busters 07: new state fields `missionData`,
+  // `missionSecret`, `equipmentDeck` and `held`, False Bottom in `use-equipment`, refused, the
+  // system moves `time-up` and `timer-popup`, the mission moves, a character card's optional `role`
+  // and the optional `place-info.value` of a fake token);
+  // a version-2 match is brought up by `migrate`. Version-1 matches are not migrated (Bomb Busters
+  // was never deployed then).
+  version: 3,
   // A player who leaves frees the seat, not the wires: the mission waits for whoever joins next.
   meta: {
     seats: SEATS,
@@ -217,15 +341,16 @@ export const bombBusters: GameDefinition<
   apply(state, move, ctx) {
     const result = check(state, move, ctx);
     if (!result.ok) throw new Error(result.reason);
-    if (move.type === 'table:join') return seatJoined(state, move.seat as SeatId);
-    if (move.type === 'table:leave') return seatLeft(state, move.seat as SeatId);
-    if (move.type === 'table:choose-seat' || state.phase === 'waiting') {
-      throw new Error('not-started');
-    }
-    return applyMove(state, ctx.by as SeatId, move);
+    // Every move carries its time to the modules' clocks (table moves too: a seat held or taken
+    // over pauses or resumes a mission timer).
+    return withClock(play(state, move, ctx.by, ctx.at), ctx.at);
   },
-  view: (state, viewer: Viewer) => viewFor(state, viewer),
+  view: (state, viewer: Viewer, now) => viewFor(state, viewer, now),
+  // The mission modules' timers (`time-up` at the stored deadline, mission 19's `timer-popup` before
+  // it; none for a mission without modules).
+  schedule: (state) => (state.phase === 'waiting' ? [] : missionSchedule(state)),
   // True once the wires are dealt.
   started: (state) => state.phase !== 'waiting',
   outcome: (state): Outcome | null => (state.phase === 'waiting' ? null : outcome(state)),
+  migrate: migrateState,
 };

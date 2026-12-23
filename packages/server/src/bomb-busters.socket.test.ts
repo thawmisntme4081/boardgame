@@ -156,11 +156,13 @@ const TABLE_KEYS = [
   'ended',
   'equipment',
   'equipmentLog',
+  'held',
   'inPlay',
   'labels',
   'lastAction',
   'markers',
   'mission',
+  'missionData',
   'pending',
   'phase',
   'seats',
@@ -236,7 +238,7 @@ function expectNoLeaks(seats: Seat[], game: GameState) {
  * value named), or wrong on a blue or yellow wire (the dial moves, an Info token is placed).
  */
 function dualCut(game: GameState, right: boolean): DualCutMove {
-  const found = legalMoves(game, game.turn).find((m): m is DualCutMove => {
+  const found = legalMoves(game, game.turn!).find((m): m is DualCutMove => {
     if (m.type !== 'dual-cut') return false;
     const actual = valueOf(slotAt(game, m.target)!.slot);
     return right ? actual === m.value : actual !== m.value && actual !== 'red';

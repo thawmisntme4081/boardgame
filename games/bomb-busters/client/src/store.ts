@@ -1,5 +1,7 @@
 import {
   EQUIPMENT,
+  FALSE_BOTTOM,
+  boardCardOf,
   isMissionRecord,
   type BombBustersMove,
   type BombBustersView,
@@ -14,6 +16,7 @@ import { create } from 'zustand';
 import { NS, t } from './i18n';
 import type { Flow } from './lib/equipment';
 import { clearRecords, loadRecords, recordFor, saveRecord, type MissionRecord } from './lib/record';
+import { firstOwnOf } from './lib/picks';
 import { seatName, wireLabel } from './lib/text';
 import { platform, signedIn } from './platform';
 
@@ -50,6 +53,11 @@ export interface BombBustersStore {
    */
   stale: boolean;
   setStale: () => void;
+  /**
+   * When the mission timer runs out on this device's clock (the view's time left added to the
+   * moment the view arrived), or `null` while it does not run: display only, the server decides.
+   */
+  timerDeadline: number | null;
   /**
    * Follows the platform's view: picks are forgotten when a new mission starts; what others did
    * shows as toasts (a teammate's Double Detector, the Equipment cards used and unlocked, a
@@ -109,11 +117,14 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
     }
   },
   stale: false,
+  timerDeadline: null,
   setStale: () => {
     if (!get().stale) set({ stale: true });
   },
   onView: (view, before, presence = null) => {
     const live = !get().stale;
+    const timer = view.phase === 'waiting' ? undefined : view.missionData.timer;
+    set({ timerDeadline: timer?.running ? Date.now() + timer.leftMs : null });
     if (!live) set({ stale: false });
     // A mission that just ended goes into the Mission record (once): signed in, the server wrote
     // the account's entry before this view was sent; a guest keeps it on this device.
@@ -149,6 +160,19 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
     } else if (sameMission) {
       forgetMoved(view, before);
     }
+    // Mission 18: the player indicated cuts the turn's value, so it is named for them.
+    const radar = view.phase === 'waiting' ? undefined : view.missionData['bat-radar'];
+    if (
+      view.phase === 'playing' &&
+      view.you &&
+      view.turn === view.you &&
+      radar?.indicated &&
+      radar.card !== null &&
+      !get().choices.value
+    ) {
+      const own = firstOwnOf(view, view.you, radar.card);
+      if (own) set({ choices: { ...get().choices, value: String(radar.card), own } });
+    }
     // A card used meanwhile (by anyone) ends its flow.
     const flow = get().flow;
     if (
@@ -159,7 +183,7 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
       set({ flow: null });
     }
   },
-  reset: () => set({ choices: {}, flow: null, busy: false, stale: false }),
+  reset: () => set({ choices: {}, flow: null, busy: false, stale: false, timerDeadline: null }),
   records: loadRecords(),
   syncRecords: async () => {
     if (!signedIn()) return void set({ records: loadRecords() });
@@ -276,6 +300,11 @@ export function logLine(
         )}.`,
       });
     }
+    case 'false-bottom':
+      return t('toast.log.false-bottom', {
+        name,
+        cards: entry.added.map((id) => t(`equipment.names.${id}`)).join(t('actions.and')),
+      });
     default:
       return t(`toast.log.${entry.card}`, { name });
   }
@@ -287,7 +316,8 @@ export function logLine(
  */
 function equipmentToasts(view: TableView, before: TableView, presence: SeatPresence | null): void {
   for (const entry of newEntries(view, before)) {
-    if (entry.seat === view.you && entry.card !== 'general-radar') continue;
+    if (entry.seat === view.you && entry.card !== 'general-radar' && entry.card !== 'false-bottom')
+      continue;
     const pending = view.pending;
     const asked =
       (entry.card === 'triple-detector' || entry.card === 'super-detector') &&
@@ -295,7 +325,7 @@ function equipmentToasts(view: TableView, before: TableView, presence: SeatPrese
       pending.by === entry.seat &&
       pending.seat === view.you;
     if (asked) {
-      const detector = t(`detectors.${pending.detector}`);
+      const detector = t(`detectors.${pending.detector ?? 'ray'}`);
       toast.message(t('toast.equipmentAsk', { name: seatName(presence, entry.seat), detector }));
     } else {
       toast.message(logLine(view, presence, entry), {
@@ -305,14 +335,33 @@ function equipmentToasts(view: TableView, before: TableView, presence: SeatPrese
   }
   for (const card of view.equipment) {
     const was = before.equipment.find((other) => other.id === card.id);
-    if (card.unlocked && was && !was.unlocked) {
+    if (card.unlocked && was && !was.unlocked && card.id !== FALSE_BOTTOM) {
       toast.message(
         t('toast.unlocked', {
-          n: EQUIPMENT[card.id].value,
+          n: boardCardOf(card.id).value,
           card: t(`equipment.names.${card.id}`),
         }),
       );
     }
+  }
+  for (const card of view.equipment) {
+    const was = before.equipment.find((other) => other.id === card.id);
+    if (card.number?.discarded && was?.number && !was.number.discarded) {
+      toast.message(t('toast.numberDiscarded', { value: card.number.value }));
+    }
+  }
+  const flips = view.missionData['facedown-equipment']?.log ?? [];
+  const seenFlips = before.missionData['facedown-equipment']?.log.length ?? flips.length;
+  for (const event of flips.slice(seenFlips)) {
+    toast.message(
+      event.kind === 'flip'
+        ? t('toast.flip', {
+            name: seatName(presence, event.seat),
+            number: event.number,
+            card: t(`equipment.names.${event.card}`),
+          })
+        : t('toast.discardNumber', { number: event.number }),
+    );
   }
   const swap = view.pending?.kind === 'swap' ? view.pending : null;
   if (swap && before.pending?.kind !== 'swap' && swap.by !== view.you) {

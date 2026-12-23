@@ -2,7 +2,18 @@
 // player puts one Info token in front of one of their own blue wires, showing its value. One
 // token per player even with two stands; never a yellow token; a player with no blue wire
 // places none (Q15). Play starts with the Captain after the last token (`beginPlay`).
-import { handOf, valueOf } from './hand';
+//
+// Mission rules through the modules' `infoStep` hook: a seat may place no token at all (`skips`:
+// the 2-player Captain of mission 11); a wire that acts as red (mission 11, `actsAsRed`) never
+// gets a setup token (`info-on-red`, Q38); a module may refuse a wire (`check`: mission 13's
+// drawn token goes only on a wire of its value, `wrong-info-value`), and a seat with no wire it
+// accepts places none. A seat may place fake tokens instead of its true one (`fakes`: mission 17's
+// Rhett places 2): each in the move's `value`, a blue value 1-12 that is not the wire's
+// (`not-fake`), on another of its wires (`has-info`), never one that acts as red (`info-on-red`);
+// the seat keeps the turn until it has placed them all (or has no wire left for one). A `value`
+// from any other seat is refused (`no-fake-info`).
+import { actsAsRed, handOf, valueOf } from './hand';
+import { missionInfoCheck, missionInfoFakes, missionInfoSkips } from './missions/modules';
 import { beginPlay } from './turns';
 import {
   clockwiseFrom,
@@ -13,18 +24,49 @@ import {
   type Check,
   type GameState,
   type SeatId,
+  type Slot,
   type WireId,
 } from './types';
+import { BLUE_VALUES } from './wires';
 
 export interface PlaceInfoMove {
   type: 'place-info';
-  /** One of the player's own uncut blue wires. */
+  /** One of the player's own uncut blue wires (for a fake token, any that does not act as red). */
   wire: WireId;
+  /**
+   * A fake token's value (only from a seat whose tokens the mission makes fake, mission 17's
+   * Rhett): 1-12, not the wire's. A true token shows the wire's value, so it is never sent.
+   */
+  value?: number;
 }
 
-/** Whether `seat` has a blue wire in hand (to place its setup token on). */
-const hasBlue = (board: Board, seat: SeatId) =>
-  handOf(board, seat).some(({ slot }) => typeof valueOf(slot) === 'number');
+/** Whether a setup token may go in front of this wire: a blue one that does not act as red. */
+const takesToken = (board: Board, slot: Slot) =>
+  typeof valueOf(slot) === 'number' && !actsAsRed(board, slot);
+
+/** Whether a fake setup token may go in front of this wire: not one that acts as red, no token yet. */
+const takesFake = (board: Board, slot: Slot) => !actsAsRed(board, slot) && slot.info === null;
+
+/** How many fake tokens `seat` has still to place (0 for a seat that places a true one). */
+function fakesLeft(board: Board, seat: SeatId): number {
+  const placed = handOf(board, seat).filter(({ slot }) => slot.info !== null).length;
+  return Math.max(0, missionInfoFakes(board, seat) - placed);
+}
+
+/**
+ * Whether `seat` places a setup token: the mission does not skip it and it has a wire to place it
+ * on (a blue wire that does not act as red, and that the mission accepts; for a fake token, a wire
+ * that does not act as red and has no token yet).
+ */
+function placesToken(board: Board, seat: SeatId): boolean {
+  if (missionInfoSkips(board, seat)) return false;
+  const fake = missionInfoFakes(board, seat) > 0;
+  return handOf(board, seat).some(
+    ({ slot }) =>
+      (fake ? takesFake(board, slot) : takesToken(board, slot)) &&
+      missionInfoCheck(board, seat, slot).ok,
+  );
+}
 
 /**
  * The first seat to place a token after `after` (or from the Captain when `after` is not
@@ -33,7 +75,7 @@ const hasBlue = (board: Board, seat: SeatId) =>
 function nextInfoSeat(board: Board, after?: SeatId): SeatId | null {
   const order = clockwiseFrom(board.seats, board.captain);
   const from = after === undefined ? 0 : order.indexOf(after) + 1;
-  return order.slice(from).find((seat) => hasBlue(board, seat)) ?? null;
+  return order.slice(from).find((seat) => placesToken(board, seat)) ?? null;
 }
 
 /** The setup tokens begin, with the Captain or the first seat after it with a blue wire. */
@@ -52,14 +94,49 @@ export function checkPlaceInfo(board: Board, seat: SeatId, move: PlaceInfoMove):
   if (!found) return fail('no-such-wire');
   if (found.seat !== seat) return fail('not-your-wire');
   if (found.slot.status !== 'uncut') return fail('already-cut');
+  if (missionInfoFakes(board, seat) > 0) return checkFake(board, seat, found.slot, move.value);
+  if (move.value !== undefined) return fail('no-fake-info');
   if (typeof valueOf(found.slot) !== 'number') return fail('not-blue');
-  return ok;
+  if (!takesToken(board, found.slot)) return fail('info-on-red');
+  return missionInfoCheck(board, seat, found.slot);
 }
 
-/** Places the token (on a draft; the move must be legal) and passes to the next seat. */
+/** A fake setup token's own rules (the seat's own uncut wire is checked already). */
+function checkFake(board: Board, seat: SeatId, slot: Slot, value: number | undefined): Check {
+  if (value === undefined) return fail('not-fake');
+  if (!BLUE_VALUES.includes(value)) return fail('bad-value');
+  if (actsAsRed(board, slot)) return fail('info-on-red');
+  if (slot.info !== null) return fail('has-info');
+  if (valueOf(slot) === value) return fail('not-fake');
+  const mission = missionInfoCheck(board, seat, slot);
+  return mission.ok ? ok : mission;
+}
+
+/**
+ * The setup tokens `seat` could place now, before the checks (for `legalMoves`): a true token on
+ * each of its blue wires, or a fake one with every value but the wire's on each of its wires.
+ */
+export function infoMoves(board: Board, seat: SeatId): PlaceInfoMove[] {
+  const fake = missionInfoFakes(board, seat) > 0;
+  return handOf(board, seat).flatMap(({ id, slot }): PlaceInfoMove[] => {
+    const own = valueOf(slot);
+    if (!fake) return typeof own === 'number' ? [{ type: 'place-info', wire: id }] : [];
+    return BLUE_VALUES.filter((value) => value !== own).map((value) => ({
+      type: 'place-info',
+      wire: id,
+      value,
+    }));
+  });
+}
+
+/**
+ * Places the token (on a draft; the move must be legal): the wire's value, or the fake value the
+ * move gives. The seat keeps the turn while it has fake tokens left to place, else it passes to
+ * the next seat.
+ */
 export function placeInfo(state: GameState, seat: SeatId, move: PlaceInfoMove): void {
   const found = slotAt(state, move.wire)!;
-  const value = valueOf(found.slot) as number;
+  const value = move.value ?? (valueOf(found.slot) as number);
   found.slot.info = value;
   state.lastAction = {
     type: 'place-info',
@@ -67,6 +144,7 @@ export function placeInfo(state: GameState, seat: SeatId, move: PlaceInfoMove): 
     wire: move.wire,
     value,
   };
+  if (fakesLeft(state, seat) > 0 && placesToken(state, seat)) return;
   const next = nextInfoSeat(state, seat);
   if (next === null) beginPlay(state);
   else state.turn = next;

@@ -10,6 +10,9 @@ import {
   type WireCount,
 } from '@bomb-busters/rules';
 import { useTranslation } from 'react-i18next';
+import i18n from '@platform/ui/i18n';
+import { NS } from '../i18n';
+import { missionTitle } from '../lib/text';
 import { MarkerChip } from './NumberTrack';
 
 /** Yellow and black diagonal stripes, as on the cards. */
@@ -51,6 +54,11 @@ export function MissionCard({
   const mission = missionOf(id);
   const setup = setupFor(mission, players);
   const two = players === 2 ? mission.twoPlayers : undefined;
+  // The short summary of the card's back: the special rules of a box mission, in the locale.
+  const summaryKey = `missionCard.summary.${id}`;
+  const summary = i18n.exists(summaryKey, { ns: NS })
+    ? (t(summaryKey as 'missionCard.summary.m9', { returnObjects: true }) as string[])
+    : [];
   const blues = [...setup.blueValues].sort((a, b) => a - b);
   const someBlues = blues.length > 0 && blues.length < BLUE_VALUES.length;
   return (
@@ -63,10 +71,10 @@ export function MissionCard({
       <div className="flex flex-col gap-2 p-3">
         <div className="flex flex-col gap-1">
           <h2 id="bb-mission-title" className="font-bb-num text-xl leading-tight font-bold">
-            {mission.card?.title ?? t('board.missionDev')}
+            {mission.card ? missionTitle(id) : t('board.missionDev')}
           </h2>
-          {mission.card?.subtitle && (
-            <p className="text-xs text-bb-muted">{mission.card.subtitle}</p>
+          {mission.card && missionTitle(id, 'subtitle') && (
+            <p className="text-xs text-bb-muted">{missionTitle(id, 'subtitle')}</p>
           )}
         </div>
         <ul className="flex flex-col gap-1 text-sm" aria-label={t('missionCard.setup')}>
@@ -81,8 +89,20 @@ export function MissionCard({
             <SetupLine color="yellow" count={setup.yellow} changed={!!two?.yellow} />
           )}
         </ul>
-        {mission.rules.length === 0 && (
-          <p className="text-sm text-bb-muted">{t('missionCard.noRules')}</p>
+        {summary.length > 0 ? (
+          <ul
+            data-testid="mission-rules"
+            aria-label={t('missionCard.rules')}
+            className="flex list-disc flex-col gap-1 border-t border-bb-border pt-2 pl-4 text-xs"
+          >
+            {summary.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : (
+          mission.rules.length === 0 && (
+            <p className="text-sm text-bb-muted">{t('missionCard.noRules')}</p>
+          )
         )}
       </div>
     </article>

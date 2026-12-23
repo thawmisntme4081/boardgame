@@ -1,8 +1,13 @@
 // After each action (rulebook pages 6-7): a Validation token once the 4th wire of a blue number
 // is cut, success once every stand is empty, then the next turn clockwise, skipping players whose
 // stands are empty (page 7) and players with no allowed action (Q13). Failures (a red wire, the
-// skull) end the mission inside the Dual Cut itself.
-import { cutCount, endMission, handOf, hasWires, namedValuesIn, valueOf } from './hand';
+// skull) end the mission inside the Dual Cut itself. Each time a turn begins (play begins, the
+// turn passes, the Coffee Mug) the mission modules' `startTurn` hooks run: one may end the
+// mission (missions 9 and 16: a player holding only wires they cannot cut, Q60). A mission module
+// may choose who plays next instead of the clockwise order (`nextTurn`: mission 10 leaves nobody
+// active until someone presses Snip!); `startTurn` then runs once someone is active.
+import { actsAsRed, cutCount, endMission, handOf, hasWires, namedValuesIn } from './hand';
+import { missionCanAct, missionNextTurn, missionStartTurn } from './missions/modules';
 import { checkRevealRedRule } from './revealRed';
 import { checkSoloCutRule } from './soloCut';
 import { clockwiseFrom, type Board, type GameState, type SeatId } from './types';
@@ -10,15 +15,18 @@ import { BLUE_COPIES } from './wires';
 
 /**
  * Whether `seat` has an allowed action, whoever's turn it is: Reveal Your Red Wires, a Solo Cut,
- * or a Dual Cut (a wire it may name, and a teammate with a wire in hand to point at).
+ * a Dual Cut (a wire it may name, and a teammate with a wire in hand to point at), or an action of
+ * the mission's own (mission 13's "cut the 3 red wires", the module's `canAct`).
  */
 export function canAct(board: Board, seat: SeatId): boolean {
+  if (missionCanAct(board, seat)) return true;
   if (checkRevealRedRule(board, seat).ok) return true;
   const values = namedValuesIn(board, seat);
   if (values.some((value) => checkSoloCutRule(board, seat, { type: 'solo-cut', value }).ok)) {
     return true;
   }
-  const canName = handOf(board, seat).some(({ slot }) => valueOf(slot) !== 'red');
+  // A wire that acts as red (mission 11) is never cut by a Dual Cut, so it does not count here.
+  const canName = handOf(board, seat).some(({ slot }) => !actsAsRed(board, slot));
   return canName && board.seats.some((other) => other !== seat && hasWires(board, other));
 }
 
@@ -37,10 +45,21 @@ function playingFrom(board: Board, first: SeatId): SeatId | null {
 const after = (board: Board, seat: SeatId): SeatId =>
   board.seats[(board.seats.indexOf(seat) + 1) % board.seats.length] as SeatId;
 
-/** Play begins with the Captain, or the first seat after it that can play (on a draft). */
+/** A turn begins (on a draft): the modules' `startTurn` hooks, once someone is active. */
+function startTurn(state: GameState): void {
+  if (state.turn !== null) missionStartTurn(state);
+}
+
+/**
+ * Play begins with the Captain, or the first seat after it that can play, unless the mission
+ * chooses otherwise (`nextTurn`) (on a draft).
+ */
 export function beginPlay(state: GameState): GameState {
   state.phase = 'playing';
-  state.turn = playingFrom(state, state.captain) ?? state.captain;
+  if (!missionNextTurn(state, null)) {
+    state.turn = playingFrom(state, state.captain) ?? state.captain;
+  }
+  startTurn(state);
   return state;
 }
 
@@ -61,14 +80,18 @@ export function afterAction(state: GameState): void {
     endMission(state, 'defused');
     return;
   }
-  // Someone always has an action while wires remain (a Dual Cut, else every non-red wire is in
-  // one hand and Solo Cuts it, else only red wires remain and are revealed), so `null` would be
-  // a bug; the turn then stays on the next seat with wires.
-  const next = after(state, state.turn);
-  state.turn =
-    playingFrom(state, next) ??
-    clockwiseFrom(state.seats, next).find((seat) => hasWires(state, seat)) ??
-    next;
+  const played = state.turn;
+  if (!missionNextTurn(state, played)) {
+    // Someone always has an action while wires remain (a Dual Cut, else every non-red wire is in
+    // one hand and Solo Cuts it, else only red wires remain and are revealed), so `null` would be
+    // a bug; the turn then stays on the next seat with wires.
+    const next = after(state, played ?? state.captain);
+    state.turn =
+      playingFrom(state, next) ??
+      clockwiseFrom(state.seats, next).find((seat) => hasWires(state, seat)) ??
+      next;
+  }
+  startTurn(state);
 }
 
 /**
@@ -79,4 +102,5 @@ export function afterAction(state: GameState): void {
 export function skipTurnTo(state: GameState, next: SeatId): void {
   state.stabilized = false;
   state.turn = next;
+  startTurn(state);
 }

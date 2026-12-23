@@ -1,7 +1,8 @@
 // The game's state and constants. State is plain JSON (it is saved and replayed), and the rules
 // in the other files are pure functions over it.
-import type { BoardEquipment, EquipmentLogEntry, LabelToken } from './equipment';
+import type { BoardEquipment, EquipmentId, EquipmentLogEntry, LabelToken } from './equipment';
 import type { MissionId } from './missions';
+import type { MissionData, MissionSecret } from './missions/modules';
 import type { Face, NamedValue } from './wires';
 
 export type SeatId = 'p1' | 'p2' | 'p3' | 'p4' | 'p5';
@@ -82,6 +83,13 @@ export interface InPlay {
 export type PersonalEquipment = 'double-detector';
 
 /**
+ * A role a mission gives the holder of a character card (public, set by the mission's module at
+ * setup): `rookie`, whose failed Dual Cut explodes the bomb (mission 14); `rhett`, whose Info
+ * tokens are all fake (mission 17).
+ */
+export type CharacterRole = 'rookie' | 'rhett';
+
+/**
  * A seat's character card: assigned with the deal (the Captain card to the Captain, the others
  * by seat; no pick step, since every base card is the same), used once per mission.
  */
@@ -91,6 +99,8 @@ export interface Character {
   equipment: PersonalEquipment;
   /** The equipment was used this mission: the card lies facedown. */
   used: boolean;
+  /** The mission's role for this card's holder, if it gives one (missions 14 and 17). */
+  role?: CharacterRole;
 }
 
 /**
@@ -104,7 +114,9 @@ export type DetectorKind = 'double' | 'triple' | 'super';
  * What the teammate is asked after a detector: `choose-cut` when 2 or more of the wires pointed at
  * match (they choose the one to cut, among the matching ones), `choose-info` when none does and
  * not all are red (they choose the one that gets the Info token, never a red one; the teammate is
- * asked even when a single wire is not red, so the prompt says nothing about a red wire).
+ * asked even when a single wire is not red, so the prompt says nothing about a red wire). With the
+ * X or Y Ray on Rhett's wires (mission 17, Q66), `choose-info` also asks Rhett which of the two
+ * values named the token shows, even with a single wire pointed at.
  */
 export type DetectorPrompt = 'choose-cut' | 'choose-info';
 
@@ -121,8 +133,15 @@ export interface PendingDetector {
   seat: SeatId;
   /** The active player, who used the detector. */
   by: SeatId;
-  detector: DetectorKind;
-  /** The wires pointed at (2 or more), in stand order for the Super Detector. */
+  /**
+   * The detector; missing for the X or Y Ray alone, whose failure on Rhett's wire asks Rhett which
+   * value the token shows (mission 17, Q66).
+   */
+  detector?: DetectorKind;
+  /**
+   * The wires pointed at (2 or more, in stand order for the Super Detector; 1 for the X or Y Ray
+   * alone).
+   */
   wires: WireId[];
   value: NamedValue;
   /** The second value named with the X or Y Ray, if it was used. */
@@ -185,9 +204,11 @@ export type LastAction =
        * `cut`: right, both wires cut; `info`: wrong, the dial moved (not with the Stabilizer) and
        * an Info token was placed; `red-wire`: a red wire, the bomb exploded; `detonator`: wrong and
        * the dial reached the skull (no token); `red-stabilized`: wrong on red wires only with the
-       * Stabilizer on, so no explosion, no dial move and no token (red has no Info token).
+       * Stabilizer on, so no explosion, no dial move and no token (red has no Info token); a
+       * `MissionExplosion`: a mission rule exploded the bomb, `locked` as soon as the values were
+       * named, before any wire was looked at, `rookie` when the rookie's cut failed (no token).
        */
-      result: 'cut' | 'info' | 'red-wire' | 'detonator' | 'red-stabilized';
+      result: 'cut' | 'info' | 'red-wire' | 'detonator' | 'red-stabilized' | MissionExplosion;
       /** The active player's own wire that was cut: only on success (Q16). */
       own?: WireId;
       /**
@@ -209,11 +230,49 @@ export type LastAction =
        */
       wire?: WireId;
     }
-  | { type: 'solo-cut'; seat: SeatId; value: NamedValue; wires: WireId[] }
-  | { type: 'reveal-red'; seat: SeatId; wires: WireId[] };
+  | {
+      type: 'solo-cut';
+      seat: SeatId;
+      value: NamedValue;
+      /** The wires cut (none when a mission rule exploded the bomb instead). */
+      wires: WireId[];
+      /**
+       * A mission rule exploded the bomb as soon as the value was named (nothing cut): `red-wire`
+       * when the value's wires act as red (mission 11, Q62).
+       */
+      result?: 'red-wire' | MissionExplosion;
+    }
+  | { type: 'reveal-red'; seat: SeatId; wires: WireId[] }
+  /**
+   * Mission 13's special action: `wires` named as the 3 red wires; `cut` when all 3 were red (they
+   * are cut), `red-wire` when one was not (the bomb exploded, nothing cut, nothing said about
+   * which were red).
+   */
+  | { type: 'cut-reds'; seat: SeatId; wires: WireId[]; result: 'cut' | 'red-wire' };
 
-/** How a mission ended: defused, or lost to a red wire or to the detonator. */
-export type EndReason = 'defused' | 'red-wire' | 'detonator';
+/**
+ * A mission rule that explodes the bomb at once (a mission module's `onNamed`, `startTurn` or
+ * `onFailedCut`): `locked`, a value the Sequence card still locks was named, or a player holds
+ * only wires they cannot cut (missions 9 and 16); `rookie`, the rookie's Dual Cut failed
+ * (mission 14).
+ */
+export type MissionExplosion = 'locked' | 'rookie';
+
+/**
+ * How a mission ended: defused, or lost to a red wire, to the detonator, to a mission rule, or
+ * to the mission timer (`time`, mission 10).
+ */
+export type EndReason = 'defused' | 'red-wire' | 'detonator' | MissionExplosion | 'time';
+
+/** Every end reason (the Mission record's check and the server's schema read it). */
+export const END_REASONS = [
+  'defused',
+  'red-wire',
+  'detonator',
+  'locked',
+  'rookie',
+  'time',
+] as const satisfies readonly EndReason[];
 
 /**
  * What both the server's state and a player's view hold, so the move checks run on either (the
@@ -226,9 +285,21 @@ export interface Board {
   mission: MissionId;
   /** Players in table order. */
   seats: SeatId[];
+  /**
+   * The seats whose player gave them up during the mission (`table:leave`): the seat, its wires
+   * and its turn stay the mission's until someone joins and takes it over (`table:join`). Open
+   * to everyone; a mission timer is paused while any seat is held.
+   */
+  held: SeatId[];
   captain: SeatId;
-  /** Whose turn it is (the seat placing its setup Info token, in the `info` phase). */
-  turn: SeatId;
+  /**
+   * Whose turn it is (the seat placing its setup Info token, in the `info` phase). `null` while
+   * nobody is active: in a mission whose turns are claimed (mission 10's "Snip!", module `snip`),
+   * after the setup tokens and after each turn, until someone claims the next one; in the `info`
+   * phase while a module holds the deal back (mission 13: an expert chooses the stand of their red
+   * wire, the stands are not dealt yet).
+   */
+  turn: SeatId | null;
   /** Each seat's stands (1 or 2), each a list of slots, sorted left to right. */
   stands: PerSeat<Slot[][]>;
   markers: Marker[];
@@ -258,6 +329,11 @@ export interface Board {
   labels: LabelToken[];
   /** What the Equipment cards did, in order (the log only grows). */
   equipmentLog: EquipmentLogEntry[];
+  /**
+   * The open data of the mission's modules (`missions/modules.ts`), an entry per module that
+   * keeps some; `{}` for a mission without modules. A view gets it through `missionDataFor`.
+   */
+  missionData: MissionData;
 }
 
 /** The whole game (only the server holds it). */
@@ -266,6 +342,13 @@ export interface GameState extends Board {
   pending: StatePendingAnswer | null;
   /** The tiles set aside unrevealed by an "x out of y" setup (out of play, seen by nobody). */
   setAside: Face[];
+  /**
+   * The Equipment cards left after the draw, in their shuffled order, for False Bottom's draw
+   * (numbered cards only; hidden, never in a view).
+   */
+  equipmentDeck: EquipmentId[];
+  /** The hidden data of the mission's modules (decks and their order): never in a view. */
+  missionSecret: MissionSecret;
   rngState: number;
 }
 

@@ -23,6 +23,21 @@ describe('Reveal Your Red Wires', () => {
     expect(next.turn).toBe('p2');
   });
 
+  it("removes only the revealed wires' red markers from the board", () => {
+    const state = board(
+      { p1: [['2.5']], p2: [['3']] },
+      {
+        inPlay: { blue: [3], red: 1, yellow: 0 },
+        markers: [
+          { face: '2.5', color: 'red', side: '?' },
+          { face: '7.5', color: 'red', side: '?' },
+        ],
+      },
+    );
+    const next = applyMove(state, 'p1', reveal);
+    expect(next.markers).toEqual([{ face: '7.5', color: 'red', side: '?' }]);
+  });
+
   it('is refused while any non-red wire is left, or no wire at all, or out of turn', () => {
     const mixed = board({ p1: [['2.5', '4']], p2: [['3']] });
     expect(checkMove(mixed, 'p1', reveal)).toEqual({ ok: false, reason: 'not-all-red' });

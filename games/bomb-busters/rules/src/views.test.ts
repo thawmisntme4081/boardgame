@@ -113,11 +113,12 @@ describe('views', () => {
     for (const n of [2, 3, 4, 5]) {
       let game: GameState = createGame({ seats: seatsFor(n), seed: 40 + n });
       for (let step = 0; step < 15 && game.phase !== 'over'; step++) {
-        const view = gameViewFor(game, game.turn);
-        const moves = legalMoves(game, game.turn);
-        expect(legalMoves(view, game.turn)).toEqual(moves);
-        for (const move of moves) expect(canActInView(view, game.turn, move)).toBe(true);
-        game = applyMove(game, game.turn, moves[step % moves.length]!);
+        const turn = game.turn!;
+        const view = gameViewFor(game, turn);
+        const moves = legalMoves(game, turn);
+        expect(legalMoves(view, turn)).toEqual(moves);
+        for (const move of moves) expect(canActInView(view, turn, move)).toBe(true);
+        game = applyMove(game, turn, moves[step % moves.length]!);
       }
     }
   });

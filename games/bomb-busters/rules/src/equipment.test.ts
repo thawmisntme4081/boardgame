@@ -78,7 +78,7 @@ describe('the cards put on the board at setup', () => {
         for (let seed = 1; seed <= 12; seed++) {
           const cards = equipmentOf(mission, players, seed);
           expect(cards).toHaveLength(players);
-          const values = cards.map((card) => EQUIPMENT[card.id].value);
+          const values = cards.map((card) => EQUIPMENT[card.id as EquipmentId].value);
           expect(values).toEqual([...values].sort((a, b) => a - b));
           expect(new Set(values).size).toBe(players);
           for (const card of cards) {
@@ -93,7 +93,7 @@ describe('the cards put on the board at setup', () => {
     const seen = new Set<EquipmentId>();
     for (let seed = 1; seed <= 150; seed++) {
       const players = 2 + (seed % 4);
-      for (const card of equipmentOf('m3', players, seed)) seen.add(card.id);
+      for (const card of equipmentOf('m3', players, seed)) seen.add(card.id as EquipmentId);
     }
     expect(seen.has('coffee-mug')).toBe(false);
     expect(seen.has('label-equal')).toBe(false);
@@ -101,7 +101,7 @@ describe('the cards put on the board at setup', () => {
 
     const other = new Set<EquipmentId>();
     for (let seed = 1; seed <= 150; seed++) {
-      for (const card of equipmentOf('m4', 3, seed)) other.add(card.id);
+      for (const card of equipmentOf('m4', 3, seed)) other.add(card.id as EquipmentId);
     }
     expect(other.has('coffee-mug') && other.has('label-equal')).toBe(true);
   });
@@ -402,7 +402,8 @@ describe('the engine contract', () => {
     expect(parse({ type: 'use-equipment', card: 'coffee-mug', params: { next: 'p9' } })).toBe(
       false,
     );
-    expect(parse({ type: 'use-equipment', card: 'false-bottom', params: {} })).toBe(false);
+    // False Bottom passes the schema, so the rules refuse it with their own code (`instant-effect`).
+    expect(parse({ type: 'use-equipment', card: 'false-bottom', params: {} })).toBe(true);
     expect(parse({ type: 'use-equipment', card: 'post-it', params: {} })).toBe(false);
     expect(
       parse({

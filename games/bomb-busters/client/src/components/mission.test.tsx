@@ -55,7 +55,8 @@ describe('the Mission record section', () => {
     connect();
     show(<MissionRecordHistory />);
     const rows = [...document.querySelectorAll('[data-testid="mission-record-table"] tbody tr')];
-    expect(rows).toHaveLength(8);
+    // Missions 1-19.
+    expect(rows).toHaveLength(19);
     expect(text()).not.toMatch(/Flight Log/);
     expect(text()).toContain('Mission record');
     const cell = (mission: string, kind: string) =>
@@ -96,9 +97,10 @@ describe('the mission picker', () => {
       ['Novice', 3],
       ['Intermediate', 4],
       ['Expert', 1],
+      ['Box: missions 9-19', 11],
     ]);
     const options = [...document.querySelectorAll('option')];
-    expect(options.map((o) => o.value)).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8']);
+    expect(options.map((o) => o.value)).toEqual(Array.from({ length: 19 }, (_, i) => `m${i + 1}`));
     expect(options.filter((o) => o.textContent!.startsWith('✓')).map((o) => o.value)).toEqual([
       'm1',
       'm8',
@@ -154,9 +156,13 @@ describe('the game-over dialog', () => {
     expect(rematch).toHaveBeenCalledWith({ mission: 'm4' });
   });
 
-  it('offers no next mission after mission 8', () => {
+  it('offers the next mission after mission 8, and none after mission 19', () => {
     connect();
     end(overView(false, 'm8'));
+    expect(byId('next-mission')).not.toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    end(overView(false, 'm19'));
     expect(byId('retry')).not.toBeNull();
     expect(byId('next-mission')).toBeNull();
   });

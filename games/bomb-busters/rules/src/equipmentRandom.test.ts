@@ -113,7 +113,7 @@ describe('random missions with Equipment', () => {
           if (problem) throw new Error(`seed ${seed} (${mission}): ${problem}`);
           game = next;
         }
-        for (const card of game.equipment) if (card.used) used.add(card.id);
+        for (const card of game.equipment) if (card.used) used.add(card.id as EquipmentId);
       }
       expect(used.size).toBeGreaterThanOrEqual(4);
       expect(fromOtherSeat).toBeGreaterThan(0);
@@ -133,7 +133,7 @@ describe('random missions with Equipment', () => {
         const { by, move } = agentMove(game, random);
         game = applyMove(game, by as SeatId, move as BombBustersMove);
       }
-      for (const card of game.equipment) if (card.used) used.add(card.id);
+      for (const card of game.equipment) if (card.used) used.add(card.id as EquipmentId);
     }
     expect([...used].sort()).toEqual([...EQUIPMENT_IDS].sort());
   }, 120_000);

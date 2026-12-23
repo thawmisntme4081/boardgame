@@ -56,6 +56,7 @@ function board(hands: Record<string, string[][]>, patch: Partial<GameState>): Ga
     phase: 'playing',
     mission: 'm5',
     seats,
+    held: [],
     captain: 'p1',
     turn: 'p1',
     stands,
@@ -71,7 +72,10 @@ function board(hands: Record<string, string[][]>, patch: Partial<GameState>): Ga
     equipment: [],
     labels: [],
     equipmentLog: [],
+    missionData: {},
     setAside: [],
+    equipmentDeck: [],
+    missionSecret: {},
     rngState: 1,
     ...patch,
   };

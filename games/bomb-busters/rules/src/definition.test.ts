@@ -187,8 +187,11 @@ describe('the definition', () => {
   it('holds a given-up seat in a mission and lets someone take it over', () => {
     const game = dealt();
     const leave = { type: 'table:leave' as const, seat: 'p2' as const };
-    expect(bombBusters.apply(game, leave, system)).toEqual(game);
+    // The seat, its wires and its turn stay the mission's: it is only marked as held.
+    const held = bombBusters.apply(game, leave, system) as GameState;
+    expect(held).toEqual({ ...game, held: ['p2'] });
     const join = { type: 'table:join' as const, seat: 'p2' as const };
+    expect(bombBusters.apply(held, join, system)).toEqual(game);
     expect(bombBusters.apply(game, join, system)).toEqual(game);
     expect(bombBusters.validate(game, { ...join, seat: 'p3' }, system).ok).toBe(false);
   });
@@ -282,7 +285,7 @@ describe('the definition', () => {
     expect(game.phase).toBe('info');
     expect(bombBusters.actors(game)).toEqual([{ seat: game.turn, kind: 'turn' }]);
     while (game.phase === 'info') {
-      const seat = game.turn;
+      const seat = game.turn!;
       const wire = game.stands[seat]!.flatMap((stand, s) =>
         stand.map((slot, p) => ({ slot, id: `${seat}:${s + 1}:${p + 1}` })),
       ).find(({ slot }) => Number.isInteger(Number(slot.face)))!;
@@ -327,6 +330,6 @@ describe('the definition', () => {
     expect(
       bombBusters.validate(game, { type: 'table:leave', seat: 'p1' }, { by: 'p1', at: 0 }).ok,
     ).toBe(false);
-    expect(() => bombBusters.apply(game, reveal, { by: game.turn, at: 0 })).toThrow();
+    expect(() => bombBusters.apply(game, reveal, { by: game.turn!, at: 0 })).toThrow();
   });
 });

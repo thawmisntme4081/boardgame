@@ -10,8 +10,15 @@ import {
   type MissionId,
   type WireCount,
 } from './missions';
-import { EQUIPMENT_IDS, equipmentOnBoard, type BoardEquipment } from './equipment';
+import {
+  dealEquipment,
+  equipmentDeckFor,
+  type BoardEquipment,
+  type EquipmentId,
+} from './equipment';
 import { startInfo } from './info';
+import { missionPredeal, modulesOf, type Deal, type DealStand } from './missions/modules';
+import { shuffle } from './shuffle';
 import {
   SEATS,
   clockwiseFrom,
@@ -25,21 +32,7 @@ import {
 } from './types';
 import { BLUE_COPIES, RED_FACES, YELLOW_FACES, blueFace, sortFaces, type Face } from './wires';
 
-/** Fisher-Yates with the seeded RNG; returns the shuffled copy and the next RNG state. */
-export function shuffle<T>(
-  items: readonly T[],
-  rngState: number,
-): { items: T[]; rngState: number } {
-  const out = [...items];
-  let state = rngState;
-  for (let i = out.length - 1; i > 0; i--) {
-    const next = nextRandom(state);
-    state = next.rngState;
-    const j = Math.floor(next.value * (i + 1));
-    [out[i], out[j]] = [out[j] as T, out[i] as T];
-  }
-  return { items: out, rngState: state };
-}
+export { shuffle };
 
 /** How many stands each seat gets (page 2): 2 players, two each; 3, two for the Captain. */
 export function standsPerSeat(players: number, seat: SeatId, captain: SeatId): number {
@@ -117,7 +110,9 @@ export interface CreateGameOptions {
  * A dealt mission: the setup Info tokens come next (`info.ts`). The tiles are dealt one at a
  * time to every player's first stand, from the Captain clockwise, then to every second stand,
  * from the Captain again, round after round (Q6, Q22), so the Captain's stands get the extra
- * tiles first, then clockwise; each stand is then sorted on its own (page 3).
+ * tiles first, then clockwise; each stand is then sorted on its own (page 3). A mission module
+ * may hold the deal back for a setup step of its own (`holdDeal`, mission 13): the shuffle is
+ * made here all the same, so a seed's deal does not depend on it.
  */
 export function createGame(options: CreateGameOptions): GameState {
   const seats = SEATS.filter((seat) => options.seats.includes(seat));
@@ -141,8 +136,6 @@ export function createGame(options: CreateGameOptions): GameState {
   const blues = setup.blueValues.flatMap((value) =>
     Array.from({ length: BLUE_COPIES }, () => blueFace(value)),
   );
-  const deck = shuffle([...blues, ...red.dealt, ...yellow.dealt], rngState);
-  rngState = deck.rngState;
 
   // The stands in deal order: every first stand from the Captain clockwise, then every second.
   const clockwise = clockwiseFrom(seats, captain);
@@ -151,30 +144,39 @@ export function createGame(options: CreateGameOptions): GameState {
       .filter((seat) => standsPerSeat(players, seat, captain) > stand)
       .map((seat) => ({ seat, stand })),
   );
-  const dealt: Face[][] = order.map(() => []);
-  deck.items.forEach((face, i) => dealt[i % order.length]!.push(face));
+  // A mission may deal some wires itself first (mission 13's red wires, `predeal`): they are left
+  // out of the shuffled deal, which goes on as usual from the Captain's first stand (`dealWires`).
+  const preset = missionPredeal(missionId, { order, red: red.dealt, yellow: yellow.dealt });
+  const rest = [...blues, ...red.dealt, ...yellow.dealt];
+  for (const face of preset.flat()) {
+    const at = rest.indexOf(face);
+    if (at < 0) throw new Error(`predeal: ${face} is not drawn`);
+    rest.splice(at, 1);
+  }
+  const deck = shuffle(rest, rngState);
+  rngState = deck.rngState;
 
   // The Equipment cards come last, so the deal of a seed stays the same with or without them.
+  // From mission 9 on the draw may include False Bottom (`equipmentDeckFor`); the cards left stay
+  // in their order, hidden, for its draw.
   let equipment: BoardEquipment[] = [];
+  let equipmentDeck: EquipmentId[] = [];
   if (setup.equipment.kind !== 'none') {
-    const cards = shuffle(EQUIPMENT_IDS, rngState);
+    const cards = shuffle(equipmentDeckFor(setup.equipment, yellow.dealt.length), rngState);
     rngState = cards.rngState;
-    equipment = equipmentOnBoard(setup.equipment, players, cards.items);
+    const dealtCards = dealEquipment(setup.equipment, players, cards.items);
+    equipment = dealtCards.board;
+    equipmentDeck = dealtCards.deck;
   }
 
-  const stands: PerSeat<StateSlot[][]> = {};
-  order.forEach(({ seat, stand }, i) => {
-    const own = (stands[seat] ??= []);
-    own[stand] = sortFaces(dealt[i]!).map((face) => ({ face, status: 'uncut', info: null }));
-  });
-
-  return startInfo({
+  const state: GameState = {
     phase: 'info',
     mission: missionId,
     seats,
+    held: [],
     captain,
     turn: captain,
-    stands,
+    stands: {},
     markers: [...red.markers, ...yellow.markers],
     inPlay: {
       blue: [...setup.blueValues],
@@ -191,7 +193,74 @@ export function createGame(options: CreateGameOptions): GameState {
     equipment,
     labels: [],
     equipmentLog: [],
+    missionData: {},
     setAside: [...red.setAside, ...yellow.setAside],
+    equipmentDeck,
+    missionSecret: {},
     rngState,
+  };
+  const deal: Deal = { order, preset, deck: deck.items };
+  // A module may hold the deal back for a setup step of its own (mission 13: an expert with two
+  // stands chooses the stand of their red wire before the blue wires are dealt): the stands show
+  // only the wires already placed and nobody is active until the module finishes the deal.
+  if (modulesOf(state).some((module) => module.holdDeal?.(state, deal) ?? false)) {
+    state.stands = standsOf(order, deal.preset);
+    state.turn = null;
+    return state;
+  }
+  return finishDeal(state, deal);
+}
+
+/**
+ * The deal on the stands of `order`: the predealt wires (`preset`, a list per stand) count as
+ * dealt, so each stand ends with its usual share of all the tiles (one at a time round the
+ * stands, from the first: the first ones get the extra tiles) and the shuffled `deck` fills the
+ * places left, round the stands again. Without predealt wires it is the plain deal, tile `i` to
+ * stand `i % order.length`. Where a predealt wire went never shows in a stand's length (mission
+ * 13's chosen stand, Q63).
+ */
+export function dealWires(
+  stands: number,
+  preset: readonly Face[][],
+  deck: readonly Face[],
+): Face[][] {
+  const total = preset.flat().length + deck.length;
+  const sizes = Array.from(
+    { length: stands },
+    (_, i) => Math.floor(total / stands) + (i < total % stands ? 1 : 0),
+  );
+  const dealt = Array.from({ length: stands }, (_, i) => [...(preset[i] ?? [])]);
+  if (dealt.some((stand, i) => stand.length > sizes[i]!))
+    throw new Error('predeal: stand too full');
+  let next = 0;
+  for (const face of deck) {
+    while (dealt[next % stands]!.length >= sizes[next % stands]!) next++;
+    dealt[next % stands]!.push(face);
+    next++;
+  }
+  return dealt;
+}
+
+/** The stands of `order` from a list of faces per stand, each sorted, every wire uncut. */
+function standsOf(order: readonly DealStand[], faces: readonly Face[][]): PerSeat<StateSlot[][]> {
+  const stands: PerSeat<StateSlot[][]> = {};
+  order.forEach(({ seat, stand }, i) => {
+    const own = (stands[seat] ??= []);
+    own[stand] = sortFaces(faces[i] ?? []).map((face) => ({ face, status: 'uncut', info: null }));
   });
+  return stands;
+}
+
+/**
+ * The deal finished (on a draft, from `createGame` or from the module that held it back): the
+ * wires go on the stands, each sorted, then the mission's own pieces (after the deal and the
+ * Equipment draw, so the same seed deals the same wires and cards with or without them) and the
+ * setup Info tokens.
+ */
+export function finishDeal(state: GameState, deal: Deal): GameState {
+  state.stands = standsOf(deal.order, dealWires(deal.order.length, deal.preset, deal.deck));
+  state.turn = state.captain;
+  const setup = setupFor(missionOf(state.mission), state.seats.length);
+  for (const module of modulesOf(state)) module.setup?.(state, setup);
+  return startInfo(state);
 }

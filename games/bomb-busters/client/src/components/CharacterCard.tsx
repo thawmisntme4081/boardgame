@@ -2,7 +2,7 @@
 // a hazard stripe on the card, a star for the Captain. The card shows a muted back once used
 // (Bomb Busters 04, Double Detector; no logic here): the player's own card is the Double
 // Detector's toggle in the action panel, a teammate's used card a small facedown mark.
-import type { SeatId } from '@bomb-busters/rules';
+import type { CharacterRole, SeatId } from '@bomb-busters/rules';
 import { useTranslation } from 'react-i18next';
 import { SEAT_COLORS } from '../lib/seatColors';
 
@@ -147,7 +147,7 @@ export function DetectorToggle({
       aria-pressed={used ? undefined : on}
       disabled={used || !enabled}
       onClick={onToggle}
-      className={`flex h-10 shrink-0 items-stretch overflow-hidden rounded-lg border text-left disabled:cursor-default ${
+      className={`flex min-h-10 shrink-0 items-stretch overflow-hidden rounded-lg border text-left disabled:cursor-default ${
         used
           ? 'border-slate-300 bg-slate-200 opacity-70'
           : on
@@ -161,7 +161,7 @@ export function DetectorToggle({
         style={{ background: STRIPE }}
       />
       {used ? (
-        <span className="flex items-center gap-2 px-2.5">
+        <span className="flex items-center gap-2 px-2.5 py-1 whitespace-nowrap">
           <span
             aria-hidden="true"
             className="h-6 w-5 rounded-[3px] border border-slate-400"
@@ -172,7 +172,7 @@ export function DetectorToggle({
           </span>
         </span>
       ) : (
-        <span className="flex flex-col justify-center px-2.5 leading-tight">
+        <span className="flex flex-col justify-center px-2.5 py-1 leading-tight whitespace-nowrap">
           <span className="text-[13px] font-bold text-bb-ink">{t('character.detector')}</span>
           <span className="text-[11px] text-bb-muted">
             {t(on ? 'character.detectorOn' : captain ? 'character.captainCard' : 'character.card')}
@@ -196,6 +196,7 @@ export function PlayerBadge({
   stands = 1,
   note,
   title = name,
+  role,
 }: {
   seat: SeatId;
   name: string;
@@ -206,6 +207,8 @@ export function PlayerBadge({
   note?: string;
   /** The name as shown ("You (Ana)"); the avatar keeps the player's initial. */
   title?: string;
+  /** The mission's role for this card's holder (mission 14's rookie, mission 17's Rhett). */
+  role?: CharacterRole;
 }) {
   const { t } = useTranslation('bomb-busters');
   const count =
@@ -216,6 +219,15 @@ export function PlayerBadge({
     <div data-testid={`badge-${seat}`} className="flex min-w-0 items-center gap-2.5">
       <Avatar seat={seat} name={name} captain={captain} size={28} />
       <span className="shrink-0 text-[15px] font-bold text-bb-ink">{title}</span>
+      {role && (
+        <span
+          data-testid={`role-${seat}`}
+          title={t(`character.roleHint.${role}`)}
+          className="shrink-0 rounded-full border border-bb-pointed/60 bg-[#fff1eb] px-2 py-0.5 text-[11px] font-semibold text-[#b23a0b]"
+        >
+          {t(`character.role.${role}`)}
+        </span>
+      )}
       <span className="min-w-0 text-[13px] leading-tight text-bb-muted">
         {note ? t('character.withNote', { count, note }) : count}
       </span>

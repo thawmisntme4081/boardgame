@@ -13,8 +13,8 @@ describe('the setup Info tokens', () => {
         let game: GameState = createGame({ seats: SEATS.slice(0, players), seed: 9, captain });
         const order: SeatId[] = [];
         while (game.phase === 'info') {
-          order.push(game.turn);
-          game = applyMove(game, game.turn, legalMoves(game, game.turn)[0]!);
+          order.push(game.turn!);
+          game = applyMove(game, game.turn!, legalMoves(game, game.turn!)[0]!);
         }
         const start = SEATS.slice(0, players).indexOf(captain);
         expect(order).toEqual(SEATS.slice(0, players).map((_, i) => SEATS[(start + i) % players]));

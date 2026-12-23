@@ -2,6 +2,7 @@
 // actions share. The reads use only what a player's view holds too: the player's own faces, the
 // cut wires (faceup) and the public setup counts, so the checks give the same answer on the state
 // and on a view.
+import { missionActsAsRed, missionFakeInfo } from './missions/modules';
 import { BLUE_COPIES, tileOf, type NamedValue, type PlayValue } from './wires';
 import {
   fail,
@@ -23,6 +24,31 @@ export const isInHand = (slot: Slot): boolean => slot.status === 'uncut';
 /** What a slot's tile counts as in play, or `null` when its face is hidden. */
 export const valueOf = (slot: Slot): PlayValue | null =>
   slot.face === null ? null : tileOf(slot.face).value;
+
+/**
+ * Whether a wire acts as a red wire on `board` (a state or a view): a red wire, or a blue wire
+ * whose value a mission module treats as red (mission 11's Number card, `actsAsRed`). Such a wire
+ * leaves a hand only through Reveal Your Red Wires, explodes the bomb when a Dual Cut points at it
+ * and never gets an Info token. `false` when the face is hidden.
+ */
+export function actsAsRed(board: Board, slot: Slot): boolean {
+  const value = valueOf(slot);
+  return value === 'red' || (typeof value === 'number' && missionActsAsRed(board, value));
+}
+
+/**
+ * Whether the Info tokens in front of `seat`'s wires are fake on `board` (a state or a view): each
+ * means "this wire is NOT this value" (mission 17: every token on Rhett's stand). The tokens are
+ * public as any; only their meaning differs.
+ */
+export const infoIsFake = (board: Board, seat: SeatId): boolean => missionFakeInfo(board, seat);
+
+/**
+ * What a wire counts as under the mission's rules: `'red'` for a wire that acts as red, else its
+ * play value (`null` when hidden).
+ */
+export const valueAsPlayed = (board: Board, slot: Slot): PlayValue | null =>
+  actsAsRed(board, slot) ? 'red' : valueOf(slot);
 
 /** The wires still in `seat`'s hand, both stands, left to right. */
 export function handOf<S extends Slot>(
@@ -73,10 +99,15 @@ export function inPlayCount(board: Board, value: NamedValue): number {
 export const uncutElsewhere = (board: Board, seat: SeatId, value: NamedValue): number =>
   inPlayCount(board, value) - cutCount(board, value) - heldOf(board, seat, value).length;
 
-/** Whether it is `seat`'s turn to play an action (Dual Cut, Solo Cut, Reveal Your Red Wires). */
+/**
+ * Whether it is `seat`'s turn to play an action (Dual Cut, Solo Cut, Reveal Your Red Wires);
+ * `no-active-player` while nobody is active (mission 10, before someone presses Snip!).
+ */
 export function checkActionTurn(board: Board, seat: SeatId): Check {
   if (board.phase === 'over') return fail('game-over');
   if (board.phase !== 'playing') return fail('not-playing');
+  // Nobody is active until someone claims the turn (mission 10's Snip!).
+  if (board.turn === null) return fail('no-active-player');
   if (board.turn !== seat) return fail('not-your-turn');
   return ok;
 }

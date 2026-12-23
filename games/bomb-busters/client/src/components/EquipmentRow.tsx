@@ -1,4 +1,4 @@
-// The board's five Equipment spaces: one card per player on them (from mission 3 on), sorted by
+// The board's five Equipment spaces (more when False Bottom adds cards): one card per player on them (from mission 3 on), sorted by
 // value, the other spaces empty (dashed). A card is locked until a pair of its number is cut,
 // then "Ready" with its checkmark and the moment it may be used ("Any time", "Your turn"), and
 // lies facedown once used, with who used it (the Stabilizer shows "On this turn" while it works).
@@ -6,7 +6,12 @@
 // X or Y Ray switch the Dual Cut panel to them, every other card opens its flow in the action
 // panel. A card just unlocked glows for a moment. The latest General Radar answers sit next to
 // the title.
-import { EQUIPMENT, type BoardEquipment, type TableView } from '@bomb-busters/rules';
+import {
+  FALSE_BOTTOM,
+  boardCardOf,
+  type BoardEquipment,
+  type TableView,
+} from '@bomb-busters/rules';
 import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
 import { cardUsable, isDualCutCard, newFlow } from '../lib/equipment';
@@ -50,6 +55,47 @@ function useSelected(card: BoardEquipment): boolean {
   );
 }
 
+/** The Number card lying on an Equipment card (mission 12): struck out once its pair is cut. */
+function NumberBadge({ value, discarded }: { value: number; discarded: boolean }) {
+  const { t } = useTranslation('bomb-busters');
+  return (
+    <span
+      data-testid="equipment-number-card"
+      data-discarded={discarded || undefined}
+      title={t(discarded ? 'equipment.numberDiscarded' : 'equipment.numberCard', { value })}
+      className={`absolute -top-2 -right-1 flex h-6 w-5 items-center justify-center rounded-sm border-2 border-bb-rail bg-bb-ground font-bb-num text-xs font-bold text-bb-ink ${
+        discarded ? 'line-through opacity-50' : ''
+      }`}
+    >
+      <span className="sr-only">
+        {t(discarded ? 'equipment.numberDiscarded' : 'equipment.numberCard', { value })}
+      </span>
+      <span aria-hidden="true">{value}</span>
+    </span>
+  );
+}
+
+/** An Equipment card nobody may look at yet (mission 15), left of the faceup cards. */
+function FacedownCard() {
+  const { t } = useTranslation('bomb-busters');
+  return (
+    <li
+      data-testid="equipment-facedown"
+      aria-label={t('equipment.facedownLabel')}
+      title={t('equipment.facedownHint')}
+      className="flex h-20 min-w-0 items-center gap-2.5 rounded-lg border border-slate-400 px-2.5"
+      style={{ background: BACK }}
+    >
+      <span aria-hidden className="font-bb-num text-3xl font-bold text-white/80">
+        ?
+      </span>
+      <span className="line-clamp-2 text-xs font-semibold text-white/90">
+        {t('equipment.facedown')}
+      </span>
+    </li>
+  );
+}
+
 function Card({
   view,
   presence,
@@ -66,7 +112,9 @@ function Card({
   const toggleRay = useBombBusters((s) => s.toggleRay);
   const busy = useBombBusters((s) => s.busy);
   const selected = useSelected(card);
-  const { value, moment } = EQUIPMENT[card.id];
+  const { value: cardValue, moment } = boardCardOf(card.id);
+  // False Bottom has no number: its corner shows "+2" (the cards it brings).
+  const value = cardValue ?? '+2';
   const name = t(`equipment.names.${card.id}`);
   const text = t(`equipment.text.${card.id}`);
   const momentText = t(`equipment.moment.${moment}`);
@@ -104,7 +152,11 @@ function Card({
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="line-clamp-2 text-[13px] font-semibold text-bb-muted">{name}</span>
           <span className={`text-xs ${armed ? 'font-semibold text-bb-good' : 'text-bb-muted'}`}>
-            {armed ? t('equipment.armed') : t('equipment.used', { name: by })}
+            {armed
+              ? t('equipment.armed')
+              : card.id === FALSE_BOTTOM
+                ? t('equipment.playedFalseBottom')
+                : t('equipment.used', { name: by })}
           </span>
         </span>
       </li>
@@ -112,33 +164,74 @@ function Card({
   }
 
   if (!card.unlocked) {
+    const falseBottom = card.id === FALSE_BOTTOM;
+    const number = card.number;
+    // What unlocks it: its own pair (2 yellow wires for False Bottom), and its Number card's pair
+    // when one lies on it (mission 12).
+    const need = falseBottom
+      ? number
+        ? t('equipment.lockedYellowNumber', { number: number.value })
+        : t('equipment.lockedYellow')
+      : number && number.value !== cardValue
+        ? t('equipment.lockedNumber', { n: value, number: number.value })
+        : t('equipment.locked', { n: value });
     return (
       <li
         {...data}
-        aria-label={t('equipment.lockedLabel', { card: name, n: value, text })}
+        data-number-card={number?.value}
+        aria-label={
+          falseBottom || (number && number.value !== cardValue)
+            ? t('equipment.lockedLabelNeed', { card: name, need, text })
+            : t('equipment.lockedLabel', { card: name, n: value, text })
+        }
         title={text}
-        className="flex h-20 min-w-0 items-center gap-2.5 rounded-lg border border-bb-border bg-[#eef1f4] px-2.5 text-bb-muted"
+        className="relative flex h-20 min-w-0 items-center gap-2.5 rounded-lg border border-bb-border bg-[#eef1f4] px-2.5 text-bb-muted"
       >
+        {number && <NumberBadge value={number.value} discarded={number.discarded} />}
         <span aria-hidden className="flex shrink-0 flex-col items-center gap-1">
           <Lock />
           <span className="font-bb-num text-2xl leading-none font-bold">{value}</span>
         </span>
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="line-clamp-2 text-[13px] font-semibold text-bb-ink">{name}</span>
-          <span className="line-clamp-2 text-xs">{t('equipment.locked', { n: value })}</span>
+          <span className="line-clamp-2 text-xs">{need}</span>
         </span>
       </li>
     );
   }
 
-  const usable = !!view.you && !busy && cardUsable(view, view.you, card.id);
+  // False Bottom is played by the game as soon as it unlocks: it is never ready to use.
+  const id = card.id;
+  if (id === FALSE_BOTTOM) return null;
+  // Mission 18: General Radar is run by the game on every turn's card and never used up.
+  if (view.missionData['bat-radar']) {
+    return (
+      <li
+        {...data}
+        data-always-ready="true"
+        aria-label={t('equipment.alwaysLabel', { card: name, text })}
+        title={text}
+        className="relative flex h-20 min-w-0 items-center gap-2.5 rounded-lg border-2 border-bb-good bg-bb-good-fill px-2.5 text-bb-good"
+      >
+        <Check />
+        <span aria-hidden className="font-bb-num text-4xl leading-none font-bold">
+          {value}
+        </span>
+        <span className="flex min-w-0 flex-col pr-3 leading-tight">
+          <span className="line-clamp-2 text-[13px] font-semibold text-bb-ink">{name}</span>
+          <span className="text-xs">{t('equipment.alwaysReady')}</span>
+        </span>
+      </li>
+    );
+  }
+  const usable = !!view.you && !busy && cardUsable(view, view.you, id);
   const pick = () => {
-    if (isDualCutCard(card.id)) {
+    if (isDualCutCard(id)) {
       setFlow(null);
-      if (card.id === 'x-or-y-ray') toggleRay();
-      else toggleDetector(card.id === 'triple-detector' ? 'triple' : 'super');
+      if (id === 'x-or-y-ray') toggleRay();
+      else toggleDetector(id === 'triple-detector' ? 'triple' : 'super');
     } else {
-      setFlow(selected ? null : newFlow(card.id));
+      setFlow(selected ? null : newFlow(id));
     }
   };
   return (
@@ -207,8 +300,13 @@ export function EquipmentRow({
   legend?: boolean;
 }) {
   const { t } = useTranslation('bomb-busters');
-  const cards = view.equipment.slice(0, EQUIPMENT_SPACES);
-  const empty = Math.max(EQUIPMENT_SPACES - cards.length, 0);
+  const cards = view.equipment;
+  // Mission 15's facedown cards lie left of the faceup ones (their identity is never in a view).
+  const facedown = view.missionData['facedown-equipment']?.facedown ?? 0;
+  const total = cards.length + facedown;
+  const empty = Math.max(EQUIPMENT_SPACES - total, 0);
+  // Up to 7 cards (5 players + False Bottom's 2): the row grows past its 5 spaces.
+  const columns = Math.max(EQUIPMENT_SPACES, total);
   const radar = view.equipmentLog.some((e) => e.card === 'general-radar');
   return (
     <div className="flex flex-col gap-1">
@@ -223,8 +321,12 @@ export function EquipmentRow({
       <ol
         aria-label={t('equipment.label')}
         data-testid="equipment-row"
-        className="grid grid-cols-5 gap-2"
+        className="grid gap-2"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
+        {Array.from({ length: facedown }, (_, i) => (
+          <FacedownCard key={`facedown-${i}`} />
+        ))}
         {cards.map((card) => (
           <Card key={card.id} view={view} presence={presence} card={card} />
         ))}

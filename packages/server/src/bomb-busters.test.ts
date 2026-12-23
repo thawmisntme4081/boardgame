@@ -229,7 +229,8 @@ describe('A held seat (Bomb Busters 02)', () => {
     rooms.leave('s1');
     // The match goes on: same mission, same stands, still Ben's turn; the seat is empty.
     expect(room.match.id).toBe(matchId);
-    expect(JSON.stringify(game(room))).toBe(before);
+    // The seat is held: nothing else changed.
+    expect(game(room)).toEqual({ ...JSON.parse(before), held: ['p2'] });
     expect(room.players.p2).toBeUndefined();
     // Nobody else can play Ben's turn.
     for (const seat of ['p1', 'p3'] as SeatId[]) {

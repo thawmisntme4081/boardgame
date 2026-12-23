@@ -4,7 +4,7 @@ import { board } from './test-utils';
 import type { GameState } from './types';
 
 const solo = (value: SoloCutMove['value']): SoloCutMove => ({ type: 'solo-cut', value });
-const reason = (state: GameState, move: SoloCutMove, seat = state.turn) => {
+const reason = (state: GameState, move: SoloCutMove, seat = state.turn!) => {
   const result = checkMove(state, seat, move);
   return result.ok ? 'ok' : result.reason;
 };

@@ -15,7 +15,8 @@ describe('the lobby schema', () => {
   });
 
   it('accepts every mission id, the development data (`dev`) as is', () => {
-    expect(MISSION_IDS).toEqual(['dev', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8']);
+    expect(MISSION_IDS).toHaveLength(20);
+    expect(MISSION_IDS).toContain('m19');
     for (const mission of MISSION_IDS) {
       expect(bombBustersLobbySchema.parse({ mission })).toEqual({ mission });
       expect(bombBustersConfigSchema.parse({ players: 3, mission })).toEqual({
@@ -25,7 +26,7 @@ describe('the lobby schema', () => {
     }
   });
 
-  it.each(['', 'm0', 'm9', 'M1', 'mission-1', 'dev ', 1, null, {}])(
+  it.each(['', 'm0', 'm20', 'M1', 'mission-1', 'dev ', 1, null, {}])(
     'refuses the mission %j',
     (mission) => {
       expect(bombBustersLobbySchema.safeParse({ mission }).success).toBe(false);

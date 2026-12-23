@@ -79,6 +79,6 @@ describe('random missions', () => {
       }
       expect(endings.has('detonator') || endings.has('red-wire')).toBe(true);
     },
-    120_000,
+    300_000,
   );
 });
