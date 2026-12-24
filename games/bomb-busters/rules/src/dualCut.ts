@@ -17,10 +17,9 @@
 import { checkDetector, resolveDualCut } from './detector';
 import { checkCardReady } from './equipment';
 import { checkActionTurn, heldOf, valueOf } from './hand';
-import { missionCheckAction } from './missions/modules';
+import { missionCheckAction, missionCheckClue } from './missions/modules';
 import {
   fail,
-  ok,
   slotAt,
   type Board,
   type Check,
@@ -37,17 +36,25 @@ export interface RayChoice {
   value: PlayValue;
   /** The player's own wire of that value, cut if the wire cut is of it. */
   own: WireId;
+  /** The clue it is named with instead of the number (mission 25). */
+  clue?: string;
 }
 
 export interface DualCutMove {
   type: 'dual-cut';
   /**
    * The teammate's wire pointed at (with a detector, the first one; with the Super Detector, any
-   * uncut wire of the stand pointed at).
+   * uncut wire of the stand pointed at). With a detector or the X or Y Ray, not a wire that ignores
+   * Equipment (mission 20's X wires; the Super Detector skips it).
    */
   target: WireId;
   /** The value named ("red" is refused: `cannot-name-red`). */
   value: PlayValue;
+  /**
+   * The clue it is named with (mission 25, `checkClue`): the table sees the clue, not the number.
+   * Without one there, the number is said aloud.
+   */
+  clue?: string;
   /** The player's own wire of that value, cut if the guess is right. */
   own: WireId;
   /**
@@ -63,8 +70,12 @@ export interface DualCutMove {
   ray?: RayChoice;
 }
 
-/** A value the player names, and their own wire of it. */
-function checkNamed(board: Board, seat: SeatId, value: PlayValue, ownId: WireId): Check {
+/** A value the player names, their own wire of it, and the clue it is named with, if any. */
+function checkNamed(
+  board: Board,
+  seat: SeatId,
+  { value, own: ownId, clue }: Pick<DualCutMove, 'value' | 'own' | 'clue'>,
+): Check {
   if (value === 'red') return fail('cannot-name-red');
   if (!isNamedValue(value)) return fail('bad-value');
   if (heldOf(board, seat, value).length === 0) return fail('value-not-in-hand');
@@ -73,7 +84,7 @@ function checkNamed(board: Board, seat: SeatId, value: PlayValue, ownId: WireId)
   if (own.seat !== seat) return fail('not-your-wire');
   if (own.slot.status !== 'uncut') return fail('already-cut');
   if (valueOf(own.slot) !== value) return fail('wrong-own-wire');
-  return ok;
+  return missionCheckClue(board, clue, value);
 }
 
 /** The X or Y Ray's rules: its card ready, a second value held, different from the first. */
@@ -81,7 +92,7 @@ function checkRay(board: Board, seat: SeatId, move: DualCutMove, ray: RayChoice)
   const card = checkCardReady(board, 'x-or-y-ray');
   if (!card.ok) return card;
   if (ray.value === move.value) return fail('same-value');
-  return checkNamed(board, seat, ray.value, ray.own);
+  return checkNamed(board, seat, ray);
 }
 
 /** The Dual Cut's own rules, whoever's turn it is (the turn is checked by `checkDualCut`). */
@@ -92,7 +103,7 @@ export function checkDualCutRule(board: Board, seat: SeatId, move: DualCutMove):
   if (!target) return fail('no-such-wire');
   if (target.seat === seat) return fail('not-a-teammate');
   if (target.slot.status !== 'uncut') return fail('already-cut');
-  const named = checkNamed(board, seat, move.value, move.own);
+  const named = checkNamed(board, seat, move);
   if (!named.ok) return named;
   if (move.ray !== undefined) {
     const ray = checkRay(board, seat, move, move.ray);

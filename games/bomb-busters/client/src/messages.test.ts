@@ -20,8 +20,9 @@ describe('errorText', () => {
     ...new Set(
       sources(rules)
         .filter((f) => !f.includes('/scripts/'))
-        .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/fail\('([^']+)'/g)])
-        .map((m) => m[1]!),
+        // Every quoted code inside a `fail(...)` call, a ternary's two codes included.
+        .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\bfail\(([^)]*)\)/g)])
+        .flatMap((m) => [...m[1]!.matchAll(/'([a-z][a-z0-9-]*)'/g)].map((code) => code[1]!)),
     ),
   ];
 
@@ -39,6 +40,22 @@ describe('errorText', () => {
       'instant-effect',
       'no-red-stand-choice',
       'no-such-stand',
+      // The second box (missions 20-29).
+      'x-wire',
+      'no-detector',
+      'careless-no-equipment',
+      'clue-not-offered',
+      'wrong-clue',
+      'four-wires',
+      'four-wires-done',
+      'not-in-line',
+      'no-token-due',
+      'has-info',
+      'must-use-wire',
+      'wrong-info-value',
+      'not-your-number',
+      'no-guess-due',
+      'answer-first',
     ]) {
       expect(codes, code).toContain(code);
     }

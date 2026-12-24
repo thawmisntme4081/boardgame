@@ -13,8 +13,14 @@ export interface MissionRecord {
   /** The player's own seat. */
   seat: SeatId;
   result: 'won' | 'lost';
-  /** How it ended: `defused` for a win, the failure (`red-wire`, `detonator`, `locked`, `rookie`, `time`) for a loss. */
+  /** How it ended: `defused` for a win, the failure (`red-wire`, `detonator`, `locked`, `rookie`, `careless`, `yellow-shot`, `time`) for a loss. */
   reason: EndReason;
+  /**
+   * Only for a loss by `red-wire` through a special action that names wires (mission 13's `cut-reds`,
+   * mission 23's `cut-four`): no red wire was cut, the wires named were just wrong. The stored
+   * `reason` stays `red-wire`; older records have no `detail`.
+   */
+  detail?: 'cut-reds' | 'cut-four';
   /** How many players took part (stands dealt to seats). */
   players: number;
   /** The other players' names, in seat order (a player who left before the end is not named). */
@@ -36,12 +42,20 @@ export function missionRecord(
 ): MissionRecord | null {
   if (view.phase !== 'over' || !view.ended || !view.you) return null;
   const you = view.you;
+  const last = view.lastAction;
+  const detail =
+    view.ended.reason === 'red-wire' &&
+    (last?.type === 'cut-reds' || last?.type === 'cut-four') &&
+    last.result === 'red-wire'
+      ? last.type
+      : undefined;
   return {
     v: 1,
     mission: view.mission,
     seat: you,
     result: view.ended.won ? 'won' : 'lost',
     reason: view.ended.reason,
+    ...(detail ? { detail } : {}),
     players: view.seats.length,
     others: view.seats.flatMap((seat) => {
       const name = seat === you ? undefined : names[seat];
@@ -64,6 +78,7 @@ export const isMissionRecord = (r: unknown): r is MissionRecord => {
     SEATS.includes(x.seat as SeatId) &&
     (x.result === 'won' || x.result === 'lost') &&
     REASONS.includes(x.reason as EndReason) &&
+    (x.detail === undefined || x.detail === 'cut-reds' || x.detail === 'cut-four') &&
     typeof x.players === 'number' &&
     Array.isArray(x.others) &&
     (x.captain === null || typeof x.captain === 'string') &&

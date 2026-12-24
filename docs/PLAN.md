@@ -25,7 +25,7 @@ This is a personal/learning project on a private, invite-only site: if it is eve
 | [Scale-out](epics/scale-out/EPIC.md) | Several server instances, only when metrics or a public site ask for it (01); a fast monorepo with many games: Turborepo, per-game CSS, a `new-game` generator (02, around the third or fourth game) | 01–02 | ⏳ Only when needed | Platform 01–06 |
 | [Pandemic](epics/pandemic/EPIC.md) | Pandemic, 2–4 players co-op; the second game, proving the platform | 01–08 base game, 09–14 expansions | 🚧 Base game and 08 (drawn map and cards) done · expansions ⏸ on hold | Platform |
 | [Fantastic Factories](epics/fantastic-factories/EPIC.md) | Fantastic Factories, 2–5 players, competitive dice placement and engine building (with a solo mode against The Machine) | 01–07 base game, 08 solo | ✅ Done (01–08) | Platform, Pandemic |
-| [Bomb Busters](epics/bomb-busters/EPIC.md) | Bomb Busters, 2-5 players co-op: cut a teammate's hidden wire by naming its value; the 8 training missions (the Surprise boxes, missions 9 and later, only when wanted) | 01-06 base game in English (training missions), 07 first Surprise box (missions 9-19 built, 19 untested), 08-11 the other boxes up to mission 66 (on hold), 12 translations (last) | 🚧 In progress (base game in English and box 1, missions 9-19, done; boxes 08-11 on hold, translations 12 last) | Platform, Pandemic, Fantastic Factories |
+| [Bomb Busters](epics/bomb-busters/EPIC.md) | Bomb Busters, 2-5 players co-op: cut a teammate's hidden wire by naming its value; the 8 training missions (the Surprise boxes, missions 9 and later, only when wanted) | 01-06 base game in English (training missions), 07 first Surprise box (missions 9-19 built, 19 untested), 08 second box (missions 20-30, done), 09-11 the other boxes up to mission 66 (on hold), 12 translations (last) | 🚧 In progress (base game, box 1 and box 2 (missions 20-30) done; boxes 09-11 on hold, translations 12 last) | Platform, Pandemic, Fantastic Factories |
 | [Isle of Skye](epics/isle-of-skye/EPIC.md) | Isle of Skye, 2–5 players | planned | ⏳ Not started | Platform, Pandemic |
 | [Twilight Struggle](epics/twilight-struggle/EPIC.md) | Twilight Struggle, 2 players, long games | planned | ⏳ Not started | Platform, Pandemic |
 
@@ -41,7 +41,7 @@ Fantastic Factories is done (base game and solo mode). The order of the other ga
 
 **Current epic: [Bomb Busters](epics/bomb-busters/EPIC.md):**
 
-![Bomb Busters phases 01 to 07 are done but for mission 19 (07 is the first Surprise box, missions 9-19); 08 to 11 are the other Surprise boxes (on hold); 12 is the translations, last](diagrams/bomb-busters-phases.svg)
+![Bomb Busters phases 01 to 08 are done (07 is the first Surprise box, missions 9-19); 08 (second box, missions 20-30) is done; 09 to 11 are the other Surprise boxes (on hold); 12 is the translations, last](diagrams/bomb-busters-phases.svg)
 
 The diagrams are SVG pictures in `docs/diagrams/`. Update `bomb-busters-phases.svg` when a phase changes status (change the box's fill, stroke and text colors to the `done` (green), `next` (yellow) or `todo` (gray) set), and replace it with the next epic's phases when the current one is done. Update `epics.svg` the same way when an epic changes status. Finished epics, for reference: [`pandemic-phases.svg`](diagrams/pandemic-phases.svg) and [`fantastic-factories-phases.svg`](diagrams/fantastic-factories-phases.svg).
 

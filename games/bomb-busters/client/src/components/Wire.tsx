@@ -7,7 +7,11 @@ import { tileOf, type Face, type WireStatus } from '@bomb-busters/rules';
 import { useTranslation } from 'react-i18next';
 import { LYING_RATIO, TILE_RATIO } from '../lib/tiles';
 
-export type Ring = 'pointed' | 'chosen' | null;
+/**
+ * The ring around a tile: `pointed` and `chosen` are picks; `allowed` marks an own wire that may be
+ * cut now (mission 30's three cards); `pinged` is the tile the mute expert points at.
+ */
+export type Ring = 'pointed' | 'chosen' | 'allowed' | 'pinged' | null;
 
 /** A short effect on the tile after a change; `id` restarts it on the next change. */
 export interface WireFx {
@@ -125,7 +129,11 @@ export function Wire({
       ? 'ring-[3px] ring-bb-pointed ring-offset-1'
       : ring === 'chosen'
         ? 'ring-[3px] ring-bb-wire-blue ring-offset-1'
-        : '';
+        : ring === 'allowed'
+          ? 'ring-2 ring-bb-good ring-offset-1'
+          : ring === 'pinged'
+            ? 'ring-4 ring-bb-ping ring-offset-2 motion-safe:animate-pulse'
+            : '';
   let body;
   if (lying) {
     body = face && <Front face={face} width={width} muted short />;
@@ -154,7 +162,8 @@ export function Wire({
       data-status={status}
       data-fx={fx?.kind === 'failed' ? fx.id % 2 : undefined}
       aria-label={label}
-      aria-pressed={ring !== null}
+      data-ring={ring ?? undefined}
+      aria-pressed={ring === 'pointed' || ring === 'chosen'}
       disabled={!enabled}
       onClick={onPick}
       className={`relative block shrink-0 rounded-[3px] p-0 disabled:cursor-default ${ringClass} ${

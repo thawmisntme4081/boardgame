@@ -57,12 +57,12 @@ export type SequenceSide = 'A' | 'B';
 
 /**
  * The messages that stop the mission timer until every player has pressed OK (mission 19's
- * recording, shown as text): `opening` before the clock starts, and `surprise` when `atMs` are left,
- * which sets the time left to `toMs`.
+ * recording, shown as text; mission 30's opening): `opening` before the clock starts, and
+ * `surprise`, if the mission has one, when `atMs` are left, which sets the time left to `toMs`.
  */
 export interface TimerPopups {
   opening: true;
-  surprise: { atMs: number; toMs: number };
+  surprise?: { atMs: number; toMs: number };
 }
 
 /** What a mission's setup puts in play. */
@@ -74,9 +74,9 @@ export interface MissionSetup {
   equipment: EquipmentSetup;
   /** The Sequence card's side, for a mission with the `sequence` module. */
   sequence?: SequenceSide;
-  /** The mission timer's length in ms, for a mission with the `timer` module (missions 10, 19). */
+  /** The mission timer's length in ms, for a mission with the `timer` module (missions 10, 19, 30). */
   timerMs?: number;
-  /** The timer's popups, for a mission with the `timer` module that has some (mission 19). */
+  /** The timer's popups, for a mission with the `timer` module that has some (missions 19, 30). */
   timerPopups?: TimerPopups;
 }
 
@@ -89,12 +89,15 @@ export interface MissionSetup {
  * - `red-value`: the wires of a Number card's value act as red wires (mission 11);
  * - `red-tape`: a Number card on each Equipment card, needed to unlock it (mission 12);
  * - `facedown-equipment`: facedown Equipment cards flipped by the Number cards (mission 15);
- * - `timer`: the mission timer (missions 10 and 19), with mission 19's popups;
+ * - `timer`: the mission timer (missions 10, 19 and 30), with the popups of missions 19 and 30;
  * - `snip`: turns in any order, claimed with "Snip!" (mission 10);
  * - `bat-radar`: General Radar on the revealed Number card, then indicate a player (mission 18);
  * - `red-alert`: dealt red wires, drawn setup tokens and "cut the 3 red wires" (mission 13);
  * - `rookie`: the Captain card's holder is the rookie (mission 14);
  * - `rhett`: the Captain card's holder is Rhett, whose Info tokens are fake (mission 17).
+ * The second box (missions 20 to 30): `x-wires`, `parity-tokens`, `negative-tokens`, `token-gift`,
+ * `cut-four`, `count-tokens`, `clues`, `flip-numbers`, `no-detectors`, `token-line`, `careless`,
+ * `guessing`, and `speed` (mission 30's timed steps, on the `timer`).
  */
 export const MISSION_RULES = [
   'sequence',
@@ -107,11 +110,24 @@ export const MISSION_RULES = [
   'red-alert',
   'rookie',
   'rhett',
+  'x-wires',
+  'parity-tokens',
+  'negative-tokens',
+  'token-gift',
+  'cut-four',
+  'count-tokens',
+  'clues',
+  'flip-numbers',
+  'no-detectors',
+  'token-line',
+  'careless',
+  'guessing',
+  'speed',
 ] as const;
 export type MissionRule = (typeof MISSION_RULES)[number];
 
 /** The box a mission comes in, for the mission picker: the training missions, then each box. */
-export const MISSION_BOXES = ['training', 'box-1'] as const;
+export const MISSION_BOXES = ['training', 'box-1', 'box-2'] as const;
 export type MissionBox = (typeof MISSION_BOXES)[number];
 
 export interface Mission extends MissionSetup {

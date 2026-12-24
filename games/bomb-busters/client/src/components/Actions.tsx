@@ -8,14 +8,24 @@
 import {
   BLUE_VALUES,
   EQUIPMENT,
+  clueById,
   RHETT_FAKE_TOKENS,
   canActInView,
   infoChoices,
   infoIsFake,
+  leftOf,
+  cutFourValue,
   lockedValues,
+  missingValues,
+  negativesToPlace,
   redStandChoosers,
+  speedValues,
+  standTokens,
+  wiresForToken,
   slotAt,
   wiresOf,
+  yellowShotDue,
+  yellowsLeft,
   type AnswerMove,
   type ChooseSwapMove,
   type NamedValue,
@@ -45,21 +55,41 @@ import {
 import {
   canName,
   canNameRay,
+  canStartCutFour,
   canStartCutReds,
+  cutFourOf,
+  cutFourOn,
   cutRedsOf,
   cutRedsOn,
+  cutYellowsOf,
   detectorOf,
   detectorReady,
   dualCutOf,
   firstOwnOf,
   infoMoveOf,
+  negativesOf,
   parseValue,
+  placeNegativesOf,
   pointedOf,
   redsOf,
+  toggleNegative,
+  tokenRoundOf,
   valuesToName,
+  yellowShotOn,
+  type TokenRound,
 } from '../lib/picks';
-import { faceLabel, pointedLabel, seatName, valueLabel, wireLabel, wiresLabel } from '../lib/text';
+import {
+  faceLabel,
+  namedLabel,
+  pointedLabel,
+  seatName,
+  tokenHint,
+  valueLabel,
+  wireLabel,
+  wiresLabel,
+} from '../lib/text';
 import { useBombBusters } from '../store';
+import { ClueButton, ClueCard } from './ClueCard';
 import { DetectorToggle } from './CharacterCard';
 
 /** Mission 18's open data on the turn's Number card, when the mission has it. */
@@ -127,6 +157,7 @@ function ValueChip({
   picked,
   enabled,
   locked = false,
+  cardOff,
   onPick,
 }: {
   value: NamedValue;
@@ -134,6 +165,8 @@ function ValueChip({
   enabled: boolean;
   /** The Sequence card locks this value: naming it explodes the bomb (missions 9 and 16). */
   locked?: boolean;
+  /** Mission 26: why this value's Number card cannot be named (facedown or out of the game). */
+  cardOff?: 'facedown' | 'removed';
   onPick: () => void;
 }) {
   const { t } = useTranslation('bomb-busters');
@@ -152,7 +185,9 @@ function ValueChip({
       aria-label={t('actions.nameValue', { value: valueLabel(value) })}
       aria-pressed={picked}
       data-locked={locked || undefined}
-      title={locked ? t('actions.lockedValue') : undefined}
+      title={
+        cardOff ? t(`flipNumbers.${cardOff}Tip`) : locked ? t('actions.lockedValue') : undefined
+      }
       disabled={!enabled}
       onClick={onPick}
       className={`${locked ? 'border-dashed' : ''}h-7.5 min-w-9 rounded-md border-[1.5px] px-2 font-bb-num text-[15px] font-bold disabled:cursor-default disabled:opacity-35 ${color} ${
@@ -202,10 +237,31 @@ function Chip({
 }
 
 /** The value or values a detector named: "7", or "7 or 9" with the X or Y Ray. */
-function namedText(value: NamedValue, ray: NamedValue | undefined): string {
-  return ray === undefined
-    ? valueLabel(value)
-    : tr('actions.valueOr', { value: valueLabel(value), ray: valueLabel(ray) });
+function namedText({
+  value,
+  clue,
+  ray,
+  rayClue,
+}: Pick<PendingDetector, 'value' | 'clue' | 'ray' | 'rayClue'>): string {
+  return ray === undefined && rayClue === undefined
+    ? namedLabel(value, clue)
+    : tr('actions.valueOr', {
+        value: namedLabel(value, clue),
+        ray: namedLabel(ray, rayClue),
+      });
+}
+
+/** The clue cards a pending detector was named with, drawn (nothing when a number was said). */
+function PendingClues({ pending }: { pending: PendingDetector }) {
+  const ids = [pending.clue, pending.rayClue].filter((id): id is string => id !== undefined);
+  if (ids.length === 0) return null;
+  return (
+    <div className="flex gap-1.5" data-testid="pending-clues">
+      {ids.map((id) => (
+        <ClueCard key={id} id={id} />
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -228,7 +284,7 @@ function AnswerPanel({
   const send = useBombBusters((s) => s.send);
   const busy = useBombBusters((s) => s.busy);
   const by = seatName(presence, pending.by);
-  const value = namedText(pending.value, pending.ray);
+  const value = namedText(pending);
   const detector = t(`detectors.${pending.detector ?? 'ray'}`);
   const prompt = pending.seat === you ? pending.prompt : undefined;
   if (!prompt) {
@@ -244,6 +300,7 @@ function AnswerPanel({
           })}
         </p>
         <p className="text-bb-muted">{t('actions.waitingAnswerHint')}</p>
+        <PendingClues pending={pending} />
       </Panel>
     );
   }
@@ -255,6 +312,7 @@ function AnswerPanel({
   return (
     <Panel title={t('actions.headingAnswer', { detector })}>
       <p className="font-medium">{t('actions.answerAsked', { name: by, detector, value })}</p>
+      <PendingClues pending={pending} />
       <p data-testid="answer-hint" className="text-bb-muted">
         {t(values ? 'actions.answerHint.choose-info-value' : `actions.answerHint.${prompt}`)}
       </p>
@@ -369,6 +427,7 @@ function FlowPanel({
   const name = t(`equipment.names.${flow.card}`);
   const move = legalFlowMove(view, you, flow);
   const seats = flowSeats(view, you, flow.card);
+  const offered = view.missionData.clues?.offered ?? [];
   return (
     <Panel
       title={name}
@@ -386,6 +445,9 @@ function FlowPanel({
       <p data-testid="flow-hint" className="text-bb-muted">
         {t(`equipment.text.${flow.card}`)}
       </p>
+      {flow.card === 'post-it' && flow.wires[0] && tokenHint(view, flow.wires[0]) && (
+        <p data-testid="token-hint">{tokenHint(view, flow.wires[0])}</p>
+      )}
       {picksWires(flow.card) && (
         <p data-testid="flow-picked">
           {flow.wires.length > 0 ? (
@@ -435,14 +497,44 @@ function FlowPanel({
               <Chip
                 key={value}
                 testId={`radar-${value}`}
-                picked={flow.value === value}
+                picked={flow.value === value && flow.clue === null}
                 enabled={!busy && canRadar(view, you, value)}
-                onPick={() => setFlow({ ...flow, value: flow.value === value ? null : value })}
+                onPick={() =>
+                  setFlow({
+                    ...flow,
+                    value: flow.value === value && flow.clue === null ? null : value,
+                    clue: null,
+                  })
+                }
               >
                 {value}
               </Chip>
             ))}
           </div>
+          {offered.length > 0 && (
+            <>
+              <p>{t('clues.radarClue')}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {offered
+                  .filter((id) => canRadar(view, you, clueById(id)!.value))
+                  .map((id) => (
+                    <ClueButton
+                      key={id}
+                      id={id}
+                      picked={flow.clue === id}
+                      enabled={!busy}
+                      onPick={() =>
+                        setFlow(
+                          flow.clue === id
+                            ? { ...flow, value: null, clue: null }
+                            : { ...flow, value: clueById(id)!.value, clue: id },
+                        )
+                      }
+                    />
+                  ))}
+              </div>
+            </>
+          )}
         </div>
       )}
       <Button
@@ -587,7 +679,10 @@ function IndicatePanel({
   );
 }
 
-/** Mission 13's special action: tap 3 uncut wires on any stand, then confirm. */
+/**
+ * Mission 13's special action (tap 3 uncut wires on any stand, then confirm) and mission 23's
+ * (the same with 4 wires, all of the Number card's value).
+ */
 function CutRedsPanel({
   view,
   presence,
@@ -603,16 +698,20 @@ function CutRedsPanel({
   const send = useBombBusters((s) => s.send);
   const busy = useBombBusters((s) => s.busy);
   const reds = redsOf(choices);
-  const move = cutRedsOf(choices);
+  const four = cutFourOn(choices);
+  const move = four ? cutFourOf(choices) : cutRedsOf(choices);
   const cancel = () => {
     for (const field of Object.keys(choices)) choose(field, null);
   };
   return (
-    <Panel title={t('actions.headingCutReds')}>
-      <p className="text-bb-muted">{t('actions.cutRedsHint')}</p>
+    <Panel title={t(four ? 'actions.headingCutFour' : 'actions.headingCutReds')}>
+      <p className="text-bb-muted">{t(four ? 'actions.cutFourHint' : 'actions.cutRedsHint')}</p>
       <p data-testid="cut-reds-picked">
         {reds.length > 0 ? (
-          t('actions.cutRedsPicked', { count: reds.length, list: wiresLabel(view, presence, reds) })
+          t(four ? 'actions.cutFourPicked' : 'actions.cutRedsPicked', {
+            count: reds.length,
+            list: wiresLabel(view, presence, reds),
+          })
         ) : (
           <span className="text-bb-muted">{t('actions.cutRedsNone')}</span>
         )}
@@ -624,7 +723,7 @@ function CutRedsPanel({
           disabled={busy || !move || !canActInView(view, you, move)}
           onClick={() => move && void send(move)}
         >
-          {t('actions.cutRedsConfirm')}
+          {t(four ? 'actions.cutFourConfirm' : 'actions.cutRedsConfirm')}
         </Button>
         <Button
           variant="outline"
@@ -633,6 +732,80 @@ function CutRedsPanel({
           onClick={cancel}
         >
           {t('flow.cancel')}
+        </Button>
+      </div>
+    </Panel>
+  );
+}
+
+/**
+ * Mission 30's yellow shot, asked at the last stop: the active expert taps all the yellow wires
+ * left, on any stand, and confirms once as many are picked; everyone else waits.
+ */
+function CutYellowsPanel({
+  view,
+  presence,
+  you,
+}: {
+  view: TableView;
+  presence: SeatPresence | null;
+  you: SeatId;
+}) {
+  const { t } = useTranslation('bomb-busters');
+  const choices = useBombBusters((s) => s.choices);
+  const choose = useBombBusters((s) => s.choose);
+  const send = useBombBusters((s) => s.send);
+  const busy = useBombBusters((s) => s.busy);
+  const left = yellowsLeft(view);
+  if (!yellowShotOn(view, you)) {
+    return (
+      <Panel title={t('actions.headingWaiting')}>
+        <p data-testid="cut-yellows-waiting" className="font-medium">
+          {t('actions.cutYellowsWaiting', {
+            name: view.turn ? seatName(presence, view.turn) : '',
+            count: left,
+          })}
+        </p>
+        <p className="text-bb-muted">{t('actions.waitingAnswerHint')}</p>
+      </Panel>
+    );
+  }
+  const picked = redsOf(choices);
+  const move = cutYellowsOf(view, choices);
+  return (
+    <Panel title={t('actions.headingCutYellows')}>
+      <p data-testid="cut-yellows-left" className="font-medium">
+        {t('actions.cutYellowsLeft', { count: left })}
+      </p>
+      <p className="text-bb-muted">{t('actions.cutYellowsHint')}</p>
+      <p data-testid="cut-yellows-picked">
+        {picked.length > 0 ? (
+          t('actions.cutYellowsPicked', {
+            n: picked.length,
+            total: left,
+            list: wiresLabel(view, presence, picked),
+          })
+        ) : (
+          <span className="text-bb-muted">{t('actions.cutRedsNone')}</span>
+        )}
+      </p>
+      <div className="flex gap-2">
+        <Button
+          data-testid="cut-yellows-confirm"
+          className={`flex-1 ${PRIMARY}`}
+          disabled={busy || !move || !canActInView(view, you, move)}
+          onClick={() => move && void send(move)}
+        >
+          {t('actions.cutYellowsConfirm', { count: left })}
+        </Button>
+        <Button
+          variant="outline"
+          data-testid="cut-yellows-clear"
+          className="h-9 px-4 text-[14px] font-semibold"
+          disabled={picked.length === 0}
+          onClick={() => choose('reds', null)}
+        >
+          {t('actions.clear')}
         </Button>
       </div>
     </Panel>
@@ -696,6 +869,226 @@ function FakeInfoPanel({
   );
 }
 
+/** The values a token may show: 1-12, then yellow. */
+const TOKEN_VALUES: NamedValue[] = [...BLUE_VALUES, 'yellow'];
+
+/** Mission 22's setup: the values missing from the whole hand, as tokens beside the stands (Q76). */
+function NegativesPanel({ view, you }: { view: TableView; you: SeatId }) {
+  const { t } = useTranslation('bomb-busters');
+  const choices = useBombBusters((s) => s.choices);
+  const choose = useBombBusters((s) => s.choose);
+  const send = useBombBusters((s) => s.send);
+  const busy = useBombBusters((s) => s.busy);
+  const count = negativesToPlace(view, you);
+  const missing = missingValues(view, you);
+  const picked = negativesOf(choices);
+  const move = placeNegativesOf(choices, count);
+  const stands = view.stands[you]?.length ?? 1;
+  return (
+    <Panel title={t('actions.headingNegatives')}>
+      <p className="text-bb-muted">{t('actions.negativesHint', { count })}</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('actions.negativesLabel')}>
+        {missing.map((value) => (
+          <Chip
+            key={value}
+            testId={`negative-${value}`}
+            label={t('actions.negativePick', { value: valueLabel(value) })}
+            picked={picked.includes(value)}
+            enabled={!busy && (picked.includes(value) || picked.length < count)}
+            onPick={() => choose('negatives', toggleNegative(choices, value, count))}
+          >
+            {valueLabel(value)}
+          </Chip>
+        ))}
+      </div>
+      <p data-testid="negatives-picked">
+        {picked.length > 0 ? (
+          t('actions.negativesPicked', {
+            n: picked.length,
+            total: count,
+            list: picked
+              .map((value, i) =>
+                stands > 1
+                  ? t('actions.negativeOnStand', { value: valueLabel(value), stand: i + 1 })
+                  : valueLabel(value),
+              )
+              .join(', '),
+          })
+        ) : (
+          <span className="text-bb-muted">{t('actions.negativesNone', { count })}</span>
+        )}
+      </p>
+      <Button
+        data-testid="place-negatives"
+        className={PRIMARY}
+        disabled={busy || !move || !canActInView(view, you, move)}
+        onClick={() => move && void send(move)}
+      >
+        {t('actions.placeNegatives')}
+      </Button>
+    </Panel>
+  );
+}
+
+/** Mission 27's line of tokens, faceup. */
+function TokenLine({ line }: { line: NamedValue[] }) {
+  const { t } = useTranslation('bomb-busters');
+  return (
+    <p data-testid="token-line" className="flex flex-wrap items-center gap-1.5">
+      <span className="text-bb-muted">{t('actions.tokenLine')}</span>
+      {line.length === 0 ? (
+        <span className="text-bb-muted">{t('actions.tokenLineEmpty')}</span>
+      ) : (
+        line.map((value, i) => (
+          <span
+            key={i}
+            className={`rounded-md border px-2 font-bb-num text-[13px] font-bold ${
+              value === 'yellow'
+                ? 'border-[#c49300] bg-bb-wire-yellow'
+                : 'border-[#98a3ae] bg-bb-info-gray'
+            }`}
+          >
+            {valueLabel(value)}
+          </span>
+        ))
+      )}
+    </p>
+  );
+}
+
+/**
+ * Missions 22 and 27, after the second yellow wire is cut: the awaited expert gives a token to the
+ * player on their left (22) or takes one from the line (27), then whoever got it places it; the
+ * others see who is awaited.
+ */
+function TokenRoundPanel({
+  view,
+  presence,
+  you,
+  round,
+}: {
+  view: TableView;
+  presence: SeatPresence | null;
+  you: SeatId;
+  round: TokenRound;
+}) {
+  const { t } = useTranslation('bomb-busters');
+  const choices = useBombBusters((s) => s.choices);
+  const choose = useBombBusters((s) => s.choose);
+  const send = useBombBusters((s) => s.send);
+  const busy = useBombBusters((s) => s.busy);
+  const gift = round.kind === 'gift';
+  const name = seatName(presence, round.seat);
+  const line = gift ? null : <TokenLine line={round.line} />;
+  const mine = round.seat === you;
+
+  if (!mine) {
+    const text =
+      round.step === 'place'
+        ? t('actions.tokenWaitPlace', { name, value: valueLabel(round.value!) })
+        : gift
+          ? t('actions.tokenWaitGive', {
+              name,
+              to: seatName(presence, leftOf(view, round.seat)),
+            })
+          : t('actions.tokenWaitTake', { name });
+    return (
+      <Panel title={t('actions.headingWaiting')}>
+        <p data-testid="token-waiting" className="font-medium">
+          {text}
+        </p>
+        {line}
+        <p className="text-bb-muted">{t('actions.waitingAnswerHint')}</p>
+      </Panel>
+    );
+  }
+
+  if (round.step === 'place') {
+    const value = round.value!;
+    const fitting = wiresForToken(view, you, value);
+    const from = round.by && round.by !== you ? seatName(presence, round.by) : null;
+    return (
+      <Panel title={t('actions.headingPlaceToken', { value: valueLabel(value) })}>
+        <p className="font-medium">
+          {from
+            ? t('actions.placeTokenFrom', { name: from, value: valueLabel(value) })
+            : t('actions.placeTokenTaken', { value: valueLabel(value) })}
+        </p>
+        {fitting.length > 0 ? (
+          <p data-testid="place-token-hint" className="text-bb-muted">
+            {t('actions.placeTokenWire', { count: fitting.length })}
+          </p>
+        ) : (
+          <>
+            <p data-testid="place-token-hint" className="text-bb-muted">
+              {t('actions.placeTokenNone')}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {(view.stands[you] ?? []).map((_, i) => {
+                const move = { type: 'place-token', stand: i + 1 } as const;
+                return (
+                  <Button
+                    key={i}
+                    data-testid={`token-stand-${i + 1}`}
+                    className={PRIMARY}
+                    disabled={busy || !canActInView(view, you, move)}
+                    onClick={() => void send(move)}
+                  >
+                    {t('actions.placeTokenStand', { stand: i + 1 })}
+                  </Button>
+                );
+              })}
+            </div>
+          </>
+        )}
+        {line}
+      </Panel>
+    );
+  }
+
+  const picked = parseValue(choices.tokenValue);
+  const choices_ = gift ? TOKEN_VALUES : [...new Set(round.line)];
+  const move =
+    picked === null
+      ? null
+      : gift
+        ? ({ type: 'give-token', value: picked } as const)
+        : ({ type: 'take-token', value: picked } as const);
+  return (
+    <Panel title={t(gift ? 'actions.headingGive' : 'actions.headingTake')}>
+      <p className="font-medium">
+        {gift
+          ? t('actions.giveAsked', { to: seatName(presence, leftOf(view, you)) })
+          : t('actions.takeAsked')}
+      </p>
+      <p className="text-bb-muted">{t(gift ? 'actions.giveHint' : 'actions.takeHint')}</p>
+      {line}
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('actions.tokenValues')}>
+        {choices_.map((value) => (
+          <Chip
+            key={value}
+            testId={`token-value-${value}`}
+            label={t('actions.tokenPick', { value: valueLabel(value) })}
+            picked={picked === value}
+            enabled={!busy}
+            onPick={() => choose('tokenValue', picked === value ? null : String(value))}
+          >
+            {valueLabel(value)}
+          </Chip>
+        ))}
+      </div>
+      <Button
+        data-testid={gift ? 'give-token' : 'take-token'}
+        className={PRIMARY}
+        disabled={busy || !move || !canActInView(view, you, move)}
+        onClick={() => move && void send(move)}
+      >
+        {t(gift ? 'actions.giveToken' : 'actions.takeToken')}
+      </Button>
+    </Panel>
+  );
+}
+
 /** The cards that change a Dual Cut, as chips in its panel, while they are ready. */
 const CUT_CARDS = ['triple-detector', 'super-detector', 'x-or-y-ray'] as const;
 
@@ -723,6 +1116,15 @@ export function Actions({
   if (view.pending?.kind === 'swap') {
     return <SwapPanel view={view} presence={presence} you={you} pending={view.pending} />;
   }
+  // Missions 22 and 27: while a token is chosen or placed nothing else may be done.
+  const round = view.phase === 'playing' ? tokenRoundOf(view) : null;
+  if (round) {
+    return <TokenRoundPanel view={view} presence={presence} you={you} round={round} />;
+  }
+  // Mission 30's last stop: nothing else may be done before the yellow shot.
+  if (view.phase === 'playing' && yellowShotDue(view)) {
+    return <CutYellowsPanel view={view} presence={presence} you={you} />;
+  }
   if (flow && view.phase === 'playing') {
     return <FlowPanel view={view} presence={presence} you={you} flow={flow} />;
   }
@@ -740,17 +1142,31 @@ export function Actions({
   const drawn = view.missionData['red-alert']?.tokens[you];
 
   if (view.phase === 'info') {
+    const negatives = view.missionData['negative-tokens'] !== undefined;
     if (!mine) {
-      const placed = wiresOf(view, you).some(({ slot }) => slot.info !== null);
+      const placed = negatives
+        ? standTokens(view).some((token) => token.seat === you)
+        : wiresOf(view, you).some(({ slot }) => slot.info !== null);
       return (
         <Panel title={t('actions.headingWaiting')}>
           <p data-testid="info-waiting" className="font-medium">
-            {t('actions.waitingInfo', { name: turnName })}
+            {t(negatives ? 'actions.waitingNegatives' : 'actions.waitingInfo', { name: turnName })}
           </p>
-          <p className="text-bb-muted">{t(placed ? 'actions.infoPlaced' : 'actions.infoLater')}</p>
+          <p className="text-bb-muted">
+            {t(
+              placed
+                ? negatives
+                  ? 'actions.negativesPlaced'
+                  : 'actions.infoPlaced'
+                : negatives
+                  ? 'actions.negativesLater'
+                  : 'actions.infoLater',
+            )}
+          </p>
         </Panel>
       );
     }
+    if (negatives) return <NegativesPanel view={view} you={you} />;
     if (infoIsFake(view, you)) return <FakeInfoPanel view={view} presence={presence} you={you} />;
     const move: PlaceInfoMove | null = choices.info
       ? { type: 'place-info', wire: choices.info as WireId }
@@ -767,6 +1183,9 @@ export function Actions({
             <span className="text-bb-muted">{t('actions.infoNone')}</span>
           )}
         </p>
+        {choices.info && tokenHint(view, choices.info) && (
+          <p data-testid="token-hint">{tokenHint(view, choices.info)}</p>
+        )}
         <Button
           data-testid="place-info"
           className={PRIMARY}
@@ -820,7 +1239,10 @@ export function Actions({
   if (cutRedsOn(choices)) return <CutRedsPanel view={view} presence={presence} you={you} />;
   const fixed = radar && radar.indicated !== null ? radar.card : null;
   const values = valuesToName(view, you).filter((value) => fixed === null || value === fixed);
-  const locked = lockedValues(view);
+  // Mission 30's three Number cards: the only values that may be cut while they lie there.
+  const onlyValues = speedValues(view);
+  const forbidden = cutFourValue(view);
+  const locked = [...lockedValues(view), ...(forbidden === null ? [] : [forbidden])];
   const picked = parseValue(choices.value);
   const rayPicked = parseValue(choices.rayValue);
   const dual = dualCutOf(choices);
@@ -849,29 +1271,41 @@ export function Actions({
     triple: t('actions.stepPointThree'),
     super: t('actions.stepPointStand'),
   }[detector ?? 'none'];
+  // Mission 25 shows only this name on the button, never the value or the clue.
   const buttonName = detector ? t(`detectors.${detector}`) : t('actions.dualCut');
   // With the X or Y Ray the same chips name both values: the first pick, then the second.
-  const pickValue = (value: NamedValue) => {
+  // `clue`: the clue card the value is named with (mission 25); none: the number, said aloud.
+  const pickValue = (value: NamedValue, clue?: string) => {
     const named = String(value);
     if (ray && picked === value) {
+      // The same value named the other way (its clue, or its number) swaps that in.
+      if (choices.clue !== clue) return choose('clue', clue ?? null);
       // The second value, if any, becomes the first.
       choose('value', choices.rayValue ?? null);
       choose('own', choices.rayOwn ?? null);
+      choose('clue', choices.rayClue ?? null);
       choose('rayValue', null);
       choose('rayOwn', null);
+      choose('rayClue', null);
     } else if (ray && rayPicked === value) {
+      if (choices.rayClue !== clue) return choose('rayClue', clue ?? null);
       choose('rayValue', null);
       choose('rayOwn', null);
+      choose('rayClue', null);
     } else if (ray && picked !== null) {
       choose('rayValue', named);
       choose('rayOwn', firstOwnOf(view, you, value));
+      choose('rayClue', clue ?? null);
     } else {
       choose('value', named);
+      choose('clue', clue ?? null);
       // The first wire of the value is cut unless the player picks another of theirs.
       const own = choices.own && picked === value ? choices.own : null;
       choose('own', own ?? firstOwnOf(view, you, value));
     }
   };
+  const offered = view.missionData.clues?.offered ?? [];
+  const flip = view.missionData['flip-numbers'];
   const valueEnabled = (value: NamedValue) =>
     !ray || picked === null
       ? canName(view, you, value, choices)
@@ -880,9 +1314,13 @@ export function Actions({
     <Panel
       title={heading}
       aside={
-        character && (
+        character &&
+        (character.equipment === 'none' ? (
+          <span className="text-xs text-bb-muted" data-testid="no-detector">
+            {t('character.noDetector')}
+          </span>
+        ) : (
           <span
-            className="-my-2"
             title={t(
               character.used
                 ? 'actions.detectorUsedHint'
@@ -900,9 +1338,24 @@ export function Actions({
               onToggle={() => toggleDetector('double')}
             />
           </span>
-        )
+        ))
       }
     >
+      {view.missionData.speed?.open === false && (
+        <p data-testid="speed-stopped" className="text-xs font-semibold text-destructive">
+          {t('speed.noCutting')}
+        </p>
+      )}
+      {onlyValues && (
+        <p data-testid="speed-only" className="text-xs font-semibold text-bb-good">
+          {t('speed.onlyValues', { values: onlyValues.join(', ') })}
+        </p>
+      )}
+      {character?.role === 'careless' && (
+        <p data-testid="careless-reminder" className="text-xs font-semibold text-destructive">
+          {t('character.carelessReminder')}
+        </p>
+      )}
       {(cutCards.length > 0 || view.stabilized) && (
         <div
           role="group"
@@ -964,25 +1417,59 @@ export function Actions({
             <ValueChip
               key={value}
               value={value}
-              picked={picked === value || (ray && rayPicked === value)}
+              picked={
+                (picked === value && !choices.clue) ||
+                (ray && rayPicked === value && !choices.rayClue)
+              }
               enabled={valueEnabled(value)}
               locked={locked.includes(value as number)}
+              cardOff={
+                typeof value !== 'number'
+                  ? undefined
+                  : flip?.removed.includes(value)
+                    ? 'removed'
+                    : flip?.facedown.includes(value)
+                      ? 'facedown'
+                      : undefined
+              }
               onPick={() => pickValue(value)}
             />
           ))}
         </div>
-        <p data-testid="dual-cut-own" className="text-xs text-bb-muted">
-          {ray && choices.own && choices.rayOwn && picked !== null && rayPicked !== null
-            ? t('actions.ownBoth', {
-                own: wireLabel(view, presence, choices.own),
-                value: valueLabel(picked),
-                rayOwn: wireLabel(view, presence, choices.rayOwn),
-                ray: valueLabel(rayPicked),
-              })
-            : choices.own
-              ? t('actions.own', { wire: wireLabel(view, presence, choices.own) })
-              : t('actions.ownNone')}
-        </p>
+        {offered.length > 0 && (
+          <div
+            role="group"
+            aria-label={t('clues.offerHeading')}
+            data-testid="clue-offer"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {offered
+              .filter((id) => valueEnabled(clueById(id)!.value))
+              .map((id) => (
+                <ClueButton
+                  key={id}
+                  id={id}
+                  picked={choices.clue === id || (ray && choices.rayClue === id)}
+                  enabled={!busy}
+                  onPick={() => pickValue(clueById(id)!.value, id)}
+                />
+              ))}
+          </div>
+        )}
+        {offered.length === 0 && (
+          <p data-testid="dual-cut-own" className="text-xs text-bb-muted">
+            {ray && choices.own && choices.rayOwn && picked !== null && rayPicked !== null
+              ? t('actions.ownBoth', {
+                  own: wireLabel(view, presence, choices.own),
+                  value: valueLabel(picked),
+                  rayOwn: wireLabel(view, presence, choices.rayOwn),
+                  ray: valueLabel(rayPicked),
+                })
+              : choices.own
+                ? t('actions.own', { wire: wireLabel(view, presence, choices.own) })
+                : t('actions.ownNone')}
+          </p>
+        )}
       </div>
       <div className="flex gap-2">
         <Button
@@ -991,11 +1478,14 @@ export function Actions({
           disabled={busy || !dual || !canActInView(view, you, dual)}
           onClick={() => dual && void send(dual)}
         >
-          {picked === null
+          {picked === null || offered.length > 0
             ? buttonName
             : t('actions.cutWith', {
                 name: buttonName,
-                value: namedText(picked, ray && rayPicked !== null ? rayPicked : undefined),
+                value: namedText({
+                  value: picked,
+                  ...(ray && rayPicked !== null && { ray: rayPicked }),
+                }),
               })}
         </Button>
         <Button
@@ -1020,7 +1510,7 @@ export function Actions({
           <div
             role="group"
             aria-label={t('actions.soloCutButton')}
-            className="flex h-9 flex-auto items-center gap-1.5 rounded-md border border-bb-ink/25 px-2.5"
+            className="flex min-h-9 flex-auto flex-wrap items-center gap-1.5 rounded-md border border-bb-ink/25 px-2.5 py-0.5"
           >
             <span
               aria-hidden="true"
@@ -1028,6 +1518,20 @@ export function Actions({
             >
               {t('actions.soloCutButton')}
             </span>
+            {offered
+              .filter((id) => solo.includes(clueById(id)!.value))
+              .map((id) => (
+                <ClueButton
+                  key={id}
+                  id={id}
+                  testId={`solo-clue-${id}`}
+                  picked={false}
+                  enabled={!busy}
+                  onPick={() =>
+                    void send({ type: 'solo-cut', value: clueById(id)!.value, clue: id })
+                  }
+                />
+              ))}
             {solo.map((value) => {
               const move = { type: 'solo-cut', value } as const;
               return (
@@ -1058,6 +1562,20 @@ export function Actions({
           {t('actions.revealRed')}
         </SideButton>
       </div>
+      {view.missionData['cut-four'] && !view.missionData['cut-four'].done && (
+        <div className="flex">
+          <SideButton
+            testId="cut-four"
+            enabled={!busy && canStartCutFour(view, you)}
+            onClick={() => {
+              for (const field of Object.keys(choices)) choose(field, null);
+              choose('cutFour', '1');
+            }}
+          >
+            {t('actions.cutFour')}
+          </SideButton>
+        </div>
+      )}
       {view.missionData['red-alert'] && (
         <div className="flex">
           <SideButton

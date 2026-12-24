@@ -3,9 +3,14 @@
 // registry in `equipmentUse.ts` (`check`, `apply`, `moves`). Every one logs what it did in
 // `equipmentLog` (public: the table saw it); the tokens also stay on the board.
 import type { EquipmentLogEntry } from './equipment';
-import { actsAsRed, handOf, valueAsPlayed, valueOf } from './hand';
+import { actsAsRed, ignoresEquipment, infoTokenOf, valueAsPlayed, valueOf } from './hand';
 import type { EquipmentEffect } from './equipmentUse';
-import { missionActsAsRed } from './missions/modules';
+import {
+  missionActsAsRed,
+  missionCheckClue,
+  missionNamed,
+  missionPostItOnCut,
+} from './missions/modules';
 import { plays, skipTurnTo } from './turns';
 import {
   dialStart,
@@ -14,6 +19,7 @@ import {
   parseWireId,
   slotAt,
   wireId,
+  wiresOf,
   type Board,
   type Check,
   type GameState,
@@ -30,7 +36,7 @@ const log = (state: GameState, entry: EquipmentLogEntry) => state.equipmentLog.p
 /**
  * Whether `wires` are 2 adjacent wires of one of `seat`'s own stands (cut ones allowed), and what
  * their values are (the owner knows every face of its stand, and cut faces are open), a wire that
- * acts as red (mission 11) counting as red.
+ * acts as red (mission 11) counting as red. Neither may ignore Equipment (mission 20's X wires).
  */
 function adjacentPair(
   board: Board,
@@ -48,6 +54,7 @@ function adjacentPair(
   if (pa.stand !== pb.stand || Math.abs(pa.position - pb.position) !== 1) {
     return fail('not-adjacent');
   }
+  if (wires.some((id) => ignoresEquipment(board, id))) return fail('ignores-equipment');
   return { values: [valueAsPlayed(board, first.slot), valueAsPlayed(board, second.slot)] };
 }
 
@@ -94,28 +101,36 @@ export const labelEqual = labelEffect<'label-equal'>('equal');
 
 // --- Post-It ---------------------------------------------------------------------------------
 
+/**
+ * Whether `seat` may put the Post-It's token on `wire`: one of their own uncut blue wires (or a cut
+ * one, mission 24's `postItOnCut`) without a token, one the mission has a token for, and not one that
+ * ignores Equipment (mission 20's X wires).
+ */
+function checkPostIt(board: Board, seat: SeatId, wire: WireId): Check {
+  const found = slotAt(board, wire);
+  if (!found) return fail('no-such-wire');
+  if (found.seat !== seat) return fail('not-your-wire');
+  const { slot } = found;
+  if (slot.status !== 'uncut' && !(slot.status === 'cut' && missionPostItOnCut(board))) {
+    return fail('already-cut');
+  }
+  if (ignoresEquipment(board, wire)) return fail('ignores-equipment');
+  if (typeof valueOf(slot) !== 'number') return fail('not-blue');
+  if (actsAsRed(board, slot)) return fail('info-on-red');
+  if (slot.info !== null) return fail('has-info');
+  return infoTokenOf(board, wire) === null ? fail('no-count-token') : ok;
+}
+
 export const postIt: EquipmentEffect<'post-it'> = {
-  check(board, seat, move) {
-    const found = slotAt(board, move.params.wire);
-    if (!found) return fail('no-such-wire');
-    if (found.seat !== seat) return fail('not-your-wire');
-    if (found.slot.status !== 'uncut') return fail('already-cut');
-    if (typeof valueOf(found.slot) !== 'number') return fail('not-blue');
-    if (actsAsRed(board, found.slot)) return fail('info-on-red');
-    if (found.slot.info !== null) return fail('has-info');
-    return ok;
-  },
+  check: (board, seat, move) => checkPostIt(board, seat, move.params.wire),
   apply(state, seat, move) {
     const found = slotAt(state, move.params.wire)!;
-    found.slot.info = valueOf(found.slot) as number;
+    found.slot.info = infoTokenOf(state, move.params.wire);
     log(state, { card: 'post-it', seat, wire: move.params.wire });
   },
   moves(board, seat) {
-    return handOf(board, seat)
-      .filter(
-        ({ slot }) =>
-          typeof valueOf(slot) === 'number' && !actsAsRed(board, slot) && slot.info === null,
-      )
+    return wiresOf(board, seat)
+      .filter(({ id }) => checkPostIt(board, seat, id).ok)
       .map(({ id }) => ({
         type: 'use-equipment',
         card: 'post-it',
@@ -147,6 +162,9 @@ export const emergencyBatteries: EquipmentEffect<'emergency-batteries'> = {
     }
     for (const seat of named) {
       if (!board.seats.includes(seat)) return fail('bad-seat');
+    }
+    if (named.some((seat) => board.characters[seat]?.equipment === 'none')) {
+      return fail('no-detector');
     }
     if (!board.seats.some((seat) => board.characters[seat]?.used)) return fail('no-used-card');
     return named.every((seat) => board.characters[seat]?.used) ? ok : fail('not-used-card');
@@ -192,15 +210,20 @@ export const coffeeMug: EquipmentEffect<'coffee-mug'> = {
 
 /**
  * General Radar's answers on `value`: `answers[seat][stand]` says whether that stand has an uncut
- * blue wire of it (stands from 0). Every player answers truthfully. Shared with mission 18, whose
- * module runs it on each turn's Number card.
+ * blue wire of it (stands from 0), wires that ignore Equipment left out (mission 20's
+ * X wires). Every player answers truthfully. Shared with mission 18, whose module runs it on each turn's Number card.
  */
 export function radarAnswers(state: GameState, value: number): PerSeat<boolean[]> {
   const answers: PerSeat<boolean[]> = {};
   for (const who of state.seats) {
     const stands = state.stands[who] ?? [];
-    answers[who] = stands.map((stand) =>
-      stand.some((slot) => slot.status === 'uncut' && valueOf(slot) === value),
+    answers[who] = stands.map((stand, s) =>
+      stand.some(
+        (slot, p) =>
+          slot.status === 'uncut' &&
+          valueOf(slot) === value &&
+          !ignoresEquipment(state, wireId(who, s + 1, p + 1)),
+      ),
     );
   }
   return answers;
@@ -208,14 +231,24 @@ export function radarAnswers(state: GameState, value: number): PerSeat<boolean[]
 
 export const generalRadar: EquipmentEffect<'general-radar'> = {
   check(board, _seat, move) {
-    const value = move.params.value;
+    const { value, clue } = move.params;
     if (!Number.isInteger(value) || !BLUE_VALUES.includes(value)) return fail('bad-value');
     // Mission 11 (Q40): the value treated as red cannot be named.
-    return missionActsAsRed(board, value) ? fail('radar-red-value') : ok;
+    if (missionActsAsRed(board, value)) return fail('radar-red-value');
+    return missionCheckClue(board, clue, value);
   },
   apply(state, seat, move) {
-    const value = move.params.value;
-    log(state, { card: 'general-radar', seat, value, answers: radarAnswers(state, value) });
+    const { value, clue } = move.params;
+    // A number said aloud (mission 25) moves the dial first: at the skull nobody answers.
+    const aloud = missionNamed(state, seat, move);
+    log(state, {
+      card: 'general-radar',
+      seat,
+      value,
+      ...(clue !== undefined && { clue }),
+      ...(aloud && { aloud }),
+      answers: aloud === 'skull' ? {} : radarAnswers(state, value),
+    });
   },
   moves(board) {
     return board.inPlay.blue.map((value) => ({

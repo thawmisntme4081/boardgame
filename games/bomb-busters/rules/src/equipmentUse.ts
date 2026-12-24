@@ -67,7 +67,8 @@ export interface EquipmentParams {
   rewinder: NoParams;
   /** One or two used character cards, by their seat. */
   'emergency-batteries': { characters: SeatId[] };
-  'general-radar': { value: number };
+  /** `clue`: the clue the number is asked with (mission 25), instead of saying it. */
+  'general-radar': { value: number; clue?: string };
   /** Flipped before the action: no choice. */
   stabilizer: NoParams;
   /** Never used with `use-equipment`: named in a `dual-cut` (`ray`). */

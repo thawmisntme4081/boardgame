@@ -6,14 +6,24 @@
 // Mission rules through the modules' `infoStep` hook: a seat may place no token at all (`skips`:
 // the 2-player Captain of mission 11); a wire that acts as red (mission 11, `actsAsRed`) never
 // gets a setup token (`info-on-red`, Q38); a module may refuse a wire (`check`: mission 13's
-// drawn token goes only on a wire of its value, `wrong-info-value`), and a seat with no wire it
+// drawn token goes only on a wire of its value, `wrong-info-value`; mission 20: not on an X wire,
+// `x-wire`), and a seat with no wire it
 // accepts places none. A seat may place fake tokens instead of its true one (`fakes`: mission 17's
 // Rhett places 2): each in the move's `value`, a blue value 1-12 that is not the wire's
 // (`not-fake`), on another of its wires (`has-info`), never one that acts as red (`info-on-red`);
 // the seat keeps the turn until it has placed them all (or has no wire left for one). A `value`
-// from any other seat is refused (`no-fake-info`).
-import { actsAsRed, handOf, valueOf } from './hand';
-import { missionInfoCheck, missionInfoFakes, missionInfoSkips } from './missions/modules';
+// from any other seat is refused (`no-fake-info`). What a true token shows, and whether one may go on
+// the wire (`no-count-token`), is `infoTokenOf`'s answer (missions 21 and 24 replace the tokens). A
+// seat's step may also be a mission move of a module's own (`ownMove`: mission 22's
+// `place-negatives`): `place-info` is then refused (`other-setup-step`) and the module ends the step
+// with `endInfoStep`.
+import { actsAsRed, handOf, infoTokenOf, valueOf } from './hand';
+import {
+  missionInfoCheck,
+  missionInfoFakes,
+  missionInfoOwnMove,
+  missionInfoSkips,
+} from './missions/modules';
 import { beginPlay } from './turns';
 import {
   clockwiseFrom,
@@ -54,17 +64,20 @@ function fakesLeft(board: Board, seat: SeatId): number {
 }
 
 /**
- * Whether `seat` places a setup token: the mission does not skip it and it has a wire to place it
- * on (a blue wire that does not act as red, and that the mission accepts; for a fake token, a wire
- * that does not act as red and has no token yet).
+ * Whether `seat` has a setup step: the mission does not skip it, and its step is the mission's own
+ * move or it has a wire to place a token on (a blue wire that does not act as red, and that the
+ * mission accepts; for a fake token, a wire that does not act as red and has no token yet).
  */
 function placesToken(board: Board, seat: SeatId): boolean {
   if (missionInfoSkips(board, seat)) return false;
+  if (missionInfoOwnMove(board, seat)) return true;
   const fake = missionInfoFakes(board, seat) > 0;
   return handOf(board, seat).some(
-    ({ slot }) =>
-      (fake ? takesFake(board, slot) : takesToken(board, slot)) &&
-      missionInfoCheck(board, seat, slot).ok,
+    ({ id, slot }) =>
+      (fake
+        ? takesFake(board, slot)
+        : takesToken(board, slot) && infoTokenOf(board, id) !== null) &&
+      missionInfoCheck(board, seat, slot, id).ok,
   );
 }
 
@@ -90,25 +103,28 @@ export function startInfo(state: GameState): GameState {
 export function checkPlaceInfo(board: Board, seat: SeatId, move: PlaceInfoMove): Check {
   if (board.phase !== 'info') return fail('not-info-phase');
   if (board.turn !== seat) return fail('not-your-turn');
+  if (missionInfoOwnMove(board, seat)) return fail('other-setup-step');
   const found = slotAt(board, move.wire);
   if (!found) return fail('no-such-wire');
   if (found.seat !== seat) return fail('not-your-wire');
   if (found.slot.status !== 'uncut') return fail('already-cut');
-  if (missionInfoFakes(board, seat) > 0) return checkFake(board, seat, found.slot, move.value);
+  if (missionInfoFakes(board, seat) > 0) return checkFake(board, seat, found.slot, move);
   if (move.value !== undefined) return fail('no-fake-info');
   if (typeof valueOf(found.slot) !== 'number') return fail('not-blue');
   if (!takesToken(board, found.slot)) return fail('info-on-red');
-  return missionInfoCheck(board, seat, found.slot);
+  if (infoTokenOf(board, move.wire) === null) return fail('no-count-token');
+  return missionInfoCheck(board, seat, found.slot, move.wire);
 }
 
 /** A fake setup token's own rules (the seat's own uncut wire is checked already). */
-function checkFake(board: Board, seat: SeatId, slot: Slot, value: number | undefined): Check {
+function checkFake(board: Board, seat: SeatId, slot: Slot, move: PlaceInfoMove): Check {
+  const { value, wire } = move;
   if (value === undefined) return fail('not-fake');
   if (!BLUE_VALUES.includes(value)) return fail('bad-value');
   if (actsAsRed(board, slot)) return fail('info-on-red');
   if (slot.info !== null) return fail('has-info');
   if (valueOf(slot) === value) return fail('not-fake');
-  const mission = missionInfoCheck(board, seat, slot);
+  const mission = missionInfoCheck(board, seat, slot, wire);
   return mission.ok ? ok : mission;
 }
 
@@ -130,13 +146,13 @@ export function infoMoves(board: Board, seat: SeatId): PlaceInfoMove[] {
 }
 
 /**
- * Places the token (on a draft; the move must be legal): the wire's value, or the fake value the
- * move gives. The seat keeps the turn while it has fake tokens left to place, else it passes to
- * the next seat.
+ * Places the token (on a draft; the move must be legal): what a true token shows on the wire
+ * (`infoTokenOf`), or the fake value the move gives. The seat keeps the turn while it has fake
+ * tokens left to place, else it passes to the next seat.
  */
 export function placeInfo(state: GameState, seat: SeatId, move: PlaceInfoMove): void {
   const found = slotAt(state, move.wire)!;
-  const value = move.value ?? (valueOf(found.slot) as number);
+  const value = move.value ?? infoTokenOf(state, move.wire)!;
   found.slot.info = value;
   state.lastAction = {
     type: 'place-info',
@@ -145,6 +161,14 @@ export function placeInfo(state: GameState, seat: SeatId, move: PlaceInfoMove): 
     value,
   };
   if (fakesLeft(state, seat) > 0 && placesToken(state, seat)) return;
+  endInfoStep(state, seat);
+}
+
+/**
+ * `seat`'s setup step is over (on a draft; also called by a module whose own move is the step,
+ * `ownMove`): the next seat's, or play begins.
+ */
+export function endInfoStep(state: GameState, seat: SeatId): void {
   const next = nextInfoSeat(state, seat);
   if (next === null) beginPlay(state);
   else state.turn = next;

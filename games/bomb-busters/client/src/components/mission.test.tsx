@@ -1,5 +1,16 @@
 // The Mission record's History section, the picker's check marks, and the game-over dialog's
 // Retry / Next mission (React without Testing Library: this package has none).
+import {
+  SEATS,
+  applyMove,
+  createGame,
+  gameViewFor,
+  type BombBustersMove,
+  type GameState,
+  type MissionId,
+  type SeatId,
+} from '@bomb-busters/rules';
+import { agentMove } from '@bomb-busters/rules/random-play';
 import type { PlatformApi, RematchState } from '@platform/ui/game';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -55,8 +66,8 @@ describe('the Mission record section', () => {
     connect();
     show(<MissionRecordHistory />);
     const rows = [...document.querySelectorAll('[data-testid="mission-record-table"] tbody tr')];
-    // Missions 1-19.
-    expect(rows).toHaveLength(19);
+    // Missions 1-30.
+    expect(rows).toHaveLength(30);
     expect(text()).not.toMatch(/Flight Log/);
     expect(text()).toContain('Mission record');
     const cell = (mission: string, kind: string) =>
@@ -98,9 +109,10 @@ describe('the mission picker', () => {
       ['Intermediate', 4],
       ['Expert', 1],
       ['Box: missions 9-19', 11],
+      ['Box 2: missions 20-30', 11],
     ]);
     const options = [...document.querySelectorAll('option')];
-    expect(options.map((o) => o.value)).toEqual(Array.from({ length: 19 }, (_, i) => `m${i + 1}`));
+    expect(options.map((o) => o.value)).toEqual(Array.from({ length: 30 }, (_, i) => `m${i + 1}`));
     expect(options.filter((o) => o.textContent!.startsWith('✓')).map((o) => o.value)).toEqual([
       'm1',
       'm8',
@@ -131,6 +143,22 @@ describe('the mission picker', () => {
   });
 });
 
+/**
+ * A lost mission played by the rules' agent (the fixture's `overView` plays whoever has the turn,
+ * and a mission that waits for another seat, such as mission 29's guesser, needs that seat to move).
+ */
+function lostView(mission: MissionId, seat: SeatId = 'p1') {
+  let game: GameState = createGame({ seats: SEATS.slice(0, 3), mission, seed: 1 });
+  let x = 7;
+  const random = () => (x = (x * 48271) % 2147483647) / 2147483647;
+  for (let n = 0; game.phase !== 'over' && n < 2000; n++) {
+    const next = agentMove(game, random);
+    game = applyMove(game, next.by as SeatId, next.move as BombBustersMove);
+  }
+  if (game.phase !== 'over') throw new Error('the mission did not end');
+  return gameViewFor({ ...game, ended: { won: false, reason: 'red-wire' } }, seat);
+}
+
 describe('the game-over dialog', () => {
   const none: RematchState = { by: null, config: null, accepted: [] };
   const end = (view: ReturnType<typeof overView>, rematch: RematchState = none) =>
@@ -156,13 +184,15 @@ describe('the game-over dialog', () => {
     expect(rematch).toHaveBeenCalledWith({ mission: 'm4' });
   });
 
-  it('offers the next mission after mission 8, and none after mission 19', () => {
+  it('offers the next mission after missions 8, 19, 28 and 29, and none after mission 30', () => {
     connect();
-    end(overView(false, 'm8'));
-    expect(byId('next-mission')).not.toBeNull();
-    act(() => root.unmount());
-    root = createRoot(host);
-    end(overView(false, 'm19'));
+    for (const mission of ['m8', 'm19', 'm28', 'm29'] as const) {
+      end(lostView(mission));
+      expect(byId('next-mission'), mission).not.toBeNull();
+      act(() => root.unmount());
+      root = createRoot(host);
+    }
+    end(lostView('m30'));
     expect(byId('retry')).not.toBeNull();
     expect(byId('next-mission')).toBeNull();
   });

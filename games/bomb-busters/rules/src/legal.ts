@@ -10,52 +10,70 @@
 // cards a seat may use come last: any seat's `any-time` cards, and the turn's seat's others too; a
 // card whose effect is not written is left out. The mission's own moves (mission 10's Snip!, any
 // seat while nobody is active; mission 18's indicate, the active expert; a sample of mission 13's
-// "cut the 3 red wires", the turn's seat's own red wires completed with teammates' wires) come
-// first. While a popup is open (mission 19), the only move is its OK, from each seat that has not
-// pressed. While a teammate's answer is pending, only that teammate has moves: the answers that
+// "cut the 3 red wires", the turn's seat's own red wires completed with teammates' wires; a sample
+// of mission 23's "cut the 4 wires", the wires its seat knows first) come first. While a popup is
+// open (mission 19), the only move is its OK, from each seat that has not pressed; while a mission module waits for a seat (mission 22's tokens, mission 29's guess), the awaited move, from that
+// seat. While a teammate's answer is pending, only that teammate has moves: the answers that
 // pass (a matching wire to cut, a wire that is not red for the Info token, with each value named
-// when Rhett chooses it, or any uncut wire of theirs to give back for the Walkie-Talkies).
+// when Rhett chooses it, or any uncut wire of theirs to give back for the Walkie-Talkies). Mission
+// 30's signals and reports, once an expert is mute, are listed at any time, for the seats that may send
+// them. In a
+// mission that offers clues (mission 25), the plain Dual Cuts, the Solo Cuts and General Radar's
+// questions are listed twice, the number said aloud and named with the clue offered; the cuts with a
+// detector or the X or Y Ray only aloud (`withClues` in `naming.ts` gives the other one).
 import { infoChoices } from './detector';
 import { checkCardReady } from './equipment';
 import { equipmentCandidates } from './equipmentUse';
-import { handOf, heldOf, namedValuesIn } from './hand';
+import { handOf, heldOf, ignoresEquipment, namedValuesIn } from './hand';
 import { infoMoves } from './info';
-import { missionCheckAction, missionMoves, missionPopup } from './missions/modules';
+import {
+  missionCheckAction,
+  missionMoves,
+  missionPopup,
+  missionWaitsFor,
+} from './missions/modules';
 import { checkMove, type BombBustersMove, type DualCutMove } from './moves';
+import { withClues } from './naming';
 import type { Board, DetectorKind, SeatId, WireId } from './types';
 import type { NamedValue } from './wires';
 
 export function legalMoves(board: Board, seat: SeatId): BombBustersMove[] {
   if (!board.seats.includes(seat)) return [];
-  // Only the OK while a popup is open (the sampled cuts below skip `checkMove`).
-  if (missionPopup(board)) {
+  // Only the OK while a popup is open, and only the awaited move while a module waits for a seat (the
+  // sampled cuts below skip `checkMove`).
+  if (missionPopup(board) || missionWaitsFor(board)) {
     return missionMoves(board, seat).filter((move) => checkMove(board, seat, move).ok);
   }
   const pending = board.pending;
   if (pending) {
-    if (pending.seat !== seat || !pending.prompt || board.phase !== 'playing') return [];
+    // What may be sent at any time (mission 30's signals and reports); the rest is refused.
+    const signals = missionMoves(board, seat).filter((move) => checkMove(board, seat, move).ok);
+    if (pending.seat !== seat || !pending.prompt || board.phase !== 'playing') return signals;
     // The Walkie-Talkies: any of the teammate's uncut wires goes back.
     if (pending.kind === 'swap') {
-      return handOf(board, seat).map(({ id }): BombBustersMove => ({
+      const swaps = handOf(board, seat).map(({ id }): BombBustersMove => ({
         type: 'choose-swap',
         wire: id,
       }));
+      return [...swaps, ...signals];
     }
     const prompt = pending.prompt;
     // The red wire of a `choose-info` is not a legal answer (`info-on-red`); an owner who chooses
     // the token's value (mission 17's Rhett after the X or Y Ray) answers with each value named.
     const values = (prompt === 'choose-info' && infoChoices(board, pending)) || [undefined];
-    return pending.wires
+    const answers = pending.wires
       .flatMap((wire) =>
         values.map((value): BombBustersMove =>
           value === undefined ? { type: prompt, wire } : { type: 'choose-info', wire, value },
         ),
       )
       .filter((move) => checkMove(board, seat, move).ok);
+    return [...answers, ...signals];
   }
-  const equipment = [...missionMoves(board, seat), ...equipmentCandidates(board, seat)].filter(
+  const free = [...missionMoves(board, seat), ...equipmentCandidates(board, seat)].filter(
     (move) => checkMove(board, seat, move).ok,
   );
+  const equipment = [...free, ...cluedMoves(board, free)];
   if (board.turn !== seat) return equipment;
   const moves: BombBustersMove[] = [];
   if (board.phase === 'info') {
@@ -79,7 +97,10 @@ export function legalMoves(board: Board, seat: SeatId): BombBustersMove[] {
   const legal = moves.filter((move) => checkMove(board, seat, move).ok);
   return [
     ...legal,
-    ...doubleDetectorCuts(board, seat, legal),
+    ...cluedMoves(board, legal),
+    ...doubleDetectorCuts(board, seat, legal).filter(
+      (move) => missionCheckAction(board, seat, move).ok,
+    ),
     // Sampled without `checkMove` (legal by construction), but a mission may refuse the cards
     // (mission 17: Rhett uses none).
     ...equipmentCuts(board, seat, legal).filter((move) => missionCheckAction(board, seat, move).ok),
@@ -88,10 +109,32 @@ export function legalMoves(board: Board, seat: SeatId): BombBustersMove[] {
 }
 
 /**
+ * The moves of `moves` that name a value, named with the clues offered instead (none in a mission
+ * without clues). Legal as the moves they come from.
+ */
+function cluedMoves(board: Board, moves: readonly BombBustersMove[]): BombBustersMove[] {
+  return moves.flatMap((move) => {
+    const names =
+      move.type === 'dual-cut' ||
+      move.type === 'solo-cut' ||
+      (move.type === 'use-equipment' && move.card === 'general-radar');
+    const clued = names ? withClues(board, move) : null;
+    return clued ? [clued] : [];
+  });
+}
+
+/** The wires in `other`'s hand a detector or the X or Y Ray may point at. */
+const pointableOf = (board: Board, other: SeatId): WireId[] =>
+  handOf(board, other)
+    .map(({ id }) => id)
+    .filter((id) => !ignoresEquipment(board, id));
+
+/**
  * The Double Detector's cuts, built from the plain Dual Cuts already found legal: each value
  * named and each pair of one teammate's wires in hand. With the card unused they pass
  * `checkMove` by construction (two different uncut wires of one teammate, a value and own wire
- * already accepted), so they are not checked one by one: a hand gives hundreds of pairs.
+ * already accepted; wires that ignore Equipment left out), so they are not checked one by one: a
+ * hand gives hundreds of pairs.
  */
 function doubleDetectorCuts(
   board: Board,
@@ -100,6 +143,7 @@ function doubleDetectorCuts(
 ): DualCutMove[] {
   const character = board.characters[seat];
   if (board.phase !== 'playing' || !character || character.used) return [];
+  if (character.equipment !== 'double-detector') return [];
   const cuts: DualCutMove[] = [];
   const named = new Map<string, DualCutMove>();
   for (const move of legal) {
@@ -110,16 +154,16 @@ function doubleDetectorCuts(
   for (const plain of named.values()) {
     for (const other of board.seats) {
       if (other === seat) continue;
-      const hand = handOf(board, other);
+      const hand = pointableOf(board, other);
       for (let i = 0; i < hand.length; i++) {
         for (let j = i + 1; j < hand.length; j++) {
           const cut: DualCutMove = {
             type: 'dual-cut',
-            target: hand[i]!.id,
+            target: hand[i]!,
             value: plain.value,
             own: plain.own,
             detector: 'double',
-            second: hand[j]!.id,
+            second: hand[j]!,
           };
           cuts.push(cut);
         }
@@ -140,8 +184,9 @@ interface Pointing {
 /**
  * The sampled cuts with the Triple and Super Detectors and the X or Y Ray (see the top of the
  * file), built from the plain Dual Cuts already found legal (a value held and its own wire). Legal
- * by construction while their cards are ready: wires in a teammate's hand, all different, no
- * yellow with the Triple or Super Detector, two different values held with the X or Y Ray.
+ * by construction while their cards are ready: wires in a teammate's hand that do not ignore
+ * Equipment, all different, no yellow with the Triple or Super Detector, two different values held
+ * with the X or Y Ray.
  */
 function equipmentCuts(
   board: Board,
@@ -158,12 +203,13 @@ function equipmentCuts(
   const triple = checkCardReady(board, 'triple-detector').ok;
   const superDetector = checkCardReady(board, 'super-detector').ok;
   const ray = checkCardReady(board, 'x-or-y-ray').ok;
-  const double = board.characters[seat]?.used === false;
+  const personal = board.characters[seat];
+  const double = personal?.used === false && personal.equipment === 'double-detector';
   if (owns.size === 0 || !(triple || superDetector || ray)) return [];
   const pointings: Pointing[] = [];
   for (const other of board.seats) {
     if (other === seat) continue;
-    const hand = handOf(board, other).map(({ id }) => id);
+    const hand = pointableOf(board, other);
     hand.forEach((target, i) => {
       const [second, third] = [hand[i + 1], hand[i + 2]];
       if (ray) pointings.push({ target });

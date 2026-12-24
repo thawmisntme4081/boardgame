@@ -65,7 +65,7 @@ export function MissionCard({
     <article
       data-testid="mission-card"
       aria-labelledby="bb-mission-title"
-      className="flex flex-col overflow-hidden rounded-[10px] border border-bb-border bg-white text-bb-ink"
+      className="flex shrink-0 grow flex-col overflow-hidden rounded-[10px] border border-bb-border bg-white text-bb-ink"
     >
       <div aria-hidden className="h-2 shrink-0" style={{ backgroundImage: HAZARD }} />
       <div className="flex flex-col gap-2 p-3">

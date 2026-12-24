@@ -128,7 +128,13 @@ function RecordList({ records }: { records: readonly MissionRecord[] }) {
               {date.format(record.at)} · {crewLine(record)}
             </span>
             {!won && (
-              <span className="text-xs text-destructive">{t(`end.reason.${record.reason}`)}</span>
+              <span className="text-xs text-destructive">
+                {record.detail === 'cut-four'
+                  ? t('end.cutFourWrong')
+                  : record.detail === 'cut-reds'
+                    ? t('end.cutRedsWrong')
+                    : t(`end.reason.${record.reason}`)}
+              </span>
             )}
           </li>
         );

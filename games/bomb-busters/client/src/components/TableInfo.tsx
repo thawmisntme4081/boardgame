@@ -17,12 +17,22 @@ import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
 import { t as tr } from '../i18n';
 import { useFeedbackOf } from '../lib/feedback';
-import { faceLabel, pointedLabel, seatName, valueLabel, wireLabel, wiresLabel } from '../lib/text';
+import {
+  faceLabel,
+  namedLabel,
+  pointedLabel,
+  seatName,
+  valueLabel,
+  wireLabel,
+  wiresLabel,
+} from '../lib/text';
+import { ClueCard } from './ClueCard';
 import { Dial } from './Dial';
 import { EquipmentRow } from './EquipmentRow';
 import { NumberCards } from './NumberCards';
 import { MissionCard } from './MissionCard';
 import { NumberTrack } from './NumberTrack';
+import { SpeedPanel } from './SpeedPanel';
 
 /** The blue numbers in play: "1-12" when they follow each other, else listed. */
 function blueRange(values: readonly number[]): string {
@@ -49,18 +59,20 @@ function lastActionLine(
         wire: wireLabel(view, presence, action.wire),
       });
     case 'dual-cut': {
-      const line = dualCutLine(view, presence, action);
-      return action.stabilized ? tr('last.withStabilizer', { line }) : line;
-    }
-    case 'solo-cut':
-      if (action.result) {
-        return tr(`last.soloResult.${action.result}`, { name, value: valueLabel(action.value) });
+      // Said aloud at the edge of the dial: the bomb exploded before any wire was looked at.
+      if (action.aloud === 'skull') {
+        return tr('last.aloudSkull', { name, value: namedLabel(action.value, action.clue) });
       }
-      return tr('last.soloCut', {
-        name,
-        count: action.wires.length,
-        value: valueLabel(action.value),
-      });
+      const dual = dualCutLine(view, presence, action);
+      const line = action.stabilized ? tr('last.withStabilizer', { line: dual }) : dual;
+      return action.aloud ? tr('last.aloudAdvanced', { line }) : line;
+    }
+    case 'solo-cut': {
+      const value = namedLabel(action.value, action.clue);
+      if (action.result) return tr(`last.soloResult.${action.result}`, { name, value });
+      const line = tr('last.soloCut', { name, count: action.wires.length, value });
+      return action.aloud ? tr('last.aloudAdvanced', { line }) : line;
+    }
     case 'reveal-red':
       return tr('last.revealRed', { name, count: action.wires.length });
     case 'cut-reds':
@@ -68,6 +80,46 @@ function lastActionLine(
         name,
         wires: wiresLabel(view, presence, action.wires),
       });
+    case 'cut-four': {
+      const line = tr(`last.cutFour.${action.result}`, {
+        name,
+        wires: wiresLabel(view, presence, action.wires),
+      });
+      if (action.result !== 'cut' || action.added.length === 0) return line;
+      const cards = action.added.map((id) => tr(`equipment.names.${id}`)).join(', ');
+      return `${line} ${tr('last.cutFourAdded', { count: action.added.length, cards })}`;
+    }
+    case 'cut-yellows':
+      return tr(`last.cutYellows.${action.result}`, {
+        name,
+        wires: wiresLabel(view, presence, action.wires),
+      });
+    case 'report-speech':
+      return tr(`last.reportSpeech.${action.result}`, {
+        name,
+        mute: seatName(presence, action.mute),
+      });
+    case 'place-negatives':
+      return tr('last.placeNegatives', {
+        name,
+        values: action.values.map(valueLabel).join(', '),
+      });
+    case 'give-token':
+      return tr('last.giveToken', {
+        name,
+        to: seatName(presence, action.to),
+        value: valueLabel(action.value),
+      });
+    case 'take-token':
+      return tr('last.takeToken', { name, value: valueLabel(action.value) });
+    case 'place-token':
+      return action.wire
+        ? tr('last.placeInfo', {
+            name,
+            value: valueLabel(action.value),
+            wire: wireLabel(view, presence, action.wire),
+          })
+        : tr('last.placeTokenAside', { name, value: valueLabel(action.value) });
   }
 }
 
@@ -85,22 +137,29 @@ function dualCutLine(
   const actual = slotAt(view, wire)?.slot.info;
   const own = action.own ? wireLabel(view, presence, action.own) : '';
   const value =
-    action.ray === undefined
-      ? valueLabel(action.value)
-      : tr('last.valueOr', { value: valueLabel(action.value), ray: valueLabel(action.ray) });
+    action.ray === undefined && action.rayClue === undefined
+      ? namedLabel(action.value, action.clue)
+      : tr('last.valueOr', {
+          value: namedLabel(action.value, action.clue),
+          ray: namedLabel(action.ray, action.rayClue),
+        });
   if (action.detector) {
     const result =
       action.result === 'cut'
         ? tr('last.detectorResult.cut', { wire: wireLabel(view, presence, wire), own })
-        : action.result === 'info'
-          ? tr(
-              action.stabilized ? 'last.detectorResult.infoStabilized' : 'last.detectorResult.info',
-              {
-                wire: wireLabel(view, presence, wire),
-                actual: actual == null ? '?' : valueLabel(actual),
-              },
-            )
-          : tr(`last.detectorResult.${action.result}`);
+        : action.result === 'info' && action.noToken
+          ? tr(action.stabilized ? 'last.noTokenStabilized' : 'last.noToken')
+          : action.result === 'info'
+            ? tr(
+                action.stabilized
+                  ? 'last.detectorResult.infoStabilized'
+                  : 'last.detectorResult.info',
+                {
+                  wire: wireLabel(view, presence, wire),
+                  actual: actual == null ? '?' : valueLabel(actual),
+                },
+              )
+            : tr(`last.detectorResult.${action.result}`);
     const pointed =
       action.pointed ??
       [action.target, action.second, action.third].filter((w): w is WireId => !!w);
@@ -115,11 +174,13 @@ function dualCutLine(
   const result =
     action.result === 'cut'
       ? tr('last.result.cut', { own })
-      : action.result === 'info'
-        ? tr(action.stabilized ? 'last.result.infoStabilized' : 'last.result.info', {
-            actual: actual == null ? '?' : valueLabel(actual),
-          })
-        : tr(`last.result.${action.result}`);
+      : action.result === 'info' && action.noToken
+        ? tr(action.stabilized ? 'last.noTokenStabilized' : 'last.noToken')
+        : action.result === 'info'
+          ? tr(action.stabilized ? 'last.result.infoStabilized' : 'last.result.info', {
+              actual: actual == null ? '?' : valueLabel(actual),
+            })
+          : tr(`last.result.${action.result}`);
   return tr('last.dualCut', {
     name,
     wire: wireLabel(view, presence, action.target),
@@ -128,9 +189,30 @@ function dualCutLine(
   });
 }
 
+/** The clue cards the last action was named with (their drawings, next to the words). */
+function LastClues({ action }: { action: LastAction | null }) {
+  const ids =
+    action?.type === 'dual-cut'
+      ? [action.clue, action.rayClue]
+      : action?.type === 'solo-cut'
+        ? [action.clue]
+        : [];
+  const shown = ids.filter((id): id is string => id !== undefined);
+  if (shown.length === 0) return null;
+  return (
+    <span className="ml-2 flex shrink-0 gap-1">
+      {shown.map((id) => (
+        <ClueCard key={id} id={id} />
+      ))}
+    </span>
+  );
+}
+
 /** How the last action went: green for a cut, red for a mistake, plain otherwise. */
 function toneOf(action: LastAction | null): 'good' | 'bad' | 'plain' {
-  if (action?.type === 'cut-reds') return action.result === 'cut' ? 'good' : 'bad';
+  if (action?.type === 'cut-reds' || action?.type === 'cut-four' || action?.type === 'cut-yellows')
+    return action.result === 'cut' ? 'good' : 'bad';
+  if (action?.type === 'report-speech') return 'bad';
   if (action?.type === 'solo-cut' && action.result) return 'bad';
   if (action?.type !== 'dual-cut') return action?.type === 'solo-cut' ? 'good' : 'plain';
   return action.result === 'cut' ? 'good' : 'bad';
@@ -194,6 +276,7 @@ export function TableInfo({ view, presence }: { view: TableView; presence: SeatP
         <h2 id="bb-table" className="sr-only">
           {t('table.heading')}
         </h2>
+        <SpeedPanel view={view} presence={presence} />
         <EquipmentRow view={view} presence={presence} />
         <NumberTrack markers={view.markers} validated={view.validated} />
         <p
@@ -204,6 +287,7 @@ export function TableInfo({ view, presence }: { view: TableView; presence: SeatP
           }`}
         >
           {t('last.line', { line: lastActionLine(view, presence, view.lastAction) })}
+          <LastClues action={view.lastAction} />
         </p>
         <TableFacts view={view} />
       </section>

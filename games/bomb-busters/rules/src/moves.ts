@@ -10,22 +10,54 @@ import { checkDualCut, dualCut, type DualCutMove } from './dualCut';
 import { checkUseEquipment, playEquipment, type UseEquipmentMove } from './equipmentUse';
 import { checkPlaceInfo, placeInfo, type PlaceInfoMove } from './info';
 import type { IndicateMove } from './missions/batRadar';
-import { missionCheckMove, missionPlayMove, missionPopup } from './missions/modules';
+import type { CutFourMove } from './missions/cutFour';
+import {
+  missionCheckMove,
+  missionPlayMove,
+  missionPopup,
+  missionWaitsFor,
+} from './missions/modules';
+import type { PutNumberMove } from './missions/guessing';
+import type { PingMove, ReportSpeechMove } from './missions/mute';
+import type { PlaceNegativesMove } from './missions/negativeTokens';
 import type { ChooseRedStandMove, CutRedsMove } from './missions/redAlert';
 import type { SnipMove } from './missions/snip';
 import type { AckPopupMove } from './missions/timer';
+import type { GiveTokenMove } from './missions/tokenGift';
+import type { TakeTokenMove } from './missions/tokenLine';
+import type { CutYellowsMove } from './missions/yellowShot';
+import type { PlaceTokenMove } from './missions/yellowTokens';
 import { checkRevealRed, revealRed, type RevealRedMove } from './revealRed';
 import { checkSoloCut, soloCut, type SoloCutMove } from './soloCut';
-import { afterAction } from './turns';
+import { afterAction, skipIfStuck } from './turns';
 import { fail, type Board, type Check, type GameState, type SeatId } from './types';
 import { checkSwapAnswer, swapWires, type ChooseSwapMove } from './walkieTalkies';
 
 /**
  * The moves a mission module brings (checked and played by its module, `missions/modules.ts`):
  * mission 10's `snip`, mission 18's `indicate`, mission 13's `cut-reds` (the turn's action) and
- * `choose-red-stand` (a setup step, before the blue wires are dealt), mission 19's `ack-popup`.
+ * `choose-red-stand` (a setup step, before the blue wires are dealt), mission 19's `ack-popup`,
+ * mission 22's `place-negatives` (its setup step) and, after the second yellow cut, `give-token`
+ * (mission 27: `take-token`) then `place-token`, mission 23's `cut-four` (the turn's action),
+ * mission 29's `put-number` (the guess, before the active expert plays) and mission 30's
+ * `cut-yellows` (the yellow shot, the turn's action at the last stop), `ping`
+ * (the mute expert's signals) and `report-speech` (the mute expert spoke).
  */
-export type MissionMove = SnipMove | IndicateMove | CutRedsMove | ChooseRedStandMove | AckPopupMove;
+export type MissionMove =
+  | SnipMove
+  | IndicateMove
+  | CutRedsMove
+  | ChooseRedStandMove
+  | AckPopupMove
+  | PlaceNegativesMove
+  | GiveTokenMove
+  | TakeTokenMove
+  | PlaceTokenMove
+  | CutFourMove
+  | PutNumberMove
+  | CutYellowsMove
+  | PingMove
+  | ReportSpeechMove;
 
 /** The move types of `MissionMove`. */
 const MISSION_MOVE_TYPES: readonly string[] = [
@@ -34,11 +66,27 @@ const MISSION_MOVE_TYPES: readonly string[] = [
   'cut-reds',
   'choose-red-stand',
   'ack-popup',
+  'place-negatives',
+  'give-token',
+  'take-token',
+  'place-token',
+  'cut-four',
+  'put-number',
+  'cut-yellows',
+  'ping',
+  'report-speech',
 ] satisfies MissionMove['type'][];
 
 /** Whether `move` is a mission module's move. */
 export const isMissionMove = (move: { type: string }): move is MissionMove =>
   MISSION_MOVE_TYPES.includes(move.type);
+
+/**
+ * Whether `move` only says something to the table (mission 30's `ping` and `report-speech`): allowed
+ * at any time, while an answer is awaited too.
+ */
+export const isSignalMove = (move: { type: string }): move is PingMove | ReportSpeechMove =>
+  move.type === 'ping' || move.type === 'report-speech';
 
 /** The actions of a turn (a mission module may refuse one: `checkAction`). */
 export type ActionMove = DualCutMove | SoloCutMove | RevealRedMove;
@@ -61,17 +109,33 @@ export interface TimeUpMove {
 export interface TimerPopupMove {
   type: 'timer-popup';
 }
+/** Mission 30's next "Stop": made by the platform at its moment. */
+export interface SpeedStopMove {
+  type: 'speed-stop';
+}
+/** Mission 30's "Go" after a stop: wires may be cut again. */
+export interface SpeedGoMove {
+  type: 'speed-go';
+}
+/** Mission 30's reports of the mute expert speaking are open again, after their pause. */
+export interface SpeechReadyMove {
+  type: 'speech-ready';
+}
 
 /**
  * Moves only the platform makes, as `'system'`, when a mission module's `schedule` says so
  * (never in the client's move schema).
  */
-export type BombBustersSystemMove = TimeUpMove | TimerPopupMove;
+export type BombBustersSystemMove =
+  TimeUpMove | TimerPopupMove | SpeedStopMove | SpeedGoMove | SpeechReadyMove;
 
 /** The move types of `BombBustersSystemMove`. */
 const SYSTEM_MOVE_TYPES: readonly string[] = [
   'time-up',
   'timer-popup',
+  'speed-stop',
+  'speed-go',
+  'speech-ready',
 ] satisfies BombBustersSystemMove['type'][];
 
 /** Whether `move` is one only the platform makes for a mission module. */
@@ -83,15 +147,24 @@ export type {
   AnswerMove,
   ChooseCutMove,
   ChooseRedStandMove,
+  CutFourMove,
   CutRedsMove,
+  CutYellowsMove,
   ChooseInfoMove,
   ChooseSwapMove,
   DualCutMove,
+  GiveTokenMove,
   IndicateMove,
+  PingMove,
   PlaceInfoMove,
+  PlaceNegativesMove,
+  PlaceTokenMove,
+  PutNumberMove,
+  ReportSpeechMove,
   RevealRedMove,
   SnipMove,
   SoloCutMove,
+  TakeTokenMove,
   UseEquipmentMove,
 };
 
@@ -103,6 +176,13 @@ export function checkMove(board: Board, seat: SeatId, move: BombBustersMove): Ch
   // included.
   if (move.type === 'ack-popup') return missionCheckMove(board, seat, move);
   if (missionPopup(board)) return fail('popup-open');
+  if (isSignalMove(move)) return missionCheckMove(board, seat, move);
+  // A mission module waits for one seat's answer (mission 22's tokens, mission 29's guess): only
+  // that move.
+  const awaited = missionWaitsFor(board);
+  if (awaited && (seat !== awaited.seat || move.type !== awaited.prompt)) {
+    return fail('answer-first');
+  }
   // A detector or the Walkie-Talkies wait for a teammate's answer: nothing else may happen, no
   // Equipment either (Q12).
   if (board.pending?.kind === 'swap') return checkSwapAnswer(board, seat, move);
@@ -126,9 +206,19 @@ export function checkMove(board: Board, seat: SeatId, move: BombBustersMove): Ch
     case 'indicate':
     case 'cut-reds':
     case 'choose-red-stand':
+    case 'place-negatives':
+    case 'give-token':
+    case 'take-token':
+    case 'place-token':
+    case 'cut-four':
+    case 'put-number':
+    case 'cut-yellows':
       return missionCheckMove(board, seat, move);
   }
 }
+
+/** Whether the action is over: no teammate's answer pending and no module waiting for a seat. */
+const actionDone = (state: GameState): boolean => !state.pending && !missionWaitsFor(state);
 
 /** Plays a move (it must be legal: see `checkMove`) and returns the new state. */
 export function applyMove(game: GameState, seat: SeatId, move: BombBustersMove): GameState {
@@ -140,9 +230,10 @@ export function applyMove(game: GameState, seat: SeatId, move: BombBustersMove):
     return state;
   }
   // A mission move (Snip!, mission 18's indicate) is not an action, unless its module says it
-  // was the turn's action (mission 13's "cut the 3 red wires"): the action then ends as usual.
+  // was the turn's action (missions 13, 23 and 30's special actions) or belongs to it (mission 22's tokens):
+  // the action then ends as usual, once nothing more is awaited.
   if (isMissionMove(move)) {
-    if (missionPlayMove(state, seat, move) && !state.pending) afterAction(state);
+    if (missionPlayMove(state, seat, move) && actionDone(state)) afterAction(state);
     return state;
   }
   // Equipment is not an action: the turn passes only if the card's effect says so.
@@ -150,17 +241,20 @@ export function applyMove(game: GameState, seat: SeatId, move: BombBustersMove):
     playEquipment(state, seat, move);
     return state;
   }
-  // The Walkie-Talkies' answer: the wires change stands, the turn does not pass.
+  // The Walkie-Talkies' answer: the wires change stands, the turn does not pass, unless it
+  // left the active player without an action (mission 26).
   if (move.type === 'choose-swap') {
     swapWires(state, move);
+    skipIfStuck(state);
     return state;
   }
   if (move.type === 'dual-cut') dualCut(state, seat, move);
   else if (move.type === 'solo-cut') soloCut(state, seat, move);
   else if (move.type === 'reveal-red') revealRed(state, seat);
   else answer(state, move);
-  // The action ends (and the turn passes) once the teammate has answered.
-  if (!state.pending) afterAction(state);
+  // The action ends (and the turn passes) once the teammate has answered, and every seat a mission
+  // module waits for.
+  if (actionDone(state)) afterAction(state);
   return state;
 }
 

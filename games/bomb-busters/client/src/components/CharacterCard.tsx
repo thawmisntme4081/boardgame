@@ -62,11 +62,14 @@ export function CharacterCard({
   name,
   captain = false,
   used = false,
+  role,
 }: {
   seat: SeatId;
   name: string;
   captain?: boolean;
   used?: boolean;
+  /** The mission's role for this card's holder, written on the card in place of "Captain". */
+  role?: CharacterRole;
 }) {
   const { t } = useTranslation('bomb-busters');
   if (used) {
@@ -97,7 +100,11 @@ export function CharacterCard({
       <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-1">
         <Avatar seat={seat} name={name} captain={captain} />
         <span className="max-w-full truncate text-xs font-bold text-slate-900">
-          {captain ? t('character.captain') : name}
+          {role === 'careless'
+            ? t('character.role.careless')
+            : captain
+              ? t('character.captain')
+              : name}
         </span>
       </div>
     </div>

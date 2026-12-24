@@ -14,16 +14,23 @@
 // swap each of the two sees the wire received as any own wire, the others see only the places
 // (`equipmentLog`). The mission modules' open data is copied through each module's `view` hook
 // (`missionDataFor`); their hidden data (`missionSecret`: decks and their order, mission 10's
-// deadline) never is: a mission timer shows only its time left at the view's `now`. Which seats
+// deadline) never is: a mission timer shows only its time left at the view's `now`, and mission 29's
+// hands show each player their own Number cards (and the card they put down) only. Which seats
 // are held (a player left mid-mission) is open.
+// A value named with a clue (mission 25) stays in the state only: in the last action, a pending
+// detector (`value` and `ray`) and General Radar's log entry every player, the one who named it
+// included, gets the clue without the number (`withoutClued`); a number said aloud is shown. What the
+// base rules open anyway (the wires a cut turns faceup, a failed cut's Info token) stays open.
 import type { Viewer } from '@platform/engine';
 import type { MissionId } from './missions';
 import { missionDataFor } from './missions/modules';
+import { withoutClued } from './naming';
 import {
   wireId,
   type Board,
   type BombBustersState,
   type GameState,
+  type LastAction,
   type PendingAnswer,
   type PerSeat,
   type SeatId,
@@ -86,21 +93,27 @@ export function gameViewFor(state: GameState, viewer: Viewer, now = 0): TableVie
     inPlay: state.inPlay,
     validated: state.validated,
     dial: state.dial,
-    lastAction: state.lastAction,
+    lastAction: state.lastAction && actionFor(state.lastAction),
     ended: state.ended,
     characters: state.characters,
     pending: state.pending && pendingFor(state.pending, you),
     stabilized: state.stabilized,
     equipment: state.equipment,
     labels: state.labels,
-    equipmentLog: state.equipmentLog,
+    equipmentLog: state.equipmentLog.map((entry) =>
+      entry.card === 'general-radar' ? withoutClued(entry) : entry,
+    ),
     missionData: missionDataFor(state, you, now),
   });
 }
 
+/** The last action as every player sees it: the clue, not the value, where a clue named it. */
+const actionFor = (action: LastAction): LastAction =>
+  action.type === 'dual-cut' || action.type === 'solo-cut' ? withoutClued(action) : action;
+
 /**
  * A pending answer as `you` see it: why there is a choice only for the teammate answering; for a
- * swap, the place of the wire offered, never its value.
+ * swap, the place of the wire offered, never its value; a value named with a clue is left out.
  */
 function pendingFor(pending: StatePendingAnswer, you: SeatId | null): PendingAnswer {
   if (pending.kind === 'swap') {
@@ -112,7 +125,7 @@ function pendingFor(pending: StatePendingAnswer, you: SeatId | null): PendingAns
       ...(you === pending.seat && { prompt: pending.prompt }),
     };
   }
-  return {
+  return withoutClued<PendingAnswer & { kind: 'detector' }>({
     kind: 'detector',
     seat: pending.seat,
     by: pending.by,
@@ -120,8 +133,11 @@ function pendingFor(pending: StatePendingAnswer, you: SeatId | null): PendingAns
     wires: pending.wires,
     value: pending.value,
     ...(pending.ray !== undefined && { ray: pending.ray }),
+    ...(pending.clue !== undefined && { clue: pending.clue }),
+    ...(pending.rayClue !== undefined && { rayClue: pending.rayClue }),
+    ...(pending.aloud && { aloud: pending.aloud }),
     ...(you === pending.seat && { prompt: pending.prompt }),
-  };
+  });
 }
 
 /** What `viewer` sees of the table at `now`, before or during the mission. */

@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { cardUsable, isDualCutCard, newFlow } from '../lib/equipment';
 import { useFeedbackOf } from '../lib/feedback';
 import { detectorOf } from '../lib/picks';
-import { seatName } from '../lib/text';
+import { namedLabel, seatName } from '../lib/text';
 import { radarAnswers, useBombBusters } from '../store';
 
 /** The board's Equipment spaces. */
@@ -241,7 +241,11 @@ function Card({
         data-testid={`use-${card.id}`}
         aria-pressed={selected}
         aria-label={t('equipment.readyLabel', { card: name, moment: momentText, text })}
-        title={text}
+        title={
+          !usable && view.you && view.characters[view.you]?.role === 'careless'
+            ? t('character.carelessNoEquipment')
+            : text
+        }
         disabled={!usable}
         onClick={pick}
         className={`relative flex h-20 w-full min-w-0 items-center gap-2.5 rounded-lg border-2 bg-bb-good-fill px-2.5 text-left text-bb-good disabled:cursor-default ${
@@ -273,11 +277,15 @@ function RadarResult({ view, presence }: { view: TableView; presence: SeatPresen
   const { t } = useTranslation('bomb-busters');
   const entry = [...view.equipmentLog].reverse().find((e) => e.card === 'general-radar');
   if (entry?.card !== 'general-radar') return null;
+  if (entry.aloud === 'skull') return null;
   const { yes, no } = radarAnswers(view, presence, entry.answers);
   const none = t('equipment.radarNobody');
-  const line = `${t('equipment.radarTitle', { value: entry.value })} - ${t('equipment.radarYes', {
-    list: yes.join(', ') || none,
-  })}. ${t('equipment.radarNo', { list: no.join(', ') || none })}.`;
+  const line = `${t('equipment.radarTitle', { value: namedLabel(entry.value, entry.clue) })} - ${t(
+    'equipment.radarYes',
+    {
+      list: yes.join(', ') || none,
+    },
+  )}. ${t('equipment.radarNo', { list: no.join(', ') || none })}.`;
   return (
     <p
       data-testid="radar-result"
@@ -302,7 +310,8 @@ export function EquipmentRow({
   const { t } = useTranslation('bomb-busters');
   const cards = view.equipment;
   // Mission 15's facedown cards lie left of the faceup ones (their identity is never in a view).
-  const facedown = view.missionData['facedown-equipment']?.facedown ?? 0;
+  const facedown =
+    view.missionData['facedown-equipment']?.facedown ?? view.missionData['cut-four']?.deck ?? 0;
   const total = cards.length + facedown;
   const empty = Math.max(EQUIPMENT_SPACES - total, 0);
   // Up to 7 cards (5 players + False Bottom's 2): the row grows past its 5 spaces.

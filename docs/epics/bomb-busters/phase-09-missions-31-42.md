@@ -8,4 +8,5 @@ From mission 31 on, new character cards exist (settled 2026-12-21, phase 04 Q4: 
 
 ## Open questions
 
-- **Contents of the box (needed from the box).** Each mission's setup and special rules, new pieces, and any rule for the rulebook's frames (A), (B), (C) (Q19 in phase 08).
+- **Contents of the box (needed from the box).** Each mission's setup and special rules, new pieces, and any rule for the rulebook's frames (B) and (C) (Q19).
+- **Q19, frames (B) and (C) of the rulebook (moved here from phase 08, 2026-12-24).** Pages 2 and 4 hold three empty frames, "A new rule will soon appear here...". Frame (A) is the 13th Equipment card (phase 07); the user gives (B) and (C) with the box that brings them (this one, or a later one: move the question again if so).

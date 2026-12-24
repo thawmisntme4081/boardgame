@@ -60,7 +60,11 @@ export function changeOf(before: BombBustersView, view: BombBustersView): Change
   // identical last action. Under the Stabilizer the needle stays: a last action that changed
   // tells it then. A detector's failure marks the wire given the token.
   const fresh = JSON.stringify(action) !== JSON.stringify(before.lastAction);
+  // Mission 30: a stop may move the needle too, long after a failed Dual Cut.
+  const stopped =
+    (view.missionData.speed?.stops.length ?? 0) > (before.missionData.speed?.stops.length ?? 0);
   const failed =
+    !stopped &&
     action?.type === 'dual-cut' &&
     action.result !== 'cut' &&
     (dial || ended || (!!action.stabilized && fresh))

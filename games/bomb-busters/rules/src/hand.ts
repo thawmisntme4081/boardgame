@@ -2,16 +2,23 @@
 // actions share. The reads use only what a player's view holds too: the player's own faces, the
 // cut wires (faceup) and the public setup counts, so the checks give the same answer on the state
 // and on a view.
-import { missionActsAsRed, missionFakeInfo } from './missions/modules';
+import {
+  missionActsAsRed,
+  missionFakeInfo,
+  missionIgnoresEquipment,
+  missionTokenOf,
+} from './missions/modules';
 import { BLUE_COPIES, tileOf, type NamedValue, type PlayValue } from './wires';
 import {
   fail,
   ok,
+  slotAt,
   wiresOf,
   type Board,
   type Check,
   type EndReason,
   type GameState,
+  type InfoValue,
   type PerSeat,
   type SeatId,
   type Slot,
@@ -49,6 +56,28 @@ export const infoIsFake = (board: Board, seat: SeatId): boolean => missionFakeIn
  */
 export const valueAsPlayed = (board: Board, slot: Slot): PlayValue | null =>
   actsAsRed(board, slot) ? 'red' : valueOf(slot);
+
+/**
+ * What a true Info token shows on `wire` (on the state, or on the view of the wire's owner): its
+ * value, unless a mission replaces the tokens (`tokenOf`: missions 21 and 24). `null` when no token
+ * may go there: a wire that acts as red, a hidden face, or the mission's own reason.
+ */
+export function infoTokenOf(board: Board, wire: WireId): InfoValue | null {
+  const found = slotAt(board, wire);
+  if (!found) return null;
+  const value = valueAsPlayed(board, found.slot);
+  if (value === null || value === 'red') return null;
+  const token = missionTokenOf(board, wire);
+  return token === undefined ? value : token;
+}
+
+/**
+ * Whether no Equipment card, personal ones included, can use `wire` on `board` (a state or a view;
+ * mission 20's X wires, Q73): the cards that point at, count or mark wires all ask it here. The
+ * plain actions do not.
+ */
+export const ignoresEquipment = (board: Board, wire: WireId): boolean =>
+  missionIgnoresEquipment(board, wire);
 
 /** The wires still in `seat`'s hand, both stands, left to right. */
 export function handOf<S extends Slot>(
@@ -109,6 +138,20 @@ export function checkActionTurn(board: Board, seat: SeatId): Check {
   // Nobody is active until someone claims the turn (mission 10's Snip!).
   if (board.turn === null) return fail('no-active-player');
   if (board.turn !== seat) return fail('not-your-turn');
+  return ok;
+}
+
+/**
+ * Whether `wires` are different uncut wires, on any stands (a special action naming a set of wires:
+ * missions 13, 23 and 30). Reads only their places, never their faces.
+ */
+export function checkUncutWires(board: Board, wires: readonly WireId[]): Check {
+  if (new Set(wires).size !== wires.length) return fail('same-wire');
+  for (const id of wires) {
+    const found = slotAt(board, id);
+    if (!found) return fail('no-such-wire');
+    if (found.slot.status !== 'uncut') return fail('already-cut');
+  }
   return ok;
 }
 

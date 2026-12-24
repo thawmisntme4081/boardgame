@@ -2,21 +2,28 @@
 // picks are allowed now. Every answer comes from the shared `canActInView`, run on the view.
 import {
   BLUE_VALUES,
+  CUT_FOUR_WIRES,
   CUT_REDS_WIRES,
   canActInView,
   handOf,
   heldOf,
+  ignoresEquipment,
   infoChoices,
   namedValuesIn,
   parseWireId,
   slotAt,
+  speedValues,
   valueOf,
   wiresOf,
+  yellowShotDue,
+  yellowsLeft,
   type DetectorKind,
   type AnswerMove,
   type DualCutMove,
   type PendingDetector,
+  type CutFourMove,
   type CutRedsMove,
+  type CutYellowsMove,
   type NamedValue,
   type PlaceInfoMove,
   type SeatId,
@@ -29,7 +36,8 @@ import {
  * (`detector`: `double`, `triple` or `super`), `second` and `third` are the other wires pointed at,
  * on the same teammate's stand (the Super Detector needs only `target`, any wire of the stand);
  * with the X or Y Ray on (`ray`), `rayValue` and `rayOwn` are the second value and the player's
- * own wire of it; `swap` is the wire given back to a Walkie-Talkies offer.
+ * own wire of it; `clue` and `rayClue` are the clue cards the values are named with (mission 25),
+ * none for a number said aloud; `swap` is the wire given back to a Walkie-Talkies offer.
  */
 export type Choices = Record<string, string>;
 
@@ -53,6 +61,9 @@ export const pointedOf = (choices: Choices): string[] =>
   [choices.target, choices.second, choices.third]
     .filter((wire): wire is string => !!wire)
     .slice(0, wiresFor(detectorOf(choices)));
+
+/** The wires with an X token in front of them (mission 20; none elsewhere). */
+export const xWiresOf = (view: TableView): WireId[] => view.missionData['x-wires']?.wires ?? [];
 
 /** The Triple and Super Detectors may not name yellow. */
 const noYellow = (detector: DetectorKind | null): boolean =>
@@ -100,15 +111,23 @@ function pointing(
 /** The X or Y Ray's part of the picks, once both its value and own wire are picked. */
 function rayOf(choices: Choices): DualCutMove['ray'] | null {
   const value = parseValue(choices.rayValue);
-  return value !== null && choices.rayOwn ? { value, own: choices.rayOwn as WireId } : null;
+  return value !== null && choices.rayOwn
+    ? {
+        value,
+        own: choices.rayOwn as WireId,
+        ...(choices.rayClue && { clue: choices.rayClue }),
+      }
+    : null;
 }
 
 /** The Dual Cut the picks describe, once all are made (the detector's wires, the ray's value). */
 export function dualCutOf(choices: Choices): DualCutMove | null {
   const value = parseValue(choices.value);
   if (!choices.target || value === null || !choices.own) return null;
-  const move = pointing(detectorOf(choices), pointedOf(choices), value, choices.own);
-  if (!move) return null;
+  const plain = pointing(detectorOf(choices), pointedOf(choices), value, choices.own);
+  if (!plain) return null;
+  // Mission 25: a value named with a clue card is silent; without one it is said aloud.
+  const move = choices.clue ? { ...plain, clue: choices.clue } : plain;
   if (!choices.ray) return move;
   const ray = rayOf(choices);
   return ray ? { ...move, ray } : null;
@@ -116,7 +135,10 @@ export function dualCutOf(choices: Choices): DualCutMove | null {
 
 /** Whether the player's Double Detector is still unused (its toggle may be turned on). */
 export const detectorReady = (view: TableView, you: SeatId): boolean =>
-  view.phase === 'playing' && view.characters[you]?.used === false && !view.pending;
+  view.phase === 'playing' &&
+  view.characters[you]?.used === false &&
+  view.characters[you]?.equipment === 'double-detector' &&
+  !view.pending;
 
 /**
  * Whether naming `value` could make a Dual Cut (at the wires pointed at, if they are all
@@ -138,7 +160,9 @@ export function canName(
     const ray = choices.ray ? rayOf(choices) : null;
     return canActInView(view, you, ray ? { ...full, ray } : full);
   }
-  const targets = choices.target ? [choices.target] : teammateWires(view, you);
+  const targets = (choices.target ? [choices.target] : teammateWires(view, you)).filter(
+    (target) => !(detector && ignoresEquipment(view, target as WireId)),
+  );
   return targets.some((target) => canActInView(view, you, dualCut(target, value, own)));
 }
 
@@ -153,7 +177,11 @@ export function canNameRay(
   const own = firstOwnOf(view, you, value);
   if (!own || parseValue(choices.value) === value) return false;
   if (noYellow(detectorOf(choices)) && value === 'yellow') return false;
-  const cut = dualCutOf({ ...choices, rayValue: String(value), rayOwn: own });
+  // Mission 30's three Number cards: both values must be theirs.
+  if (speedValues(view)?.includes(value as number) === false) return false;
+  const others = { ...choices };
+  delete others.rayClue;
+  const cut = dualCutOf({ ...others, rayValue: String(value), rayOwn: own });
   return cut ? canActInView(view, you, cut) : true;
 }
 
@@ -167,6 +195,9 @@ export function canPoint(view: TableView, you: SeatId, target: string, choices: 
   const need = wiresFor(detector);
   const pointed = pointedOf(choices);
   if (pointed.includes(target)) return true;
+  // An X wire ignores Equipment: the detectors and the Ray may not point at it, while a plain
+  // Dual Cut may.
+  if ((detector || choices.ray) && ignoresEquipment(view, target as WireId)) return false;
   if (need > 1 && pointed.length >= need) return false;
   if (need > 1 && pointed.length > 0) {
     if (parseWireId(pointed[0]!)?.seat !== parseWireId(target)?.seat) return false;
@@ -255,8 +286,32 @@ export function canPlaceInfoOn(view: TableView, you: SeatId, wire: string, fake:
     : infoMoveOf(view, you, wire) !== null;
 }
 
-/** Whether the special action "Cut the 3 red wires" (mission 13) is being picked (`cutReds`). */
-export const cutRedsOn = (choices: Choices): boolean => choices.cutReds === '1';
+/** Whether mission 23's special action "Cut the 4 wires" is being picked (`cutFour`). */
+export const cutFourOn = (choices: Choices): boolean => choices.cutFour === '1';
+
+/**
+ * Whether a special action that taps wires on any stand is being picked: "Cut the 3 red wires"
+ * (mission 13, `cutReds`) or "Cut the 4 wires" (mission 23, `cutFour`); the picks are `reds`.
+ */
+export const cutRedsOn = (choices: Choices): boolean =>
+  choices.cutReds === '1' || cutFourOn(choices);
+
+/**
+ * Whether the player owes mission 30's yellow shot: taps on any stand pick its wires (`reds`), with
+ * nothing to switch on, since nothing else may be done.
+ */
+export const yellowShotOn = (view: TableView, you: SeatId | null): boolean =>
+  view.phase === 'playing' && you !== null && view.turn === you && yellowShotDue(view);
+
+/**
+ * Whether a tap on a teammate's tile is the mute expert's signal (mission 30): always out of turn;
+ * on their own turn, where it also aims the Dual Cut, once "Point at a tile" is on (`signal`).
+ */
+export const pingOn = (view: TableView, you: SeatId | null, choices: Choices): boolean =>
+  view.phase === 'playing' &&
+  you !== null &&
+  view.missionData.speed?.mute === you &&
+  (view.turn !== you || choices.signal === '1');
 
 /** The wires picked for the special action, in the order picked. */
 export const redsOf = (choices: Choices): string[] =>
@@ -271,15 +326,44 @@ export function toggleRed(choices: Choices, wire: string): string | null {
 
 /** Whether an uncut wire (on any stand) may be picked now for the special action. */
 export function canPickRed(view: TableView, wire: string, choices: Choices): boolean {
-  if (!cutRedsOn(choices) || slotAt(view, wire)?.slot.status !== 'uncut') return false;
-  return redsOf(choices).includes(wire) || redsOf(choices).length < CUT_REDS_WIRES;
+  const shot = yellowShotDue(view);
+  if (!(shot || cutRedsOn(choices)) || slotAt(view, wire)?.slot.status !== 'uncut') return false;
+  const count = shot ? yellowsLeft(view) : cutFourOn(choices) ? CUT_FOUR_WIRES : CUT_REDS_WIRES;
+  return redsOf(choices).includes(wire) || redsOf(choices).length < count;
 }
 
 /** The special action the picks describe, once 3 wires are picked. */
 export const cutRedsOf = (choices: Choices): CutRedsMove | null => {
   const wires = redsOf(choices);
-  return wires.length === CUT_REDS_WIRES ? { type: 'cut-reds', wires: wires as WireId[] } : null;
+  return !cutFourOn(choices) && wires.length === CUT_REDS_WIRES
+    ? { type: 'cut-reds', wires: wires as WireId[] }
+    : null;
 };
+
+/** Mission 23's special action the picks describe, once 4 wires are picked. */
+export const cutFourOf = (choices: Choices): CutFourMove | null => {
+  const wires = redsOf(choices);
+  return cutFourOn(choices) && wires.length === CUT_FOUR_WIRES
+    ? { type: 'cut-four', wires: wires as WireId[] }
+    : null;
+};
+
+/** Mission 30's yellow shot, once as many wires are picked as there are yellow wires left. */
+export const cutYellowsOf = (view: TableView, choices: Choices): CutYellowsMove | null => {
+  const wires = redsOf(choices);
+  return yellowShotDue(view) && wires.length === yellowsLeft(view)
+    ? { type: 'cut-yellows', wires: wires as WireId[] }
+    : null;
+};
+
+/** Whether "Cut the 4 wires" is possible at all now (asked of the rules with any 4 wires). */
+export function canStartCutFour(view: TableView, you: SeatId): boolean {
+  const wires = view.seats.flatMap((seat) => handOf(view, seat).map(({ id }) => id));
+  return (
+    wires.length >= CUT_FOUR_WIRES &&
+    canActInView(view, you, { type: 'cut-four', wires: wires.slice(0, CUT_FOUR_WIRES) })
+  );
+}
 
 /** Whether the special action is possible at all now (asked of the rules with any 3 wires). */
 export function canStartCutReds(view: TableView, you: SeatId): boolean {
@@ -308,4 +392,63 @@ export function answerMovesFor(
     ? values.map((value) => ({ type: 'choose-info', wire, value }))
     : [{ type: prompt, wire }];
   return moves.filter((move) => canActInView(view, you, move));
+}
+
+/** Mission 22's picks of setup tokens (`negatives`, the values in the order picked). */
+export const negativesOf = (choices: Choices): NamedValue[] =>
+  choices.negatives
+    ? choices.negatives
+        .split(',')
+        .filter(Boolean)
+        .map((value) => parseValue(value)!)
+    : [];
+
+/** The `negatives` pick after a click on `value`: added (up to `count`), or taken back. */
+export function toggleNegative(choices: Choices, value: NamedValue, count: number): string | null {
+  const picked = negativesOf(choices);
+  const next = picked.includes(value)
+    ? picked.filter((v) => v !== value)
+    : picked.length < count
+      ? [...picked, value]
+      : picked;
+  return next.length > 0 ? next.join(',') : null;
+}
+
+/** The setup move the picks describe, once all the tokens are picked. */
+export const placeNegativesOf = (
+  choices: Choices,
+  count: number,
+): { type: 'place-negatives'; values: NamedValue[] } | null => {
+  const values = negativesOf(choices);
+  return count > 0 && values.length === count ? { type: 'place-negatives', values } : null;
+};
+
+/** The token round of mission 22 (`gift`) or 27 (`line`) while it runs, and who is awaited. */
+export interface TokenRound {
+  kind: 'gift' | 'line';
+  /** The seat that must answer, and how: choose a token to give or take, or place one. */
+  seat: SeatId;
+  step: 'choose' | 'place';
+  /** The token to place, during the `place` step. */
+  value: NamedValue | null;
+  /** Who chose the token to place (mission 22: the player on the receiver's right). */
+  by: SeatId | null;
+  /** Mission 27's line, faceup (empty in mission 22). */
+  line: NamedValue[];
+}
+
+/** The round of tokens running now, or `null` (public data: it reads the same for every seat). */
+export function tokenRoundOf(view: TableView): TokenRound | null {
+  const gift = view.missionData['token-gift'];
+  const line = view.missionData['token-line'];
+  const kind = gift ? 'gift' : line ? 'line' : null;
+  const data = gift ?? line;
+  if (!kind || !data?.started) return null;
+  const faceup = line?.line ?? [];
+  if (data.placing) {
+    const { seat, by, value } = data.placing;
+    return { kind, seat, step: 'place', value, by, line: faceup };
+  }
+  const next = data.choosing[0];
+  return next ? { kind, seat: next, step: 'choose', value: null, by: null, line: faceup } : null;
 }

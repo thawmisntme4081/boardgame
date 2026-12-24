@@ -6,4 +6,4 @@ Needs [Bomb Busters 06](phase-06-setup-missions-and-history.md) and the mission 
 
 ## Open questions
 
-- **Contents of the box (needed from the box).** Each mission's setup and special rules, new pieces, and any rule for the rulebook's frames (A), (B), (C) (Q19 in phase 08).
+- **Contents of the box (needed from the box).** Each mission's setup and special rules, new pieces, and any rule for the rulebook's frames (A), (B), (C) (Q19 in phase 09).

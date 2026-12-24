@@ -21,6 +21,7 @@ import {
   missionMoves,
   missionRebase,
   missionSchedule,
+  missionWaitsFor,
 } from './missions/modules';
 import {
   applyMove,
@@ -44,6 +45,11 @@ import { viewFor, type BombBustersView } from './views';
 const wire = z.string().regex(/^p[1-5]:[1-9]:[1-9][0-9]?$/);
 /** A value as a player may name it; "red" passes the shape and is refused by the rules. */
 const value = z.union([z.number().int().min(1).max(12), z.enum(['yellow', 'red'])]);
+/** The clue a value is named with (mission 25), by its id. */
+const clue = z
+  .string()
+  .regex(/^c[0-9]{2,3}$/)
+  .optional();
 
 /**
  * Each Equipment card's choices (`params`, see `EquipmentParams` in `equipmentUse.ts`); the Dual
@@ -59,7 +65,7 @@ const equipmentParams: Record<EquipmentId, z.ZodObject> = {
   'super-detector': z.object({}),
   rewinder: z.object({}),
   'emergency-batteries': z.object({ characters: z.array(seatId).min(1).max(2) }),
-  'general-radar': z.object({ value: z.number().int().min(1).max(12) }),
+  'general-radar': z.object({ value: z.number().int().min(1).max(12), clue }),
   stabilizer: z.object({}),
   'x-or-y-ray': z.object({}),
   'coffee-mug': z.object({ next: seatId }),
@@ -108,6 +114,7 @@ export const bombBustersMoveSchema = z.discriminatedUnion('type', [
       type: z.literal('dual-cut'),
       target: wire,
       value,
+      clue,
       own: wire,
       // A detector and its other wires: the Double Detector `second`, the Triple Detector
       // `second` and `third`, the Super Detector none (it points at `target`'s whole stand).
@@ -115,13 +122,13 @@ export const bombBustersMoveSchema = z.discriminatedUnion('type', [
       second: wire.optional(),
       third: wire.optional(),
       // The X or Y Ray: the second value named and the player's own wire of it.
-      ray: z.object({ value, own: wire }).optional(),
+      ray: z.object({ value, own: wire, clue }).optional(),
     })
     .refine((move) => {
       const wires = { double: 1, triple: 2, super: 0 }[move.detector ?? 'super'];
       return (move.second !== undefined) === wires > 0 && (move.third !== undefined) === wires > 1;
     }),
-  z.object({ type: z.literal('solo-cut'), value }),
+  z.object({ type: z.literal('solo-cut'), value, clue }),
   z.object({ type: z.literal('reveal-red') }),
   // Mission 10: claim the next turn while nobody is active.
   z.object({ type: z.literal('snip') }),
@@ -133,6 +140,36 @@ export const bombBustersMoveSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('choose-red-stand'), stand: z.number().int().min(1).max(2) }),
   // Mission 19: OK on the open popup, from every seat.
   z.object({ type: z.literal('ack-popup') }),
+  // Mission 22's setup: 1 or 2 values the expert does not hold, a token beside each stand.
+  z.object({ type: z.literal('place-negatives'), values: z.array(value).min(1).max(2) }),
+  // Mission 22, after the second yellow cut: a token for the player on the left.
+  z.object({ type: z.literal('give-token'), value }),
+  // Mission 27, after the second yellow cut: a token of the line drawn.
+  z.object({ type: z.literal('take-token'), value }),
+  // The token received or taken goes in front of a wire, or beside a stand when no wire fits.
+  z
+    .object({
+      type: z.literal('place-token'),
+      wire: wire.optional(),
+      stand: z.number().int().min(1).max(2).optional(),
+    })
+    .refine((move) => (move.wire === undefined) !== (move.stand === undefined)),
+  // Mission 23: the 4 wires of the Number card's value, any stands (a repeated wire is refused).
+  z.object({ type: z.literal('cut-four'), wires: z.array(wire).length(4) }),
+  // Mission 30: every yellow wire still uncut, any stands (a repeated wire is refused).
+  z.object({ type: z.literal('cut-yellows'), wires: z.array(wire).min(1).max(4) }),
+  // Mission 30, the mute expert's signal: a teammate's wire, or a thumb.
+  z
+    .object({
+      type: z.literal('ping'),
+      wire: wire.optional(),
+      sign: z.enum(['up', 'down']).optional(),
+    })
+    .refine((move) => (move.wire === undefined) !== (move.sign === undefined)),
+  // Mission 30, from any other seat: the mute expert spoke.
+  z.object({ type: z.literal('report-speech') }),
+  // Mission 29: the guess, one of the player's own Number cards put facedown.
+  z.object({ type: z.literal('put-number'), card: z.number().int().min(1).max(12) }),
   // The teammate's answer to a detector.
   z.object({ type: z.literal('choose-cut'), wire }),
   // `value`: the token's value when the owner chooses it (mission 17's Rhett after the X or Y Ray).
@@ -169,7 +206,8 @@ const fail = (reason: string): Result => ({ ok: false, reason });
 const isSeat = (value: string): value is SeatId => SEATS.includes(value as SeatId);
 
 function check(state: BombBustersState, move: AnyMove, { by, at }: MoveContext): Result {
-  // A mission module's scheduled move (the timer's `time-up` and `timer-popup`): only the platform
+  // A mission module's scheduled move (the timer's `time-up` and `timer-popup`, mission 30's
+  // `speed-stop`, `speed-go` and `speech-ready`): only the platform
   // makes it, when its module says it is due.
   if (isSystemMove(move)) {
     if (by !== 'system' || state.phase === 'waiting') return fail('not-allowed');
@@ -193,14 +231,18 @@ function check(state: BombBustersState, move: AnyMove, { by, at }: MoveContext):
  * cut); while a detector or the Walkie-Talkies wait for a teammate's answer, only that teammate
  * (`choose-cut`, `choose-info` or `choose-swap`; the teammate may be the turn's seat for the
  * Walkie-Talkies). While a popup is open, before any of these, every seat that has not pressed OK,
- * a held one included (`ack-popup`, mission 19).
+ * a held one included (`ack-popup`, mission 19); then, while a mission module waits for a seat
+ * (`waitsFor`), only that seat, the prompt being the move awaited (`give-token` or `take-token`, then
+ * `place-token`: missions 22 and 27; `put-number`, the guess before the turn's action: mission 29; `cut-yellows`: mission 30).
  * While nobody is active, every seat that may make a mission move: claim the turn (mission 10's
  * Snip!), or choose the stand of their red wire before the deal (mission 13, Q63). Equipment is optional and may come from any seat, so `validate` allows it and nobody is
- * listed for it (as Pandemic's event cards).
+ * listed for it (as Pandemic's event cards); nor for mission 30's `ping` and `report-speech`.
  */
 function actors(state: BombBustersState): Actor[] {
   const popup = state.phase === 'waiting' ? null : missionPopup(state);
   if (popup) return popup.map((seat) => ({ seat, kind: 'prompt', prompt: 'ack-popup' }));
+  const awaited = state.phase === 'waiting' ? null : missionWaitsFor(state);
+  if (awaited) return [{ seat: awaited.seat, kind: 'prompt', prompt: awaited.prompt }];
   if (state.phase === 'playing' && state.pending) {
     return [{ seat: state.pending.seat, kind: 'prompt', prompt: state.pending.prompt }];
   }
@@ -347,7 +389,7 @@ export const bombBusters: GameDefinition<
   },
   view: (state, viewer: Viewer, now) => viewFor(state, viewer, now),
   // The mission modules' timers (`time-up` at the stored deadline, mission 19's `timer-popup` before
-  // it; none for a mission without modules).
+  // it, mission 30's next `speed-stop` or `speed-go`, and its `speech-ready`; none for a mission without modules).
   schedule: (state) => (state.phase === 'waiting' ? [] : missionSchedule(state)),
   // True once the wires are dealt.
   started: (state) => state.phase !== 'waiting',

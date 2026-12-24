@@ -10,7 +10,9 @@ import {
   infoIsFake,
   parseWireId,
   redValueOf,
+  speedValues,
   valueOf,
+  wiresForToken,
   type SeatId,
   type TableView,
   type WireId,
@@ -25,14 +27,19 @@ import {
   canPickRed,
   canPlaceInfoOn,
   canPoint,
+  xWiresOf,
   cutRedsOn,
   detectorOf,
   ownPick,
+  pingOn,
   pointAt,
   pointedOf,
   redsOf,
   toggleRed,
+  tokenRoundOf,
+  yellowShotOn,
 } from '../lib/picks';
+import { BESIDE_WIDTH, besideStand, hasBesideTokens } from '../lib/beside';
 import { noWiresLeft } from '../lib/wires';
 import { t as tr } from '../i18n';
 import { faceLabel, seatName, wireLabel } from '../lib/text';
@@ -50,6 +57,7 @@ import {
 import { useBombBusters } from '../store';
 import { DetectorMark, PlayerBadge } from './CharacterCard';
 import { Stand, type StandLabel } from './Stand';
+import { StandTokens } from './StandTokens';
 
 /** Tile widths: the smallest a stand shrinks to, the widest with one or two own stands. */
 const OWN_TILE = { min: 28, one: TILE_WIDTH.own, two: 56 } as const;
@@ -186,10 +194,16 @@ export function OwnStands({
   const setFlow = useBombBusters((s) => s.setFlow);
   const send = useBombBusters((s) => s.send);
   const busy = useBombBusters((s) => s.busy);
+  const signaled = useBombBusters((s) => s.signal?.wire);
   const [ref, size] = useSize<HTMLDivElement>();
   const stands = view.stands[you] ?? [];
   const wires = stands.flat();
-  const { tile, side } = ownLayout(stands, size.width, size.height);
+  const reserve = hasBesideTokens(view) ? BESIDE_WIDTH : 0;
+  const { tile, side } = ownLayout(
+    stands,
+    size.width - reserve * (stands.length > 1 ? 2 : 1),
+    size.height,
+  );
   const mine = view.turn === you && view.phase !== 'over';
   const pending = view.pending;
   // A teammate's detector points at the player's wires: they answer.
@@ -205,12 +219,25 @@ export function OwnStands({
   // The player's own Walkie-Talkies offer: the wire put in front of the teammate.
   const offered = pending?.kind === 'swap' && pending.by === you ? pending.give : null;
   const flowWires = flow && picksWires(flow.card) ? flow : null;
-  const reds = cutRedsOn(choices);
+  // A special action that taps wires on any stand; mission 30's yellow shot needs no button.
+  const reds = cutRedsOn(choices) || yellowShotOn(view, you);
+  // Missions 22 and 27: the token the player must place now goes on one of the wires that fit.
+  const round = tokenRoundOf(view);
+  const placing = round?.step === 'place' && round.seat === you ? round.value : null;
+  const fitting: string[] = placing !== null ? wiresForToken(view, you, placing) : [];
   const fakeInfo = infoIsFake(view, you);
+  // Mission 30's three Number cards: the player's wires of their values stand out.
+  const only = view.phase === 'playing' && !reds ? speedValues(view) : null;
+  const allowed = (wire: WireView) =>
+    wire.status === 'uncut' && !!only?.includes(valueOf(wire) as number);
   // Mission 13's drawn token: its wires stand out while the player places it.
   const drawn = view.missionData['red-alert']?.tokens[you];
 
   const pick = (wire: WireView) => {
+    if (placing !== null) {
+      if (!busy) void send({ type: 'place-token', wire: wire.id });
+      return;
+    }
     if (answering) {
       const moves = answerMoves(wire.id);
       const [only] = moves;
@@ -244,6 +271,7 @@ export function OwnStands({
     }
   };
   const enabled = (wire: WireView) => {
+    if (placing !== null) return !busy && fitting.includes(wire.id);
     if (reds) return mine && canPickRed(view, wire.id, choices);
     if (answering) return !busy && answerMoves(wire.id).length > 0;
     if (pending)
@@ -315,17 +343,24 @@ export function OwnStands({
                 own
                 reserveFront
                 redValue={redValueOf(view)}
+                xWires={xWiresOf(view)}
                 width={tile}
                 ringOf={(wire) =>
-                  answering && choices.answer === wire.id
-                    ? 'chosen'
-                    : asked.includes(wire.id) || offered === wire.id
+                  signaled === wire.id
+                    ? 'pinged'
+                    : fitting.includes(wire.id)
                       ? 'pointed'
-                      : chosen.has(wire.id)
+                      : answering && choices.answer === wire.id
                         ? 'chosen'
-                        : view.phase === 'info' && mine && drawn && enabled(wire)
+                        : asked.includes(wire.id) || offered === wire.id
                           ? 'pointed'
-                          : null
+                          : chosen.has(wire.id)
+                            ? 'chosen'
+                            : view.phase === 'info' && mine && drawn && enabled(wire)
+                              ? 'pointed'
+                              : allowed(wire)
+                                ? 'allowed'
+                                : null
                 }
                 isEnabled={enabled}
                 onPick={pick}
@@ -337,6 +372,7 @@ export function OwnStands({
                   })
                 }
               />
+              <StandTokens tokens={besideStand(view, you, s + 1)} />
             </div>
           ))}
         </div>
@@ -362,8 +398,15 @@ function TeammateStands({
   const choices = useBombBusters((s) => s.choices);
   const choose = useBombBusters((s) => s.choose);
   const flow = useBombBusters((s) => s.flow);
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const send = useBombBusters((s) => s.send);
+  const busy = useBombBusters((s) => s.busy);
+  const signaled = useBombBusters((s) => s.signal?.wire);
+  const [ref, measured] = useWidth<HTMLDivElement>();
   const { you } = view;
+  const reserve = hasBesideTokens(view) ? BESIDE_WIDTH : 0;
+  const width = measured - reserve * Math.max(1, view.stands[seat]?.length ?? 1);
+  const round = tokenRoundOf(view);
+  const awaited = round?.seat === seat ? round : null;
   const stands = view.stands[seat] ?? [];
   const wires = stands.flat();
   const longest = Math.max(1, ...stands.map((stand) => stand.length));
@@ -393,7 +436,10 @@ function TeammateStands({
   const offline = seatInfo(presence, seat)?.online === false;
   const placing = view.turn === seat && view.phase === 'info';
   const playing = view.turn === seat && view.phase === 'playing';
-  const reds = cutRedsOn(choices);
+  // A special action that taps wires on any stand; mission 30's yellow shot needs no button.
+  const reds = cutRedsOn(choices) || yellowShotOn(view, you);
+  // Mission 30's mute expert: a tap on a teammate's tile is a signal, not a pick.
+  const pinging = pingOn(view, you, choices);
   const redPicks = new Set(reds ? redsOf(choices) : []);
   const aside = view.missionData['red-alert']?.tokens[seat];
 
@@ -442,6 +488,10 @@ function TeammateStands({
                 ? t('mates.pointedAtStand', { stand: pointed.stand, position: pointed.position })
                 : t('mates.pointedAt', { position: pointed.position })}
             </Pill>
+          ) : awaited ? (
+            <Pill tone="pointed">
+              {t(awaited.step === 'place' ? 'mates.tokenPlacing' : 'mates.tokenChoosing')}
+            </Pill>
           ) : placing ? (
             <Pill tone="turn">{t('mates.placing')}</Pill>
           ) : playing ? (
@@ -461,28 +511,37 @@ function TeammateStands({
             <Stand
               wires={stand}
               labels={labelsOn(view, presence, seat, s)}
+              xWires={xWiresOf(view)}
               reserveFront
               width={tile}
               ringOf={(wire) =>
-                redPicks.has(wire.id) ||
-                asked.includes(wire.id) ||
-                offered === wire.id ||
-                picked.has(wire.id) ||
-                (!!whole && wire.status === 'uncut' && wire.id.startsWith(whole))
-                  ? 'pointed'
-                  : null
+                signaled === wire.id
+                  ? 'pinged'
+                  : redPicks.has(wire.id) ||
+                      asked.includes(wire.id) ||
+                      offered === wire.id ||
+                      picked.has(wire.id) ||
+                      (!!whole && wire.status === 'uncut' && wire.id.startsWith(whole))
+                    ? 'pointed'
+                    : null
               }
               isEnabled={(wire) =>
-                reds
-                  ? !!you && view.turn === you && canPickRed(view, wire.id, choices)
-                  : !!you &&
-                    view.phase === 'playing' &&
-                    !view.pending &&
-                    !flow &&
-                    view.turn === you &&
-                    canPoint(view, you, wire.id, choices)
+                pinging
+                  ? !busy && !!you && canActInView(view, you, { type: 'ping', wire: wire.id })
+                  : reds
+                    ? !!you && view.turn === you && canPickRed(view, wire.id, choices)
+                    : !!you &&
+                      view.phase === 'playing' &&
+                      !view.pending &&
+                      !flow &&
+                      view.turn === you &&
+                      canPoint(view, you, wire.id, choices)
               }
               onPick={(wire) => {
+                if (pinging) {
+                  void send({ type: 'ping', wire: wire.id });
+                  return;
+                }
                 if (reds) {
                   choose('reds', toggleRed(choices, wire.id));
                   return;
@@ -498,6 +557,7 @@ function TeammateStands({
                 })
               }
             />
+            <StandTokens tokens={besideStand(view, seat, s + 1)} />
           </div>
         ))}
       </div>

@@ -20,6 +20,7 @@ import {
   fail,
   ok,
   slotAt,
+  type Aloud,
   type Board,
   type Check,
   type GameState,
@@ -243,6 +244,13 @@ export function markCardUsed(state: GameState, seat: SeatId, card: BoardCardId):
   onBoard.usedBy = seat;
 }
 
+/** Turns `card` faceup again (on a draft): the action it was used for was canceled (mission 30). */
+export function markCardReady(state: GameState, card: BoardCardId): void {
+  const onBoard = state.equipment.find((entry) => entry.id === card)!;
+  onBoard.used = false;
+  onBoard.usedBy = null;
+}
+
 /**
  * Unlocks every card whose value now has 2 cut blue wires, and False Bottom once 2 yellow wires
  * are cut (Q35), when the mission's modules allow it too (`unlock`, asked for every locked card
@@ -340,8 +348,19 @@ export type EquipmentLogEntry =
    * that used them (its wires and result are in `lastAction`), the Stabilizer when it is flipped.
    */
   | { card: 'triple-detector' | 'super-detector' | 'x-or-y-ray' | 'stabilizer'; seat: SeatId }
-  /** `answers[seat][stand]`: that stand has an uncut blue wire of `value` (stands from 0). */
-  | { card: 'general-radar'; seat: SeatId; value: number; answers: PerSeat<boolean[]> }
+  /**
+   * `answers[seat][stand]`: that stand has an uncut blue wire of `value` (stands from 0). `value` is
+   * missing in a view when it was named with `clue` (mission 25); `aloud`: the number was said aloud
+   * (`skull`: the bomb exploded, nobody answered, `answers` is empty).
+   */
+  | {
+      card: 'general-radar';
+      seat: SeatId;
+      value?: number;
+      clue?: string;
+      aloud?: Aloud;
+      answers: PerSeat<boolean[]>;
+    }
   /**
    * False Bottom played itself once 2 yellow wires were cut, on `seat`'s turn: the cards it put
    * on the board.

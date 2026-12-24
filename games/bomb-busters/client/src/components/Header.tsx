@@ -1,5 +1,5 @@
 // The header: the shared game bar with the mission, the Captain and whose turn it is.
-import { redStandChoosers, type TableView } from '@bomb-busters/rules';
+import { redStandChoosers, yellowShotDue, type TableView } from '@bomb-busters/rules';
 import { GameHeader } from '@platform/ui/GameHeader';
 import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,10 @@ export function Header({ view, presence }: { view: TableView; presence: SeatPres
       return mine
         ? t('board.status.cutYours', { value })
         : t('board.status.cutOther', { name, value });
+    }
+    // Mission 30: the last stop asks for all the yellow wires left.
+    if (yellowShotDue(view)) {
+      return mine ? t('board.status.shotYours') : t('board.status.shotOther', { name });
     }
     if (view.missionData.snip) {
       return mine ? t('board.status.snippedYours') : t('board.status.snippedOther', { name });
@@ -75,7 +79,8 @@ export function Header({ view, presence }: { view: TableView; presence: SeatPres
           >
             {status}
           </p>
-          <MissionTimer view={view} />
+          {/* Mission 30 counts down to its next step in its own panel (`SpeedPanel`). */}
+          {!view.missionData.speed && <MissionTimer view={view} />}
           {view.phase !== 'over' && (
             <span className="rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900">
               {t('board.talkReminder')}

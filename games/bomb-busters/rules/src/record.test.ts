@@ -84,6 +84,22 @@ describe('missionRecord', () => {
     expect(record.reason).toBe(game.ended!.reason);
   });
 
+  it('notes a wrong "Cut the 3 red wires" or "Cut the 4 wires" as the detail, with the reason unchanged', () => {
+    const view = gameViewFor(finished(false), 'p1');
+    for (const type of ['cut-reds', 'cut-four'] as const) {
+      const lost = {
+        ...view,
+        ended: { won: false, reason: 'red-wire' as const },
+        lastAction: { type, seat: 'p1', wires: [], result: 'red-wire' },
+      } as unknown as typeof view;
+      const record = missionRecord(lost, NAMES, 1)!;
+      expect(record.reason).toBe('red-wire');
+      expect(record.detail).toBe(type);
+      expect(isMissionRecord(record)).toBe(true);
+    }
+    const plain = { ...view, ended: { won: false, reason: 'red-wire' as const } } as typeof view;
+    expect('detail' in missionRecord(plain, NAMES, 1)!).toBe(false);
+  });
   it("names the other players in seat order, not the player's own name", () => {
     const game = finished(true, 4);
     const record = missionRecord(gameViewFor(game, 'p3'), NAMES, 9)!;
@@ -123,11 +139,25 @@ describe('isMissionRecord', () => {
     expect(isMissionRecord({ ...good, captain: 'Ana' })).toBe(true);
     expect(isMissionRecord({ ...good, captain: '' })).toBe(true);
   });
+  it('accepts the optional detail, and nothing else in its place', () => {
+    expect(isMissionRecord({ ...good, reason: 'red-wire', detail: 'cut-four' })).toBe(true);
+    expect(isMissionRecord({ ...good, reason: 'red-wire', detail: 'cut-reds' })).toBe(true);
+    expect(isMissionRecord({ ...good, detail: 'other' })).toBe(false);
+  });
+  it('accepts mission 30 and each way it is lost, and no mission after it', () => {
+    for (const reason of ['yellow-shot', 'time', 'detonator']) {
+      expect(isMissionRecord({ ...good, mission: 'm30', reason })).toBe(true);
+    }
+    expect(isMissionRecord({ ...good, mission: 'm30', result: 'won', reason: 'defused' })).toBe(
+      true,
+    );
+    expect(isMissionRecord({ ...good, mission: 'm31' })).toBe(false);
+  });
   it.each([
     ['null', null],
     ['a string', 'x'],
     ['a version 2', { ...good, v: 2 }],
-    ['a bad mission', { ...good, mission: 'm20' }],
+    ['a bad mission', { ...good, mission: 'm31' }],
     ['a bad seat', { ...good, seat: 'p6' }],
     ['a bad result', { ...good, result: 'draw' }],
     ['a bad reason', { ...good, reason: 'boom' }],

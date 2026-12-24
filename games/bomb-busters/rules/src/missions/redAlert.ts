@@ -30,7 +30,15 @@
 import { nextRandom } from '@platform/engine';
 import { cutWires } from '../equipment';
 import { finishDeal } from '../setup';
-import { checkActionTurn, cutCount, endMission, handOf, hasWires, valueOf } from '../hand';
+import {
+  checkActionTurn,
+  checkUncutWires,
+  cutCount,
+  endMission,
+  handOf,
+  hasWires,
+  valueOf,
+} from '../hand';
 import {
   clockwiseFrom,
   fail,
@@ -162,13 +170,7 @@ export function checkCutReds(board: Board, seat: SeatId, wires: readonly WireId[
   if (!turn.ok) return turn;
   if (!redsLeft(board)) return fail('no-red-left');
   if (wires.length !== CUT_REDS_WIRES) return fail('three-wires');
-  if (new Set(wires).size !== wires.length) return fail('same-wire');
-  for (const id of wires) {
-    const found = slotAt(board, id);
-    if (!found) return fail('no-such-wire');
-    if (found.slot.status !== 'uncut') return fail('already-cut');
-  }
-  return ok;
+  return checkUncutWires(board, wires);
 }
 
 /** Plays the special action (on a draft; it must be legal). */

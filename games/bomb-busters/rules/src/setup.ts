@@ -17,7 +17,13 @@ import {
   type EquipmentId,
 } from './equipment';
 import { startInfo } from './info';
-import { missionPredeal, modulesOf, type Deal, type DealStand } from './missions/modules';
+import {
+  missionLayStand,
+  missionPredeal,
+  modulesOf,
+  type Deal,
+  type DealStand,
+} from './missions/modules';
 import { shuffle } from './shuffle';
 import {
   SEATS,
@@ -110,7 +116,8 @@ export interface CreateGameOptions {
  * A dealt mission: the setup Info tokens come next (`info.ts`). The tiles are dealt one at a
  * time to every player's first stand, from the Captain clockwise, then to every second stand,
  * from the Captain again, round after round (Q6, Q22), so the Captain's stands get the extra
- * tiles first, then clockwise; each stand is then sorted on its own (page 3). A mission module
+ * tiles first, then clockwise; each stand is then sorted on its own (page 3; mission 20 leaves the last
+ * tile dealt at the far right, `layStand`). A mission module
  * may hold the deal back for a setup step of its own (`holdDeal`, mission 13): the shuffle is
  * made here all the same, so a seed's deal does not depend on it.
  */
@@ -204,7 +211,7 @@ export function createGame(options: CreateGameOptions): GameState {
   // stands chooses the stand of their red wire before the blue wires are dealt): the stands show
   // only the wires already placed and nobody is active until the module finishes the deal.
   if (modulesOf(state).some((module) => module.holdDeal?.(state, deal) ?? false)) {
-    state.stands = standsOf(order, deal.preset);
+    state.stands = standsOf(missionId, order, deal.preset);
     state.turn = null;
     return state;
   }
@@ -217,7 +224,7 @@ export function createGame(options: CreateGameOptions): GameState {
  * stands, from the first: the first ones get the extra tiles) and the shuffled `deck` fills the
  * places left, round the stands again. Without predealt wires it is the plain deal, tile `i` to
  * stand `i % order.length`. Where a predealt wire went never shows in a stand's length (mission
- * 13's chosen stand, Q63).
+ * 13's chosen stand, Q63). Each stand's tiles are in the order dealt, the predealt ones first.
  */
 export function dealWires(
   stands: number,
@@ -241,24 +248,39 @@ export function dealWires(
   return dealt;
 }
 
-/** The stands of `order` from a list of faces per stand, each sorted, every wire uncut. */
-function standsOf(order: readonly DealStand[], faces: readonly Face[][]): PerSeat<StateSlot[][]> {
+/**
+ * The stands of `order` from a list of faces per stand in deal order, each sorted unless the mission
+ * lays them otherwise (`layStand`: mission 20's last tile at the far right), every wire uncut.
+ */
+function standsOf(
+  mission: MissionId,
+  order: readonly DealStand[],
+  faces: readonly Face[][],
+): PerSeat<StateSlot[][]> {
   const stands: PerSeat<StateSlot[][]> = {};
   order.forEach(({ seat, stand }, i) => {
     const own = (stands[seat] ??= []);
-    own[stand] = sortFaces(faces[i] ?? []).map((face) => ({ face, status: 'uncut', info: null }));
+    own[stand] = missionLayStand(mission, faces[i] ?? []).map((face) => ({
+      face,
+      status: 'uncut',
+      info: null,
+    }));
   });
   return stands;
 }
 
 /**
  * The deal finished (on a draft, from `createGame` or from the module that held it back): the
- * wires go on the stands, each sorted, then the mission's own pieces (after the deal and the
+ * wires go on the stands, each sorted (or laid by the mission, `layStand`), then the mission's own pieces (after the deal and the
  * Equipment draw, so the same seed deals the same wires and cards with or without them) and the
  * setup Info tokens.
  */
 export function finishDeal(state: GameState, deal: Deal): GameState {
-  state.stands = standsOf(deal.order, dealWires(deal.order.length, deal.preset, deal.deck));
+  state.stands = standsOf(
+    state.mission,
+    deal.order,
+    dealWires(deal.order.length, deal.preset, deal.deck),
+  );
   state.turn = state.captain;
   const setup = setupFor(missionOf(state.mission), state.seats.length);
   for (const module of modulesOf(state)) module.setup?.(state, setup);

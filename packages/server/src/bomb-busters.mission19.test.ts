@@ -107,9 +107,9 @@ describe('mission 19 on the server', () => {
       );
       expect(made.room.config).toMatchObject({ players, mission: 'm19' });
     }
-    const refused = rooms.create('Ana', 'no20', 'ip20', {
+    const refused = rooms.create('Ana', 'no31', 'ip31', {
       game: GAME,
-      config: { players: 3, mission: 'm20' },
+      config: { players: 3, mission: 'm31' },
     });
     expect(refused).toMatchObject({ ok: false, error: 'bad-request' });
     const record: MissionRecord = {
@@ -125,7 +125,7 @@ describe('mission 19 on the server', () => {
     };
     expect(createRegistry().get(GAME)!.importRecord!(record)?.key).toBe('m19:p2:5');
     expect(
-      createRegistry().get(GAME)!.importRecord!({ ...record, mission: 'm20' as never }),
+      createRegistry().get(GAME)!.importRecord!({ ...record, mission: 'm31' as never }),
     ).toBeUndefined();
   });
 

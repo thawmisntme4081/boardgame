@@ -2,16 +2,21 @@
 // the setup reads. The setup types are in `types.ts`, the mission rule hooks in `modules.ts`.
 import { BLUE_VALUES, RED_FACES, YELLOW_FACES, tileOf, type Face } from '../wires';
 import { BOX_1_IDS, BOX_1_MISSIONS } from './box-1';
+import { BOX_2_IDS, BOX_2_MISSIONS } from './box-2';
 import { TRAINING_IDS, TRAINING_MISSIONS } from './training';
 import type { Mission, MissionSetup, WireCount } from './types';
 
 export * from './types';
 
 /** Every mission id, box after box (the training missions first). */
-export const MISSION_IDS = [...TRAINING_IDS, ...BOX_1_IDS] as const;
+export const MISSION_IDS = [...TRAINING_IDS, ...BOX_1_IDS, ...BOX_2_IDS] as const;
 export type MissionId = (typeof MISSION_IDS)[number];
 
-export const MISSIONS: Record<MissionId, Mission> = { ...TRAINING_MISSIONS, ...BOX_1_MISSIONS };
+export const MISSIONS: Record<MissionId, Mission> = {
+  ...TRAINING_MISSIONS,
+  ...BOX_1_MISSIONS,
+  ...BOX_2_MISSIONS,
+};
 
 /** The mission played when none is chosen (the lobby's mission choice comes in phase 06). */
 export const DEFAULT_MISSION: MissionId = 'dev';

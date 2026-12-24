@@ -1,19 +1,21 @@
 // The Number cards of the missions that use them (Bomb Busters 07), drawn from the view's open
 // mission data and nothing else: the Sequence card with cards a, b and c (missions 9 and 16, the
 // done cards facedown), mission 11's red value, the faceup card of mission 15's deck and mission
-// 18's revealed card. Mission 12's Number cards lie on the Equipment cards (`EquipmentRow`). The
+// 18's revealed card. Mission 30's cards are in `SpeedPanel`. Mission 12's Number cards lie on the Equipment cards (`EquipmentRow`). The
 // deck's order and the facedown cards are never in a view, only their count.
-import type { Board, TableView } from '@bomb-busters/rules';
+import { canActInView, numberHandOf, type Board, type TableView } from '@bomb-busters/rules';
+import { Button } from '@platform/ui/components/button';
 import type { SeatPresence } from '@platform/ui/game';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { seatName } from '../lib/text';
-import { radarAnswers } from '../store';
+import { radarAnswers, useBombBusters } from '../store';
 
 const PANEL =
   'flex flex-col gap-1.5 rounded-[10px] border border-bb-border bg-white px-3 py-2 text-bb-ink';
 
 /** One Number card: its value faceup, or the plain back when it is turned facedown. */
-function Card({
+export function Card({
   value,
   down = false,
   label,
@@ -137,6 +139,53 @@ function Facedown({ board }: { board: Board }) {
   );
 }
 
+/** Mission 23's Number card (the value of the 4 wires), the deck's count and the discard pile. */
+function CutFour({ board }: { board: Board }) {
+  const { t } = useTranslation('bomb-busters');
+  const data = board.missionData['cut-four'];
+  if (!data) return null;
+  return (
+    <section aria-label={t('numberCards.cutFourTitle')} className={PANEL} data-testid="cut-four">
+      <Title>{t('numberCards.cutFourTitle')}</Title>
+      <div className="flex items-center gap-2">
+        <Card
+          value={data.value}
+          down={data.done}
+          testId="cut-four-card"
+          label={t('numberCards.cutFourCard', { value: data.value })}
+        />
+        <div className="flex flex-col text-xs text-bb-muted">
+          <span>{t('numberCards.facedownLeft', { count: data.deck })}</span>
+          <span>{t('numberCards.discardLeft', { count: data.discarded.length })}</span>
+        </div>
+      </div>
+      <p className="text-xs text-bb-muted">
+        {data.done
+          ? t('numberCards.cutFourDone')
+          : t('numberCards.cutFourRule', { value: data.value })}
+      </p>
+      <div data-testid="cut-four-discard" className="flex flex-col gap-0.5 text-xs">
+        <span className="font-semibold">{t('numberCards.cutFourDiscard')}</span>
+        {data.discarded.length === 0 ? (
+          <span className="text-bb-muted">{t('numberCards.cutFourDiscardNone')}</span>
+        ) : (
+          <ul className="flex flex-wrap gap-1">
+            {data.discarded.map((id) => (
+              <li
+                key={id}
+                aria-label={t('numberCards.cutFourDiscarded', { card: t(`equipment.names.${id}`) })}
+                className="rounded border border-bb-border bg-bb-ground px-1.5 py-0.5"
+              >
+                {t(`equipment.names.${id}`)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** Mission 18's revealed card, this turn's radar answers, who indicates and who cuts. */
 function BatRadar({ view, presence }: { view: TableView; presence: SeatPresence | null }) {
   const { t } = useTranslation('bomb-busters');
@@ -187,6 +236,198 @@ function BatRadar({ view, presence }: { view: TableView; presence: SeatPresence 
   );
 }
 
+/** Mission 26: the 12 Number cards (faceup, facedown, out of the game), and how the turn began. */
+function FlipNumbers({ view, presence }: { view: TableView; presence: SeatPresence | null }) {
+  const { t } = useTranslation('bomb-busters');
+  const data = view.missionData['flip-numbers'];
+  if (!data) return null;
+  return (
+    <section aria-label={t('flipNumbers.title')} className={PANEL} data-testid="flip-numbers">
+      <Title>{t('flipNumbers.title')}</Title>
+      <div className="flex flex-wrap gap-1">
+        {Array.from({ length: 12 }, (_, i) => i + 1).map((value) => {
+          const state = data.removed.includes(value)
+            ? 'removed'
+            : data.facedown.includes(value)
+              ? 'facedown'
+              : 'faceup';
+          return (
+            <span
+              key={value}
+              data-testid={`flip-${value}`}
+              data-state={state}
+              className={state === 'removed' ? 'opacity-30 grayscale' : undefined}
+            >
+              <Card
+                value={value}
+                down={state === 'facedown'}
+                label={t(`flipNumbers.${state}Card`, { value })}
+              />
+            </span>
+          );
+        })}
+      </div>
+      <p className="text-xs text-bb-muted">{t('flipNumbers.rule')}</p>
+      <p data-testid="flip-reminder" className="text-xs font-semibold text-destructive">
+        {t('flipNumbers.reminder')}
+      </p>
+      {data.opening?.returned && (
+        <p data-testid="flip-returned" className="text-xs font-semibold text-bb-pointed">
+          {t('flipNumbers.returned')}
+        </p>
+      )}
+      {data.opening?.skipped.map((seat) => (
+        <p key={seat} data-testid={`flip-skipped-${seat}`} className="text-xs text-bb-muted">
+          {t('flipNumbers.skipped', { name: seatName(presence, seat) })}
+        </p>
+      ))}
+    </section>
+  );
+}
+
+/**
+ * Mission 29: your own Number cards (only you see them), each player's count, the deck, the discard
+ * pile, the panel to put a card down, the card facedown and the last reveal.
+ */
+function Guessing({ view, presence }: { view: TableView; presence: SeatPresence | null }) {
+  const { t } = useTranslation('bomb-busters');
+  const send = useBombBusters((s) => s.send);
+  const busy = useBombBusters((s) => s.busy);
+  const [picked, setPicked] = useState<number | null>(null);
+  const data = view.missionData.guessing;
+  if (!data) return null;
+  const { you } = view;
+  const mine = you ? numberHandOf(view, you) : null;
+  const over = view.phase !== 'playing';
+  const guesser = data.guesser;
+  const owes = !!you && !over && guesser === you && !data.down;
+  const waiting = !!guesser && !data.down && !owes && !over;
+  const active = view.turn ? seatName(presence, view.turn) : '';
+  const reveal = data.reveal;
+  return (
+    <section aria-label={t('guessing.title')} className={PANEL} data-testid="guessing">
+      <Title>{t('guessing.title')}</Title>
+      {mine && (
+        <div data-testid="guessing-hand" className="flex flex-col gap-0.5">
+          <span className="text-xs font-semibold">{t('guessing.yours')}</span>
+          <div className="flex gap-1.5">
+            {mine.length === 0 && (
+              <span className="text-xs text-bb-muted">{t('guessing.none')}</span>
+            )}
+            {mine.map((value) =>
+              owes ? (
+                <button
+                  key={value}
+                  type="button"
+                  data-testid={`guess-pick-${value}`}
+                  aria-pressed={picked === value}
+                  aria-label={t('guessing.pick', { value })}
+                  onClick={() => setPicked(picked === value ? null : value)}
+                  className={`rounded-md ${picked === value ? 'ring-2 ring-bb-pointed' : ''}`}
+                >
+                  <Card value={value} label={t('guessing.card', { value })} />
+                </button>
+              ) : (
+                <Card
+                  key={value}
+                  value={value}
+                  testId={`guess-card-${value}`}
+                  label={t('guessing.card', { value })}
+                />
+              ),
+            )}
+          </div>
+        </div>
+      )}
+      <ul className="flex flex-col text-xs text-bb-muted" data-testid="guessing-counts">
+        {view.seats.map((seat) => (
+          <li key={seat} data-testid={`guessing-count-${seat}`}>
+            {t('guessing.count', { name: seatName(presence, seat), count: data.counts[seat] ?? 0 })}
+          </li>
+        ))}
+        <li data-testid="guessing-deck">{t('numberCards.deckLeft', { count: data.deck })}</li>
+      </ul>
+      <div data-testid="guessing-discard" className="flex flex-col gap-0.5 text-xs">
+        <span className="font-semibold">{t('guessing.discard')}</span>
+        {data.discarded.length === 0 ? (
+          <span className="text-bb-muted">{t('guessing.discardNone')}</span>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {data.discarded.map((value, i) => (
+              <Card
+                key={`${value}-${i}`}
+                value={value}
+                label={t('guessing.discarded', { value })}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+      {owes && (
+        <div data-testid="guessing-put" className="flex flex-col gap-1">
+          <p className="text-xs font-semibold text-bb-pointed">
+            {t('guessing.owes', { name: active })}
+          </p>
+          <Button
+            data-testid="guess-confirm"
+            className="h-9"
+            disabled={
+              busy ||
+              picked === null ||
+              !you ||
+              !canActInView(view, you, { type: 'put-number', card: picked })
+            }
+            onClick={() => {
+              if (picked !== null)
+                void send({ type: 'put-number', card: picked }).then(() => setPicked(null));
+            }}
+          >
+            {picked === null ? t('guessing.choose') : t('guessing.putDown', { value: picked })}
+          </Button>
+        </div>
+      )}
+      {waiting && guesser && (
+        <p data-testid="guessing-waiting" className="text-xs font-semibold text-bb-pointed">
+          {t('guessing.waiting', { name: seatName(presence, guesser), active })}
+        </p>
+      )}
+      {guesser && data.down && !over && (
+        <div data-testid="guessing-down" className="flex items-center gap-2">
+          <Card
+            value={data.card ?? null}
+            down={data.card === undefined}
+            label={
+              data.card === undefined
+                ? t('guessing.facedown')
+                : t('guessing.facedownYours', { value: data.card })
+            }
+          />
+          <p className="text-xs text-bb-muted">
+            {data.card === undefined
+              ? t('guessing.downBy', { name: seatName(presence, guesser), active })
+              : t('guessing.downYours', { active })}
+          </p>
+        </div>
+      )}
+      {reveal && (
+        <p
+          data-testid="guessing-reveal"
+          data-result={reveal.result}
+          className={`text-xs font-semibold ${reveal.result === 'missed' ? 'text-bb-muted' : 'text-destructive'}`}
+        >
+          {t(`guessing.reveal.${reveal.result}`, {
+            guesser: seatName(presence, reveal.guesser),
+            active: seatName(presence, reveal.active),
+            value: reveal.card,
+          })}{' '}
+          {t(`guessing.to.${reveal.to}`, { active: seatName(presence, reveal.active) })}
+        </p>
+      )}
+      <p className="text-xs text-bb-muted">{t('guessing.rule')}</p>
+    </section>
+  );
+}
+
 /** Every Number-card panel the mission has (none for the training missions). */
 export function NumberCards({
   board,
@@ -200,7 +441,10 @@ export function NumberCards({
       <Sequence board={board} />
       <RedValue board={board} />
       <Facedown board={board} />
+      <CutFour board={board} />
+      <FlipNumbers view={board} presence={presence} />
       <BatRadar view={board} presence={presence} />
+      <Guessing view={board} presence={presence} />
     </>
   );
 }

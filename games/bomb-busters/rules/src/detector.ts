@@ -35,10 +35,26 @@
 // the owner). With the X or Y Ray on Rhett's wires Rhett also chooses which of the two values the
 // token shows (Q66): the `choose-info` answer carries it (`value`), and Rhett is asked even when
 // the X or Y Ray points at a single wire (the pending answer then has no detector).
+// A wire that ignores Equipment (mission 20's X wires, `ignoresEquipment`; Q73) may not be pointed
+// at with a detector or the X or Y Ray (`ignores-equipment`); the Super Detector skips it among the
+// wires of the stand, and is refused on a stand with no other uncut wire. The player's own wire of
+// the value is not pointed at, so it may be such a wire.
+// A mission module may act when the values are named, before anything else (`named`, mission 25): a
+// number said aloud moves the dial 1 (the cut then resolves as usual), and at the skull the mission is
+// over, no wire is looked at (the cards named are used all the same). A value named with a clue is
+// kept with the clue in the state and left out of the views, so what reads the values named works on
+// either through `namedValues` (`naming.ts`).
 import type { DualCutMove } from './dualCut';
-import { checkCardReady, cutWires, markCardUsed, type EquipmentId } from './equipment';
-import { actsAsRed, endMission, valueOf } from './hand';
-import { missionOnFailedCut, missionOnNamed } from './missions/modules';
+import {
+  checkCardReady,
+  cutWires,
+  markCardReady,
+  markCardUsed,
+  type EquipmentId,
+} from './equipment';
+import { actsAsRed, endMission, ignoresEquipment, infoTokenOf, valueOf } from './hand';
+import { missionNamed, missionOnFailedCut, missionOnNamed } from './missions/modules';
+import { namedValues } from './naming';
 import {
   SKULL,
   fail,
@@ -46,6 +62,7 @@ import {
   parseWireId,
   slotAt,
   wireId,
+  type Aloud,
   type Board,
   type Check,
   type DetectorKind,
@@ -107,9 +124,21 @@ function checkPointedWire(
  * plain checks: no detector and no other wire; the Double Detector's card unused and a `second`
  * wire; the Triple Detector's card ready, `second` and `third`; the Super Detector's card ready and
  * no other wire (it points at `target`'s whole stand); the other wires uncut, of the same
- * teammate, all different; no yellow named with the Triple or Super Detector.
+ * teammate, all different; no yellow named with the Triple or Super Detector; then, with a detector
+ * or the X or Y Ray, no wire pointed at that ignores Equipment.
  */
 export function checkDetector(board: Board, seat: SeatId, move: DualCutMove): Check {
+  const detector = checkDetectorRule(board, seat, move);
+  if (!detector.ok || (move.detector === undefined && move.ray === undefined)) return detector;
+  const pointed = pointedWires(board, move);
+  // The Super Detector has skipped those wires already: something must be left.
+  return pointed.length > 0 && !pointed.some((wire) => ignoresEquipment(board, wire))
+    ? ok
+    : fail('ignores-equipment');
+}
+
+/** `checkDetector` without the wires that ignore Equipment. */
+function checkDetectorRule(board: Board, seat: SeatId, move: DualCutMove): Check {
   const { detector, target, second, third } = move;
   if (detector === undefined) {
     return second === undefined && third === undefined ? ok : fail('bad-detector');
@@ -117,9 +146,8 @@ export function checkDetector(board: Board, seat: SeatId, move: DualCutMove): Ch
   if (detector === 'double') {
     if (second === undefined || third !== undefined) return fail('bad-detector');
     const character = board.characters[seat];
-    if (!character || character.equipment !== 'double-detector' || character.used) {
-      return fail('detector-used');
-    }
+    if (!character || character.used) return fail('detector-used');
+    if (character.equipment !== 'double-detector') return fail('no-detector');
     return checkPointedWire(board, target, second, [target]);
   }
   if (detector !== 'triple' && detector !== 'super') return fail('bad-detector');
@@ -137,15 +165,17 @@ export function checkDetector(board: Board, seat: SeatId, move: DualCutMove): Ch
 
 /**
  * The wires a Dual Cut points at (the move must have passed its checks): `target`, then `second`
- * and `third`; for the Super Detector every uncut wire of `target`'s stand, left to right.
+ * and `third`; for the Super Detector every uncut wire of `target`'s stand, left to right, but those
+ * that ignore Equipment.
  */
 export function pointedWires(board: Board, move: DualCutMove): WireId[] {
   if (move.detector === 'super') {
     const place = parseWireId(move.target)!;
     const stand = board.stands[place.seat]?.[place.stand - 1] ?? [];
-    return stand.flatMap((slot, p) =>
-      slot.status === 'uncut' ? [wireId(place.seat, place.stand, p + 1)] : [],
-    );
+    return stand.flatMap((slot, p) => {
+      const id = wireId(place.seat, place.stand, p + 1);
+      return slot.status === 'uncut' && !ignoresEquipment(board, id) ? [id] : [];
+    });
   }
   return [move.target, move.second, move.third].filter((id): id is WireId => id !== undefined);
 }
@@ -163,7 +193,8 @@ export function checkAnswer(board: Board, seat: SeatId, move: { type: string }):
   const slot = slotAt(board, wire)!.slot;
   const actual = valueOf(slot);
   const red = actsAsRed(board, slot);
-  if (move.type === 'choose-cut' && (red || (actual !== pending.value && actual !== pending.ray))) {
+  const matches = !red && namedValues(pending).some((value) => value === actual);
+  if (move.type === 'choose-cut' && !matches) {
     return fail('not-a-match');
   }
   if (move.type === 'choose-info' && red) return fail('info-on-red');
@@ -185,7 +216,7 @@ export function infoChoices(board: Board, pending: PendingDetector): NamedValue[
   const rule = missionOnFailedCut(board, {
     by: pending.by,
     owner: pending.seat,
-    values: [pending.value, ...(pending.ray !== undefined ? [pending.ray] : [])],
+    values: namedValues(pending),
   });
   return rule && 'choose' in rule ? rule.choose : null;
 }
@@ -202,6 +233,11 @@ interface Named {
   values: NamedValue[];
   /** The active player's own wire of each value, in the same order (never in a view). */
   owns: WireId[];
+  /** The clues the values were named with (mission 25). */
+  clue?: string;
+  rayClue?: string;
+  /** A number was said aloud (mission 25). */
+  aloud?: Aloud;
 }
 
 /** The last action of a Dual Cut, before its result; `target` is the first wire pointed at. */
@@ -211,7 +247,7 @@ function actionOf(
   pointed: readonly WireId[],
   named: Named,
 ): ActionBase {
-  const { detector, second, third, values } = named;
+  const { detector, second, third, values, clue, rayClue, aloud } = named;
   return {
     type: 'dual-cut',
     seat,
@@ -221,6 +257,9 @@ function actionOf(
     ...(second && { second }),
     ...(third && { third }),
     ...(values[1] !== undefined && { ray: values[1] }),
+    ...(clue !== undefined && { clue }),
+    ...(rayClue !== undefined && { rayClue }),
+    ...(aloud && { aloud }),
     ...(state.stabilized && { stabilized: true as const }),
   };
 }
@@ -237,26 +276,37 @@ function cutWire(state: GameState, action: ActionBase, named: Named, wire: WireI
 const failedCut = (action: ActionBase, owner: SeatId) => ({
   by: action.seat,
   owner,
-  values: [action.value, ...(action.ray !== undefined ? [action.ray] : [])],
+  values: namedValues(action),
 });
 
 /**
- * Failure below the skull: the dial advances (not with the Stabilizer) and `wire` gets an Info
- * token with its real value, unless a mission rule says it shows another (mission 17: the value
- * stated, or the one the owner `chosen` among those named).
+ * Failure: the dial advances (not with the Stabilizer) and `wire` gets an Info
+ * token with its real value (or the mission's token for it, `infoTokenOf`: mission 21's parity,
+ * mission 24's count; none for a value with 4 wires on the stand: `noToken`, nothing is placed),
+ * unless a mission rule says it shows another (mission 17: the value stated, or the one the owner
+ * `chosen` among those named).
  */
 function infoOn(state: GameState, action: ActionBase, wire: WireId, chosen?: NamedValue) {
   if (!state.stabilized) state.dial += 1;
+  // The dial may have moved while the teammate was asked (mission 30's reports): at the skull the bomb
+  // explodes, with no token.
+  if (state.dial >= SKULL) {
+    state.lastAction = { ...action, result: 'detonator' };
+    endMission(state, 'detonator');
+    return;
+  }
   const { seat: owner, slot } = slotAt(state, wire)!;
   const rule = missionOnFailedCut(state, failedCut(action, owner));
-  slot.info = !rule
-    ? (valueOf(slot) as NamedValue)
-    : 'info' in rule
-      ? rule.info
-      : 'choose' in rule
-        ? (chosen ?? rule.choose[0]!)
-        : (valueOf(slot) as NamedValue);
-  state.lastAction = { ...action, result: 'info', ...(action.detector && { wire }) };
+  let token = infoTokenOf(state, wire);
+  if (rule && 'info' in rule) token = rule.info;
+  else if (rule && 'choose' in rule) token = chosen ?? rule.choose[0]!;
+  if (token !== null) slot.info = token;
+  state.lastAction = {
+    ...action,
+    result: 'info',
+    ...(token === null && { noToken: true as const }),
+    ...(action.detector && { wire }),
+  };
 }
 
 /**
@@ -267,6 +317,7 @@ function infoOn(state: GameState, action: ActionBase, wire: WireId, chosen?: Nam
  */
 export function resolveDualCut(state: GameState, seat: SeatId, move: DualCutMove): void {
   const { detector, ray } = move;
+  const aloud = missionNamed(state, seat, move);
   if (detector === 'double') state.characters[seat]!.used = true;
   else if (detector) {
     markCardUsed(state, seat, DETECTOR_CARDS[detector]);
@@ -283,8 +334,16 @@ export function resolveDualCut(state: GameState, seat: SeatId, move: DualCutMove
     ...(move.third && { third: move.third }),
     values: [move.value, ...(ray ? [ray.value] : [])] as NamedValue[],
     owns: [move.own, ...(ray ? [ray.own] : [])],
+    ...(move.clue !== undefined && { clue: move.clue }),
+    ...(ray?.clue !== undefined && { rayClue: ray.clue }),
+    ...(aloud && { aloud }),
   };
   const action = actionOf(state, seat, pointed, named);
+  // Saying a number aloud took the dial to the skull: the mission is over, no wire is looked at.
+  if (aloud === 'skull') {
+    state.lastAction = { ...action, result: 'detonator' };
+    return;
+  }
   // A mission rule may explode the bomb as soon as the values are named (missions 9 and 16: a
   // locked value), whatever the wires; the cards named are used all the same.
   const exploded = missionOnNamed(state, named.values);
@@ -309,6 +368,9 @@ export function resolveDualCut(state: GameState, seat: SeatId, move: DualCutMove
       wires: pointed,
       value: named.values[0]!,
       ...(named.values[1] !== undefined && { ray: named.values[1], rayOwn: named.owns[1]! }),
+      ...(named.clue !== undefined && { clue: named.clue }),
+      ...(named.rayClue !== undefined && { rayClue: named.rayClue }),
+      ...(aloud && { aloud }),
       prompt,
       own: move.own,
       ...(named.second && { second: named.second }),
@@ -354,8 +416,33 @@ export function answer(state: GameState, move: AnswerMove): void {
     ...(pending.third && { third: pending.third }),
     values: [pending.value, ...(pending.ray !== undefined ? [pending.ray] : [])],
     owns: [pending.own, ...(pending.rayOwn ? [pending.rayOwn] : [])],
+    ...(pending.clue !== undefined && { clue: pending.clue }),
+    ...(pending.rayClue !== undefined && { rayClue: pending.rayClue }),
+    ...(pending.aloud && { aloud: pending.aloud }),
   };
   const action = actionOf(state, pending.by, pending.wires, named);
   if (move.type === 'choose-cut') cutWire(state, action, named, move.wire);
   else infoOn(state, action, move.wire, move.value);
+}
+
+/**
+ * Cancels the teammate's pending answer, if any (on a draft; mission 30's stops, Q99): nothing is cut
+ * nor swapped, no token is placed and the dial does not move, the character card or the Equipment
+ * cards of the unfinished action are ready again, and the turn stays where it is (a Stabilizer
+ * flipped this turn stays on). The Equipment log, which only grows, keeps its entries. Returns who
+ * had caused it, or `null` when nothing was pending.
+ */
+export function cancelAnswer(state: GameState): SeatId | null {
+  const pending = state.pending;
+  if (!pending) return null;
+  state.pending = null;
+  if (pending.kind === 'swap') {
+    markCardReady(state, 'walkie-talkies');
+    return pending.by;
+  }
+  const { detector } = pending;
+  if (detector === 'double') state.characters[pending.by]!.used = false;
+  else if (detector) markCardReady(state, DETECTOR_CARDS[detector]);
+  if (pending.ray !== undefined) markCardReady(state, 'x-or-y-ray');
+  return pending.by;
 }

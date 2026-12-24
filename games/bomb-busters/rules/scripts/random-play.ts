@@ -1,10 +1,11 @@
 // Plays N random missions (default 1000) and prints how they ended.
 // Usage: pnpm --filter @bomb-busters/rules random-play [games] [firstSeed] [players] [mission id | all]
-// `all` plays every mission (dev, 1-19) in turn; `players` 0 cycles through 2 to 5.
+// `all` plays every mission (dev, 1-30) in turn; `players` 0 cycles through 2 to 5. A mission with a
+// clock (10, 19, 30) moves it, so its scheduled steps are reached and time may run out.
 import { playRandomGame } from '@platform/engine/testing';
 import { bombBusters } from '../src/definition';
 import { DEFAULT_MISSION, MISSION_IDS, isMissionId } from '../src/missions';
-import { agentMove } from '../src/random-play';
+import { timedAgent } from '../src/random-play';
 import { SEATS } from '../src/types';
 
 const games = Number(process.argv[2] ?? 1000);
@@ -26,7 +27,7 @@ for (const mission of missions) {
       config: { players: count, mission },
       seats: SEATS.slice(0, count),
       seed,
-      nextMove: (state, random) => agentMove(state, random),
+      nextMove: timedAgent(),
       maxSteps: 1000,
     });
     const { outcome } = played;

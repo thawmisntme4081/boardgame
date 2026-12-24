@@ -13,7 +13,8 @@
 //
 // Assumptions (the card does not say; to confirm with the user):
 // - a wire that moves carries no Info token: the token in front of the place it left is removed
-//   (left where it lay, it would point at another wire once the stand is sorted again);
+//   (left where it lay, it would point at another wire once the stand is sorted again); confirmed
+//   for mission 24's x1 / x2 / x3 tokens (Q81), the other tokens staying as placed;
 // - a Label token (≠ or =) one of whose wires moves is removed; the others follow their wires,
 //   and one whose 2 wires are no longer adjacent (the new wire was placed between them) is
 //   removed too;

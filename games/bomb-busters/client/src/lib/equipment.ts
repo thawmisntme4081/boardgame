@@ -35,9 +35,17 @@ export interface Flow {
   seats: SeatId[];
   /** The General Radar's number. */
   value: number | null;
+  /** The clue card the General Radar's number is named with (mission 25); none: said aloud. */
+  clue: string | null;
 }
 
-export const newFlow = (card: FlowCard): Flow => ({ card, wires: [], seats: [], value: null });
+export const newFlow = (card: FlowCard): Flow => ({
+  card,
+  wires: [],
+  seats: [],
+  value: null,
+  clue: null,
+});
 
 export const isDualCutCard = (card: EquipmentId): card is DualCutCard =>
   DUAL_CUT_CARDS.includes(card);
@@ -104,7 +112,11 @@ export function flowMove(flow: Flow): UseEquipmentMove | null {
       return seat ? { type: 'use-equipment', card: 'coffee-mug', params: { next: seat } } : null;
     case 'general-radar':
       return flow.value !== null
-        ? { type: 'use-equipment', card: 'general-radar', params: { value: flow.value } }
+        ? {
+            type: 'use-equipment',
+            card: 'general-radar',
+            params: { value: flow.value, ...(flow.clue && { clue: flow.clue }) },
+          }
         : null;
     case 'walkie-talkies':
       return first && seat

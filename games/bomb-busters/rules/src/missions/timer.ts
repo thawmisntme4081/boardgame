@@ -1,4 +1,4 @@
-// The mission timer (module `timer`; missions 10 and 19; Q30): once setup is complete (the setup Info tokens placed),
+// The mission timer (module `timer`; missions 10, 19 and 30; Q30): once setup is complete (the setup Info tokens placed),
 // the timer runs in real time; when it reaches 0 the mission is lost (reason `time`). It stops for
 // good when the mission ends, and it is paused while a seat is held (a player left: `held`), the
 // time left kept, until the seat is taken over. It does not stop while a teammate's answer is
@@ -12,8 +12,8 @@
 // table moves included): it starts when play begins, pauses while a seat is held, resumes when
 // the last held seat is taken over, and freezes when the mission ends.
 //
-// Popups (mission 19's recording as text; the setup's `timerPopups`, none in mission 10): `opening`
-// when play begins, before the clock starts, and `surprise` when `atMs` are left (the system move
+// Popups (mission 19's recording as text, mission 30's opening; the setup's `timerPopups`, none in
+// mission 10): `opening` when play begins, before the clock starts, and `surprise` (mission 19) when `atMs` are left (the system move
 // `timer-popup`, scheduled from the deadline), which sets the time left to `toMs`. While a popup is
 // open the clock is stopped, with no deadline, until every seat has pressed OK. A surprise whose
 // moment passed while the server was down opens on load; time cannot run out before it.
@@ -60,7 +60,7 @@ export interface TimerSecret {
   /** The opening popup is still to come (missing: no). */
   opening?: boolean;
   /** The surprise still to come; `null` or missing: it happened, or the mission has none. */
-  surprise?: TimerPopups['surprise'] | null;
+  surprise?: NonNullable<TimerPopups['surprise']> | null;
 }
 
 /** The popup open on `board` (a state or a view), while play goes on. */
@@ -105,6 +105,16 @@ function timeUp(state: GameState, data: TimerData, secret: TimerSecret): void {
   endMission(state, 'time');
 }
 
+/** The time left (ms) on the mission timer at `now`, as a view shows it (0 without a timer). */
+export function timerLeft(state: GameState, now: number): number {
+  const data = state.missionData.timer;
+  const deadline = state.missionSecret.timer?.deadline ?? null;
+  if (!data) return 0;
+  if (!data.running || deadline === null) return data.leftMs;
+  // Never more than the length, so a view made without a clock says nothing of the deadline.
+  return Math.min(data.lengthMs, Math.max(0, deadline - now));
+}
+
 export const timerModule: MissionModule<'timer'> = {
   id: 'timer',
   setup(state, setup) {
@@ -114,16 +124,12 @@ export const timerModule: MissionModule<'timer'> = {
     if (!setup.timerPopups) return;
     state.missionData.timer.popup = null;
     state.missionSecret.timer.opening = setup.timerPopups.opening;
-    state.missionSecret.timer.surprise = { ...setup.timerPopups.surprise };
+    const { surprise } = setup.timerPopups;
+    state.missionSecret.timer.surprise = surprise ? { ...surprise } : null;
   },
   view(state, _viewer, now) {
     const data = state.missionData.timer;
-    const deadline = state.missionSecret.timer?.deadline ?? null;
-    if (!data) return undefined;
-    if (!data.running || deadline === null) return { ...data };
-    // Never more than the length, so a view made without a clock says nothing of the deadline.
-    const leftMs = Math.min(data.lengthMs, Math.max(0, deadline - now));
-    return { ...data, leftMs };
+    return data && { ...data, leftMs: timerLeft(state, now) };
   },
   schedule(state) {
     const secret = state.missionSecret.timer;

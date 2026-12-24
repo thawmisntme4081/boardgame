@@ -2,11 +2,17 @@
 // files; the drawn board comes in Bomb Busters 03).
 import {
   MISSION_IDS,
+  clueById,
+  infoTokenOf,
+  slotAt,
+  valueOf,
+  type WireId,
   missionOf,
   parseWireId,
   tileOf,
   type DetectorKind,
   type Face,
+  type InfoValue,
   type MissionId,
   type PlayValue,
   type SeatId,
@@ -21,11 +27,28 @@ export function seatName(presence: SeatPresence | null, seat: SeatId): string {
   return playerName(presence, seat) ?? t('board.seat', { n: seat.slice(1) });
 }
 
-/** A value as named in play: a blue number, "Yellow" or "Red". */
-export function valueLabel(value: PlayValue): string {
+/** A value as named in play (a blue number, "Yellow" or "Red"), or as an Info token shows it. */
+export function valueLabel(value: PlayValue | InfoValue): string {
   if (value === 'yellow') return t('values.yellow');
   if (value === 'red') return t('values.red');
+  if (typeof value === 'string') return t(`values.${value}`);
   return String(value);
+}
+
+/** A clue (mission 25) in words: its sentence, or the drawing's generic name; never its number. */
+export function clueText(id: string): string {
+  const kind = clueById(id)?.kind;
+  if (!kind) return '?';
+  return t((kind === 'text' ? `clues.${id}` : `clues.${kind}`) as 'clues.fingers');
+}
+
+/**
+ * A value a player named, as the table heard it: the clue in quotes when it was named with one
+ * (mission 25: a view has no number then), else the value.
+ */
+export function namedLabel(value: PlayValue | undefined, clue?: string): string {
+  if (clue !== undefined) return t('clues.quoted', { clue: clueText(clue) });
+  return value === undefined ? '?' : valueLabel(value);
 }
 
 /** A tile's face as printed, with its color for red and yellow tiles ("Yellow 4.1"). */
@@ -113,4 +136,17 @@ export function missionText(id: MissionId, won: boolean): string {
 export function missionTimeUpText(id: MissionId): string | null {
   const key = missionOf(id).texts?.timeUp;
   return key ? t(key as 'missions.m19.timeUp') : null;
+}
+
+/**
+ * The line saying which token a wire of the player's own would take, for the missions that
+ * replace the Info tokens (even / odd, x1 / x2 / x3); `null` where the token is the plain number.
+ */
+export function tokenHint(view: TableView, wire: string): string | null {
+  const found = slotAt(view, wire as WireId);
+  if (!found || typeof valueOf(found.slot) !== 'number') return null;
+  const token = infoTokenOf(view, wire as WireId);
+  if (token === null) return t('actions.tokenNone');
+  if (typeof token === 'number' || token === 'yellow') return null;
+  return t('actions.tokenWillBe', { token: valueLabel(token) });
 }

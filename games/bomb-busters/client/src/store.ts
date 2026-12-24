@@ -3,11 +3,15 @@ import {
   FALSE_BOTTOM,
   boardCardOf,
   isMissionRecord,
+  isSignalMove,
+  speedValues,
+  yellowShotDue,
   type BombBustersMove,
   type BombBustersView,
   type DetectorKind,
   type EquipmentLogEntry,
   type SeatId,
+  type SpeedPing,
   type TableView,
 } from '@bomb-busters/rules';
 import type { SeatPresence } from '@platform/ui/game';
@@ -17,8 +21,12 @@ import { NS, t } from './i18n';
 import type { Flow } from './lib/equipment';
 import { clearRecords, loadRecords, recordFor, saveRecord, type MissionRecord } from './lib/record';
 import { firstOwnOf } from './lib/picks';
-import { seatName, wireLabel } from './lib/text';
+import { stopToast } from './lib/speed';
+import { namedLabel, seatName, wireLabel } from './lib/text';
 import { platform, signedIn } from './platform';
+
+/** How long the mute expert's signal stays on the board (ms). */
+export const SIGNAL_MS = 3_000;
 
 /**
  * Bomb Busters' own UI state, next to the platform's store (connection, session, the latest view
@@ -29,7 +37,7 @@ export interface BombBustersStore {
   /**
    * What the player picked on the board, by field (`target`, `value`, `own`, `info`; with a
    * detector on, `detector` and the `second` / `third` wires pointed at; with the X or Y Ray,
-   * `ray`, `rayValue`, `rayOwn`; `swap` for the Walkie-Talkies' answer). See `lib/picks.ts`.
+   * `ray`, `rayValue`, `rayOwn`; `swap` for the Walkie-Talkies' answer; `signal` while the mute expert points). See `lib/picks.ts`.
    */
   choices: Record<string, string>;
   choose: (field: string, value: string | null) => void;
@@ -43,9 +51,12 @@ export interface BombBustersStore {
   /** An Equipment card being used (outside a Dual Cut), with its choices so far. */
   flow: Flow | null;
   setFlow: (flow: Flow | null) => void;
+  /** The mute expert's signal just made (mission 30), shown for `SIGNAL_MS`; never an old one. */
+  signal: SpeedPing | null;
   /** A move is on its way: the board sends nothing else until the server answered. */
   busy: boolean;
-  /** Sends a move through the platform, one at a time; the picks clear once it was accepted. */
+  /** Sends a move through the platform, one at a time; the picks clear once it was accepted (a
+   * signal or a report of mission 30 leaves them: it is no action). */
   send: (move: BombBustersMove) => Promise<boolean>;
   /**
    * The connection dropped since the last view: the next view only catches up, so it shows no
@@ -58,10 +69,12 @@ export interface BombBustersStore {
    * moment the view arrived), or `null` while it does not run: display only, the server decides.
    */
   timerDeadline: number | null;
+  /** The same for the next step of mission 30 ("Go", the next stop or the end). */
+  speedDeadline: number | null;
   /**
    * Follows the platform's view: picks are forgotten when a new mission starts; what others did
    * shows as toasts (a teammate's Double Detector, the Equipment cards used and unlocked, a
-   * Walkie-Talkies offer), never for the view a reconnect brings.
+   * Walkie-Talkies offer, mission 30's stops), never for the view a reconnect brings.
    */
   onView: (
     view: BombBustersView,
@@ -104,13 +117,15 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
     }),
   flow: null,
   setFlow: (flow) => set({ flow }),
+  signal: null,
   busy: false,
   send: async (move) => {
     if (get().busy) return false;
     set({ busy: true });
     try {
       const ok = await platform().send(move);
-      if (ok) set({ choices: {}, flow: null });
+      if (ok && isSignalMove(move)) get().choose('signal', null);
+      else if (ok) set({ choices: {}, flow: null });
       return ok;
     } finally {
       set({ busy: false });
@@ -118,13 +133,18 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
   },
   stale: false,
   timerDeadline: null,
+  speedDeadline: null,
   setStale: () => {
     if (!get().stale) set({ stale: true });
   },
   onView: (view, before, presence = null) => {
     const live = !get().stale;
     const timer = view.phase === 'waiting' ? undefined : view.missionData.timer;
-    set({ timerDeadline: timer?.running ? Date.now() + timer.leftMs : null });
+    const stepLeft = view.phase === 'waiting' ? undefined : view.missionData.speed?.leftMs;
+    set({
+      timerDeadline: timer?.running ? Date.now() + timer.leftMs : null,
+      speedDeadline: timer?.running && stepLeft !== undefined ? Date.now() + stepLeft : null,
+    });
     if (!live) set({ stale: false });
     // A mission that just ended goes into the Mission record (once): signed in, the server wrote
     // the account's entry before this view was sent; a guest keeps it on this device.
@@ -140,6 +160,10 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
     if (live && sameMission) {
       detectorToast(view, before, presence);
       equipmentToasts(view, before, presence);
+      speedToasts(view, before, presence);
+      showSignal(view, before);
+    } else if (!sameMission) {
+      set({ signal: null });
     }
     // Another mission (or the first deal), another turn or phase: old picks no longer fit.
     if (
@@ -159,6 +183,9 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
       set({ choices: {}, flow: keep ? flow : null });
     } else if (sameMission) {
       forgetMoved(view, before);
+      forgetCanceled(view, before);
+      forgetForbidden(view, before);
+      forgetStaleClues(view);
     }
     // Mission 18: the player indicated cuts the turn's value, so it is named for them.
     const radar = view.phase === 'waiting' ? undefined : view.missionData['bat-radar'];
@@ -183,7 +210,16 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
       set({ flow: null });
     }
   },
-  reset: () => set({ choices: {}, flow: null, busy: false, stale: false, timerDeadline: null }),
+  reset: () =>
+    set({
+      choices: {},
+      flow: null,
+      signal: null,
+      busy: false,
+      stale: false,
+      timerDeadline: null,
+      speedDeadline: null,
+    }),
   records: loadRecords(),
   syncRecords: async () => {
     if (!signedIn()) return void set({ records: loadRecords() });
@@ -219,6 +255,64 @@ function forgetMoved(view: TableView, before: TableView): void {
     choices: kept,
     flow: flow && { ...flow, wires: flow.wires.filter((wire) => !moved(wire)) },
   });
+}
+
+/**
+ * Clue cards (mission 25) are offered anew each turn: a pick made with a clue that is no longer
+ * offered is dropped with its value, so it can never turn into a number said aloud.
+ */
+function forgetStaleClues(view: TableView): void {
+  const offered = view.missionData.clues?.offered ?? [];
+  const { choices, flow } = useBombBusters.getState();
+  const stale = (clue: string | undefined | null) => !!clue && !offered.includes(clue);
+  const next = { ...choices };
+  if (stale(choices.clue)) for (const field of ['clue', 'value', 'own']) delete next[field];
+  if (stale(choices.rayClue))
+    for (const field of ['rayClue', 'rayValue', 'rayOwn']) delete next[field];
+  const flowStale = flow !== null && stale(flow.clue);
+  if (Object.keys(next).length === Object.keys(choices).length && !flowStale) return;
+  useBombBusters.setState({
+    choices: next,
+    flow: flowStale ? { ...flow, value: null, clue: null } : flow,
+  });
+}
+
+/** An answer no longer awaited (mission 30's stops cancel it): the wire picked for it is forgotten. */
+function forgetCanceled(view: TableView, before: TableView): void {
+  if (!before.pending || view.pending) return;
+  const next = { ...useBombBusters.getState().choices };
+  delete next.answer;
+  delete next.swap;
+  useBombBusters.setState({ choices: next });
+}
+
+/**
+ * Mission 30's stops may change what can be cut in the middle of a turn (the three Number cards, the
+ * yellow shot): the picks made before no longer fit.
+ */
+function forgetForbidden(view: TableView, before: TableView): void {
+  const bound = (table: TableView) => `${speedValues(table)?.join() ?? ''}:${yellowShotDue(table)}`;
+  if (bound(view) !== bound(before)) useBombBusters.setState({ choices: {} });
+}
+
+/** Shows the mute expert's new signal for a moment, on every board (mission 30). */
+function showSignal(view: TableView, before: TableView): void {
+  const signal = view.missionData.speed?.ping;
+  if (!signal || signal.n === before.missionData.speed?.ping?.n) return;
+  useBombBusters.setState({ signal });
+  setTimeout(() => {
+    // A newer signal has its own time.
+    if (useBombBusters.getState().signal === signal) useBombBusters.setState({ signal: null });
+  }, SIGNAL_MS);
+}
+
+/** A toast for each stop of mission 30 since the last view. */
+function speedToasts(view: TableView, before: TableView, presence: SeatPresence | null): void {
+  const seen = before.missionData.speed?.stops.length;
+  if (seen === undefined) return;
+  for (const stop of view.missionData.speed?.stops.slice(seen) ?? []) {
+    toast.message(stopToast(view, presence, stop), { duration: 8000 });
+  }
 }
 
 /** A toast for a Double Detector someone else just used (the card turned facedown). */
@@ -289,11 +383,14 @@ export function logLine(
         gotTo: wire(entry.got.to),
       });
     case 'general-radar': {
+      if (entry.aloud === 'skull') {
+        return t('last.aloudSkull', { name, value: namedLabel(entry.value, entry.clue) });
+      }
       const { yes, no } = radarAnswers(view, presence, entry.answers);
       const none = t('equipment.radarNobody');
       return t('toast.log.general-radar', {
         name,
-        value: entry.value,
+        value: namedLabel(entry.value, entry.clue),
         answers: `${t('equipment.radarYes', { list: yes.join(', ') || none })}. ${t(
           'equipment.radarNo',
           { list: no.join(', ') || none },
@@ -362,6 +459,17 @@ function equipmentToasts(view: TableView, before: TableView, presence: SeatPrese
           })
         : t('toast.discardNumber', { number: event.number }),
     );
+  }
+  // Mission 23: a card discarded at the end of a round, then the deck turned faceup.
+  const four = view.missionData['cut-four'];
+  const fourBefore = before.missionData['cut-four'];
+  if (four && fourBefore) {
+    for (const card of four.discarded.slice(fourBefore.discarded.length)) {
+      toast.message(t('toast.cutFourDiscard', { card: t(`equipment.names.${card}`) }));
+    }
+    if (four.done && !fourBefore.done && fourBefore.deck > 0) {
+      toast.message(t('toast.cutFourDeck'));
+    }
   }
   const swap = view.pending?.kind === 'swap' ? view.pending : null;
   if (swap && before.pending?.kind !== 'swap' && swap.by !== view.you) {

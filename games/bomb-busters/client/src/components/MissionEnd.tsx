@@ -4,7 +4,7 @@
 // the same config) or "Next mission" (a rematch with the next mission's config). A rematch needs
 // every seated player: the first press is an offer, the others accept it or say "Not now"; the
 // player who offered can take it back.
-import type { MissionId, SeatId, TableView } from '@bomb-busters/rules';
+import { speedValues, type MissionId, type SeatId, type TableView } from '@bomb-busters/rules';
 import { Button } from '@platform/ui/components/button';
 import { GameOverFrame, OfferNote } from '@platform/ui/GameOver';
 import { seatInfo, type RematchState, type SeatPresence } from '@platform/ui/game';
@@ -48,6 +48,21 @@ export function MissionEnd({
   }, [outcomeId]);
   if (!view.ended) return null;
   const { won, reason } = view.ended;
+  const reasonText = () => {
+    // Mission 30 is won with the three Number cards' wires, whatever else is left.
+    if (won && speedValues(view)) return t('end.speedCards');
+    // Mission 23's special action went wrong: the stored reason is `red-wire` (Q79), but the 4 wires
+    // named were just not all of the Number card's value.
+    const last = view.lastAction;
+    if (reason === 'red-wire' && last?.type === 'cut-four' && last.result === 'red-wire') {
+      return t('end.cutFourWrong');
+    }
+    // Mission 13's "Cut the 3 red wires" went wrong: the same, the 3 wires named were not all red.
+    if (reason === 'red-wire' && last?.type === 'cut-reds' && last.result === 'red-wire') {
+      return t('end.cutRedsWrong');
+    }
+    return t(`end.reason.${reason}`);
+  };
   const ready = outcomeId === null || shownFor === outcomeId;
   const hidden = hiddenFor !== false && hiddenFor === rematch.by;
   const { you } = view;
@@ -74,7 +89,7 @@ export function MissionEnd({
       won={won}
       icon={won ? PartyPopper : Bomb}
       title={t(won ? 'end.won' : 'end.lost')}
-      description={t(`end.reason.${reason}`)}
+      description={reasonText()}
       hidden={hidden}
       onHideResult={() => setHiddenFor(rematch.by)}
       onShowResult={() => setHiddenFor(false)}

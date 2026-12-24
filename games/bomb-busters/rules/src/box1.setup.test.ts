@@ -110,7 +110,8 @@ describe('the missions of the first box', () => {
     expect(missionOf('m10').card!.title).toBe('A Rough Patch');
     expect(missionOf('m18').card!.title).toBe('BAT-Helping-Hand');
     expect(missionOf('m19').card!.title).toBe('In the Belly of the Beast');
-    expect(Object.keys(MISSIONS)).not.toContain('m20');
+    expect(Object.keys(MISSIONS)).toContain('m20');
+    expect(Object.keys(MISSIONS)).toContain('m30');
   });
 
   it('use the right modules, and the generic texts but for mission 19', () => {

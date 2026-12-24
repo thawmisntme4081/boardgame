@@ -6,6 +6,7 @@
 import type { WireView } from '@bomb-busters/rules';
 import { useFeedbackOf } from '../lib/feedback';
 import { InfoToken } from './InfoToken';
+import { XToken } from './XToken';
 import { INFO_RATIO, LYING_RATIO, TILE_GAP, TILE_RATIO, TILE_WIDTH } from '../lib/tiles';
 import { EmptySlot, Wire, type Ring, type WireFx } from './Wire';
 
@@ -38,6 +39,8 @@ export interface StandProps {
   reserveFront?: boolean;
   /** The blue value a mission treats as red (mission 11), drawn marked on an own stand. */
   redValue?: number | null;
+  /** The wires with an X token in front of them (mission 20), in any stand. */
+  xWires?: readonly string[];
 }
 
 export function Stand({
@@ -51,6 +54,7 @@ export function Stand({
   labelOf,
   reserveFront = false,
   redValue = null,
+  xWires = [],
 }: StandProps) {
   const feedback = useFeedbackOf();
   // A failed cut wins over "cut": the red wire that exploded shakes, it does not glow green.
@@ -64,7 +68,7 @@ export function Stand({
           : null;
   const gap = own ? TILE_GAP.own : TILE_GAP.mate;
   const front = (wire: WireView) => own && wire.status !== 'uncut';
-  const hasFront = wires.some((w) => front(w) || w.info !== null);
+  const hasFront = wires.some((w) => front(w) || w.info !== null || xWires.includes(w.id));
   const reserved = own
     ? Math.round(width * TILE_RATIO * LYING_RATIO)
     : Math.round(Math.round(width * INFO_RATIO.width) * INFO_RATIO.height);
@@ -161,6 +165,7 @@ export function Stand({
             className="flex flex-col items-center gap-1"
           >
             {front(wire) ? cell(wire, i, 'lying') : null}
+            {xWires.includes(wire.id) && <XToken width={width} />}
             {wire.info !== null && (
               <InfoToken value={wire.info} width={width} fresh={!!feedback?.tokens.has(wire.id)} />
             )}

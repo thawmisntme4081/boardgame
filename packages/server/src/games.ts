@@ -103,6 +103,7 @@ const bombBustersRecord = z.object({
   seat: z.enum(BOMB_BUSTERS_SEATS),
   result: z.enum(['won', 'lost']),
   reason: z.enum(END_REASONS),
+  detail: z.enum(['cut-reds', 'cut-four']).optional(),
   players: z.number().int().min(1).max(5),
   others: z.array(z.string().max(40)).max(4),
   captain: z.string().max(40).nullable(),
