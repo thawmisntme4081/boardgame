@@ -86,9 +86,9 @@ function lastRoundWithATie(rooms: RoomManager, room: Room<FactoriesState>): void
 }
 
 describe('the registry entry (task 1)', () => {
-  it('holds the three games and the Factories settings', () => {
+  it('holds the four games and the Factories settings', () => {
     const registry = createRegistry();
-    expect([...registry.keys()].sort()).toEqual([GAME, 'pandemic', 'sky-team']);
+    expect([...registry.keys()].sort()).toEqual(['bomb-busters', GAME, 'pandemic', 'sky-team']);
     const entry = registry.get(GAME)!;
     expect(entry.definition).toBe(fantasticFactories);
     expect(entry.keepEnded).toEqual({ abandoned: DAY_MS, over: 30 * DAY_MS });

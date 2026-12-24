@@ -20,6 +20,7 @@ import {
   type GameSettings,
   type GameState,
 } from './games';
+import { log } from './log';
 import {
   fromStored,
   hashToken,
@@ -132,8 +133,8 @@ const newMatchId = (code: string, number: number) =>
 
 /**
  * A match from its log: the latest snapshot, then the moves made after it. A match saved by
- * an older rules version goes through the game's `migrate` first; without one it cannot be
- * loaded (`undefined`).
+ * an older rules version goes through the game's `migrate` first; without one, or when `migrate`
+ * throws (a version it does not support), it cannot be loaded (`undefined`, logged as a warning).
  */
 export function restoreMatch<S, M, V, C>(
   definition: GameDefinition<S, M, V, C>,
@@ -142,8 +143,23 @@ export function restoreMatch<S, M, V, C>(
   const { match, snapshot, moves } = loaded;
   let state: S;
   if (match.rulesVersion === definition.version) state = snapshot.state as S;
-  else if (definition.migrate) state = definition.migrate(snapshot.state, match.rulesVersion);
-  else return undefined;
+  else if (definition.migrate) {
+    try {
+      state = definition.migrate(snapshot.state, match.rulesVersion);
+    } catch (error) {
+      log.warn(
+        {
+          game: definition.id,
+          match: match.id,
+          from: match.rulesVersion,
+          to: definition.version,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'match not migrated',
+      );
+      return undefined;
+    }
+  } else return undefined;
   const played = moves.map(({ move, by, at }) => ({ move: move as M, by, at }));
   return { state: replay(definition, state, played), version: moves.at(-1)?.n ?? snapshot.n };
 }
@@ -225,7 +241,8 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
 
   /**
    * Adds games a device kept before sign-in to the account's Flight Log. Invalid records are
-   * skipped; one already there (same game, scenario, seat and end time) is not added twice.
+   * skipped; one already there (same game and the same key from the game's `importRecord`, e.g.
+   * Sky Team's scenario, seat and end time) is not added twice.
    * Returns how many records were valid, or `undefined` if the game cannot import.
    */
   importFlightLog(userId: string, gameId: string, raw: unknown[]): number | undefined {
@@ -234,11 +251,10 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
     const entries = raw.flatMap((item) => {
       const parsed = entry.importRecord!(item);
       if (!parsed) return [];
-      const { seat, scenario } = parsed.record as { seat: string; scenario: string };
       return [
         {
           userId,
-          matchId: `import:${gameId}:${scenario}:${seat}:${parsed.at}`,
+          matchId: `import:${gameId}:${parsed.key}`,
           gameId,
           endedAt: parsed.at,
           record: parsed.record,
@@ -356,13 +372,14 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
     socketId: string,
     ip = 'unknown',
     request: { game?: string; config?: unknown; userId?: string } = {},
-  ): Result<Seated<S, C>> {
+  ): Result<Seated<S, C>, string> {
     if (this.sockets.has(socketId)) return err('already-in-room');
     const gameId = request.game ?? DEFAULT_GAME;
     const entry = this.games.get(gameId);
     if (!entry) return err('unknown-game');
-    const config = configFor(entry, request.config);
-    if (!config) return err('bad-request');
+    const checked = configFor(entry, request.config);
+    if (!checked.ok) return checked;
+    const { config } = checked;
     const fromIp = [...this.rooms.values()].filter((r) => r.creatorIp === ip).length;
     if (fromIp >= this.maxRoomsPerIp) return err('too-many-rooms');
     const code = this.newCode();
@@ -610,13 +627,14 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
     seenMatch: string,
     seat: SeatId,
     request?: unknown,
-  ): Result<void> {
+  ): Result<void, string> {
     const entry = this.entry(room);
-    const config =
+    const checked =
       request === undefined
-        ? room.config
-        : (configFor(entry, request, room.config) as C | undefined);
-    if (!config) return err('bad-request');
+        ? { ok: true as const, config: room.config }
+        : configFor(entry, request, room.config);
+    if (!checked.ok) return checked;
+    const config = checked.config as C;
     const { definition } = entry;
     const started = definition.started?.(room.game) ?? true;
     const same = JSON.stringify(config) === JSON.stringify(room.config);
@@ -845,11 +863,12 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
     const { definition, flightRecord } = this.entry(room);
     if (!this.store || !flightRecord) return;
     const players = this.players(room);
+    const names = Object.fromEntries(players.map((p) => [p.seat, p.name]));
     const entries = players.flatMap((player) => {
       if (!player.userId) return [];
       const view = definition.view(room.game, player.seat, at);
       const others = players.filter((p) => p !== player).map((p) => p.name);
-      const record = flightRecord(view, others, at);
+      const record = flightRecord(view, others, at, names);
       return record == null
         ? []
         : [

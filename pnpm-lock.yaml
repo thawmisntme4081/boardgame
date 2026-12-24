@@ -212,6 +212,68 @@ importers:
         specifier: ^5.0.2
         version: 5.0.2(@opentelemetry/api@1.9.1)(@types/node@26.6.3)(jsdom@30.1.1(@noble/hashes@2.4.0))(vite@8.3.1(@types/node@26.6.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  games/bomb-busters/client:
+    dependencies:
+      '@bomb-busters/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@fontsource/rajdhani':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@platform/ui':
+        specifier: workspace:*
+        version: link:../../../packages/ui
+      i18next:
+        specifier: ^26.4.2
+        version: 26.4.2(typescript@6.0.3)
+      lucide-react:
+        specifier: ^1.48.0
+        version: 1.48.0(react@19.3.0)
+      react:
+        specifier: ^19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: ^19.3.0
+        version: 19.3.0(react@19.3.0)
+      react-i18next:
+        specifier: ^17.0.15
+        version: 17.0.15(i18next@26.4.2(typescript@6.0.3))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
+      sonner:
+        specifier: ^2.0.8
+        version: 2.0.8(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      zustand:
+        specifier: ^5.0.15
+        version: 5.0.15(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: ^6.1.1
+        version: 6.1.1(vite@8.3.1(@types/node@26.6.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+      jsdom:
+        specifier: ^30.1.1
+        version: 30.1.1(@noble/hashes@2.4.0)
+      vite:
+        specifier: ^8.3.1
+        version: 8.3.1(@types/node@26.6.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+
+  games/bomb-busters/rules:
+    dependencies:
+      '@platform/engine':
+        specifier: workspace:*
+        version: link:../../../packages/engine
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.5
+    devDependencies:
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+
   games/fantastic-factories/client:
     dependencies:
       '@factories/rules':
@@ -460,6 +522,9 @@ importers:
 
   packages/server:
     dependencies:
+      '@bomb-busters/rules':
+        specifier: workspace:*
+        version: link:../../games/bomb-busters/rules
       '@factories/rules':
         specifier: workspace:*
         version: link:../../games/fantastic-factories/rules
@@ -579,6 +644,12 @@ importers:
 
   packages/web:
     dependencies:
+      '@bomb-busters/client':
+        specifier: workspace:*
+        version: link:../../games/bomb-busters/client
+      '@bomb-busters/rules':
+        specifier: workspace:*
+        version: link:../../games/bomb-busters/rules
       '@factories/client':
         specifier: workspace:*
         version: link:../../games/fantastic-factories/client
@@ -1329,6 +1400,9 @@ packages:
 
   '@fontsource/barlow@5.3.1':
     resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
+
+  '@fontsource/rajdhani@5.3.1':
+    resolution: {integrity: sha512-2rE8x/2ITnmSPlzmSC050mY7E3D/JYxKtNwKHj1BsMemLa7XpNnJEZz0Bf/KxYIIU2NOfuimKArutW3NePeHyw==}
 
   '@formatjs/ecma402-abstract@2.3.6':
     resolution: {integrity: sha512-HJnTFeRM2kVFVr5gr5kH1XP6K0JcJtE7Lzvtr3FS/so5f1kpsqqqxy5JF+FRaO6H2qmcMfAUIox7AJteieRtVw==}
@@ -6872,6 +6946,8 @@ snapshots:
   '@fontsource/barlow-condensed@5.3.1': {}
 
   '@fontsource/barlow@5.3.1': {}
+
+  '@fontsource/rajdhani@5.3.1': {}
 
   '@formatjs/ecma402-abstract@2.3.6':
     dependencies:

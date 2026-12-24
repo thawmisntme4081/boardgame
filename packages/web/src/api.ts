@@ -222,10 +222,11 @@ function followMatch(result: Extract<JoinResult, { ok: true }>): void {
   match.seq = Math.max(match.seq, result.seq);
 }
 
-async function onJoined(result: JoinResult | null, name: string): Promise<boolean> {
+/** `game`: the game being created, whose own codes may refuse its setup. */
+async function onJoined(result: JoinResult | null, name: string, game?: string): Promise<boolean> {
   if (!result) return false;
   if (!result.ok) {
-    toast.error(errorText(result.error));
+    toast.error(errorText(result.error, game));
     return false;
   }
   await loadGame(result.game).catch(() => undefined);
@@ -247,7 +248,7 @@ async function onJoined(result: JoinResult | null, name: string): Promise<boolea
 export async function createRoom(name: string, game: string, config: unknown): Promise<boolean> {
   await loadGame(game).catch(() => undefined);
   const result = await withTimeout(() => emit().emitWithAck('room:create', { name, game, config }));
-  return onJoined(result, name);
+  return onJoined(result, name, game);
 }
 
 export async function joinRoom(code: string, name: string): Promise<boolean> {

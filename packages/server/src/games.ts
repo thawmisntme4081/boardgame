@@ -1,6 +1,18 @@
 // The game registry: the only place the platform code learns which games it hosts. A room
 // names its game by id; the lobby's choices and the server's own settings make its config.
 import type { GameDefinition } from '@platform/engine';
+import {
+  END_REASONS,
+  MISSION_IDS,
+  minPlayersOf,
+  missionRecord,
+  SEATS as BOMB_BUSTERS_SEATS,
+} from '@bomb-busters/rules';
+import {
+  bombBusters,
+  bombBustersLobbySchema,
+  e2ePatch as bombBustersE2ePatch,
+} from '@bomb-busters/rules/definition';
 import type { FactoriesState } from '@factories/rules';
 import { factoriesLobbySchema, fantasticFactories } from '@factories/rules/definition';
 import { armAutoRoll, recordOf } from '@sky/rules';
@@ -29,6 +41,11 @@ export interface TypedGameEntry<S, M, V, C extends GameConfig> {
   /** The server's own settings for this game (round lengths…); players cannot change them. */
   settings: Partial<C>;
   /**
+   * The codes of the game's own schemas that a player gets as they are when a config is refused;
+   * any other refusal is `bad-request`.
+   */
+  refusals?: readonly string[];
+  /**
    * How long an ended match stays in the store, by how it ended; then it is deleted, log and
    * all. A status left out is kept for good (long games played over days must not lose one).
    */
@@ -40,14 +57,22 @@ export interface TypedGameEntry<S, M, V, C extends GameConfig> {
   idleTtlMs?: number;
   /**
    * A seat's entry in its account's Flight Log, from its final view: `others` are the other
-   * players' names. A game without one keeps no Flight Log.
+   * players' names, `names` every seated player's name by seat (the seat's own included; a seat
+   * whose player left has none). A game without one keeps no Flight Log.
    */
-  flightRecord?(view: V, others: string[], at: number): unknown;
+  flightRecord?(
+    view: V,
+    others: string[],
+    at: number,
+    names: Partial<Record<string, string>>,
+  ): unknown;
   /**
-   * A record a device kept before its owner signed in: the checked record and its end time, or
-   * `undefined` when it is not a valid one. Without it, a game's records cannot be imported.
+   * A record a device kept before its owner signed in: the checked record, its end time and its
+   * `key`, which tells one game from another for this game (the same game imported from a
+   * second device has the same key, so it is added once); `undefined` when it is not a valid
+   * record. Without it, a game's records cannot be imported.
    */
-  importRecord?(raw: unknown): { record: unknown; at: number } | undefined;
+  importRecord?(raw: unknown): { record: unknown; at: number; key: string } | undefined;
   /**
    * Test-only (`E2E_HOOKS`): the state after merging `patch` into `game` at `now`, so an end-to-end
    * test can start from a prepared position. Without it, the game has no test route.
@@ -76,6 +101,23 @@ const skyTeamRecord = z.object({
   rounds: z.number().int().min(0).max(100),
   at: z.number().int().positive(),
 });
+
+/** Bomb Busters' Mission record entry (`missionRecord` in `@bomb-busters/rules`). */
+const bombBustersRecord = z.object({
+  v: z.literal(1),
+  mission: z.enum(MISSION_IDS),
+  seat: z.enum(BOMB_BUSTERS_SEATS),
+  result: z.enum(['won', 'lost']),
+  reason: z.enum(END_REASONS),
+  detail: z.enum(['cut-reds', 'cut-four']).optional(),
+  players: z.number().int().min(1).max(5),
+  others: z.array(z.string().max(40)).max(4),
+  captain: z.string().max(40).nullable(),
+  at: z.number().int().positive(),
+});
+
+/** Bomb Busters' refusals of a mission with too few players (`mission-needs-3`). */
+const MISSION_REFUSALS = [...new Set(MISSION_IDS.map((id) => `mission-needs-${minPlayersOf(id)}`))];
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -108,7 +150,10 @@ export function createRegistry(settings: GameSettings = {}): GameRegistry {
         flightRecord: (view, others, at) => recordOf(view, others[0] ?? '', at),
         importRecord: (raw) => {
           const parsed = skyTeamRecord.safeParse(raw);
-          return parsed.success ? { record: parsed.data, at: parsed.data.at } : undefined;
+          if (!parsed.success) return undefined;
+          const { scenario, seat, at } = parsed.data;
+          // The key the server built before keys were the game's own: stored keys stay the same.
+          return { record: parsed.data, at, key: `${scenario}:${seat}:${at}` };
         },
         // A prepared Total Trust strategy phase still rolls by itself.
         e2ePatch: (game, patch, now) => armAutoRoll({ ...game, ...patch }, now),
@@ -140,25 +185,58 @@ export function createRegistry(settings: GameSettings = {}): GameRegistry {
         e2ePatch: (game, patch) => ({ ...game, ...patch }) as FactoriesState,
       }),
     ],
+    [
+      bombBusters.id,
+      register({
+        definition: bombBusters,
+        lobby: bombBustersLobbySchema,
+        settings: settings[bombBusters.id] ?? {},
+        refusals: MISSION_REFUSALS,
+        // Kept like the other games' ended matches. No `idleTtlMs`: a mission takes about 30
+        // minutes, so the platform default applies. Mission 10's timer is the game's own
+        // (`schedule` / `time-up`).
+        keepEnded: SKY_TEAM_KEEP_ENDED,
+        // The account's Mission record (the game's name for its Flight Log entries).
+        flightRecord: (view, _others, at, names) => missionRecord(view, names, at),
+        importRecord: (raw) => {
+          const parsed = bombBustersRecord.safeParse(raw);
+          if (!parsed.success) return undefined;
+          const { mission, seat, at } = parsed.data;
+          return { record: parsed.data, at, key: `${mission}:${seat}:${at}` };
+        },
+        // A prepared position: the patch's fields replace the game's, and a mission timer starts
+        // again from now, so it is armed afresh (test routes only).
+        e2ePatch: (game, patch, now) => bombBustersE2ePatch(game, patch, now),
+      }),
+    ],
   ]);
 }
 
 /**
  * The config for a new match: the lobby's choices (`request`, checked by the game's lobby
  * schema) over `base` (the room's last config, for a rematch), with the server's settings on
- * top. `undefined` when the request is not valid.
+ * top. A refusal is `bad-request`, or the game's own code when its schema gives one listed in the
+ * entry's `refusals` (Bomb Busters' `mission-needs-3`).
  */
 export function configFor(
   entry: GameEntry,
   request: unknown,
   base: GameConfig = {},
-): GameConfig | undefined {
+): { ok: true; config: GameConfig } | { ok: false; error: string } {
   const choices = entry.lobby.safeParse(request ?? {});
-  if (!choices.success) return undefined;
+  if (!choices.success) return { ok: false, error: refusalOf(entry, choices.error) };
   const config = entry.definition.configSchema.safeParse({
     ...base,
     ...choices.data,
     ...entry.settings,
   });
-  return config.success ? config.data : undefined;
+  return config.success
+    ? { ok: true, config: config.data }
+    : { ok: false, error: refusalOf(entry, config.error) };
+}
+
+/** The game's own code for a refused config (one of its `refusals`), or `bad-request`. */
+function refusalOf(entry: GameEntry, error: z.ZodError): string {
+  const own = error.issues.find(({ message }) => entry.refusals?.includes(message));
+  return own?.message ?? 'bad-request';
 }
