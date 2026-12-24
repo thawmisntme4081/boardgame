@@ -105,7 +105,7 @@ describe('the registry import keys', () => {
       'x',
       {},
       mission({ v: 2 as 1 }),
-      mission({ mission: 'm31' as never }),
+      mission({ mission: 'm43' as never }),
       mission({ seat: 'p6' as never }),
       mission({ result: 'draw' as never }),
       mission({ reason: 'boom' as never }),
@@ -128,7 +128,7 @@ describe('the lobby refuses a bad config on room:create', () => {
     { players: 6 },
     { players: 2.5 },
     { players: '3' },
-    { mission: 'm31' },
+    { mission: 'm43' },
     { mission: 3 },
     { players: 3, mission: 'nope' },
   ];

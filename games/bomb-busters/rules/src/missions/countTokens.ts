@@ -1,4 +1,4 @@
-// Mission 24's x1 / x2 / x3 tokens (module `count-tokens`; Q81, Q82): they replace the Info tokens
+// The x1 / x2 / x3 tokens of missions 24 and 40 (module `count-tokens`; Q81, Q82, Q138): they replace the Info tokens
 // for the whole mission (setup, failed cuts, Post-It). A token in front of a wire says how many
 // wires of that wire's value its own stand holds, cut ones included (yellow wires count as one
 // value). There is no x4: a wire whose value has 4 wires on its stand takes no token, so setup and

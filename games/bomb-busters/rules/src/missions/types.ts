@@ -1,6 +1,7 @@
 // The setup types every mission file uses: the blue wires used, the red and yellow counts ("x out
 // of y", the tiles the red and yellow wires are drawn from), the Equipment cards on the board,
 // its special rules and the keys of its success and failure texts.
+import type { DialSection } from '../types';
 import type { Face } from '../wires';
 import type { MissionId } from './index';
 
@@ -22,11 +23,19 @@ export type WireCount = (
   { kind: 'exact'; count: number } | { kind: 'out-of'; keep: number; of: number }
 ) & { pool?: WirePool };
 
+/**
+ * A count as a mission's data writes it: a `WireCount`, or one wire per player, at most `max`
+ * (mission 41's yellow wires), which `setupFor` turns into the exact count for the table.
+ */
+export type MissionCount = WireCount | { kind: 'per-player'; max: number };
+
 /** An exact count, from `pool` when given. */
 export const exact = (count: number, pool?: WirePool): WireCount =>
   pool ? { kind: 'exact', count, pool } : { kind: 'exact', count };
 /** "`keep` out of `of`". */
 export const outOf = (keep: number, of: number): WireCount => ({ kind: 'out-of', keep, of });
+/** One wire per player, at most `max`. */
+export const onePerPlayer = (max: number): MissionCount => ({ kind: 'per-player', max });
 
 /**
  * Equipment cards on the board: none, or one per player drawn at random (from mission 3 on), a
@@ -78,6 +87,8 @@ export interface MissionSetup {
   timerMs?: number;
   /** The timer's popups, for a mission with the `timer` module that has some (missions 19, 30). */
   timerPopups?: TimerPopups;
+  /** The dial's section at the start, when the card prints one (mission 41); else the player count's. */
+  dialStart?: DialSection;
 }
 
 /**
@@ -98,6 +109,20 @@ export interface MissionSetup {
  * The second box (missions 20 to 30): `x-wires`, `parity-tokens`, `negative-tokens`, `token-gift`,
  * `cut-four`, `count-tokens`, `clues`, `flip-numbers`, `no-detectors`, `token-line`, `careless`,
  * `guessing`, and `speed` (mission 30's timed steps, on the `timer`).
+ * The third box (missions 31 to 42):
+ * - `character-pick`: the experts but the Captain may take a new character (every mission but 34);
+ * - `constraint-choice`: each expert chooses a Constraint card A-E (mission 31);
+ * - `constraint-shared`: one visible Constraint card, replaced by the Captain (mission 32);
+ * - `weakest-link`: character and Constraint cards dealt facedown (mission 34);
+ * - `x-single`: an X wire per stand, cut after the 4 yellow wires (mission 35);
+ * - `moving-sequence`: the Sequence card at either end of a line of Number cards (mission 36);
+ * - `constraint-joker`: one visible Constraint card, replaced as values are cut (mission 37);
+ * - `flipped-wire`: a wire the Captain does not see (mission 38);
+ * - `random-info`: the setup Info tokens drawn at random (missions 39 and 41);
+ * - `noble-wires`: 4 wires cut together, then Number cards dealt (mission 39);
+ * - `captain-skips-two`: no setup token for the 2-player Captain (mission 40);
+ * - `tripwires`: a yellow wire each, found by pointing (mission 41);
+ * - `circus`: the events of the show (mission 42).
  */
 export const MISSION_RULES = [
   'sequence',
@@ -123,15 +148,32 @@ export const MISSION_RULES = [
   'careless',
   'guessing',
   'speed',
+  'character-pick',
+  'constraint-choice',
+  'constraint-shared',
+  'weakest-link',
+  'x-single',
+  'moving-sequence',
+  'constraint-joker',
+  'flipped-wire',
+  'random-info',
+  'noble-wires',
+  'captain-skips-two',
+  'tripwires',
+  'circus',
 ] as const;
 export type MissionRule = (typeof MISSION_RULES)[number];
 
 /** The box a mission comes in, for the mission picker: the training missions, then each box. */
-export const MISSION_BOXES = ['training', 'box-1', 'box-2'] as const;
+export const MISSION_BOXES = ['training', 'box-1', 'box-2', 'box-3'] as const;
 export type MissionBox = (typeof MISSION_BOXES)[number];
 
-export interface Mission extends MissionSetup {
+export interface Mission extends Omit<MissionSetup, 'red' | 'yellow'> {
   id: MissionId;
+  red: MissionCount | null;
+  yellow: MissionCount | null;
+  /** The fewest players the card allows, when more than 2 (mission 34: 3, Q129). */
+  minPlayers?: number;
   /** The number printed on the card; `null` for the development mission. */
   number: number | null;
   /** The box the card comes in (the development mission is listed with the training). */

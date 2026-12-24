@@ -7,6 +7,7 @@
 import { wiresOf, type BombBustersView, type TableView } from '@bomb-busters/rules';
 import type { Connection } from '@platform/ui/game';
 import { createContext, useContext, useState } from 'react';
+import { newResults, standsMoved } from './circus';
 
 export interface Feedback {
   /** Counts the changes, so an effect starts again on the next one (a React `key`). */
@@ -27,13 +28,17 @@ export interface Feedback {
 
 type Change = Omit<Feedback, 'id'>;
 
+/** Whether the last action cut a tripwire (mission 41): the only cut that moves the dial back. */
+const tripwireCut = ({ lastAction }: TableView): boolean =>
+  lastAction?.type === 'point-tripwire' && lastAction.result === 'cut';
+
 /** Whether `view` follows `before` in the same mission (no new deal, nothing undone). */
 function sameMission(before: TableView, view: TableView): boolean {
   return (
     before.mission === view.mission &&
     before.captain === view.captain &&
     before.seats.join() === view.seats.join() &&
-    view.dial >= before.dial &&
+    (view.dial >= before.dial || tripwireCut(view)) &&
     !(before.ended && !view.ended)
   );
 }
@@ -44,7 +49,8 @@ export function changeOf(before: BombBustersView, view: BombBustersView): Change
   if (!sameMission(before, view)) return null;
   const cut = new Set<string>();
   const tokens = new Set<string>();
-  for (const seat of view.seats) {
+  // Mission 42: once the stands moved, an id names another wire: nothing to compare.
+  for (const seat of standsMoved(view, before) ? [] : view.seats) {
     const old = new Map(wiresOf(before, seat).map(({ id, slot }) => [id, slot]));
     for (const { id, slot } of wiresOf(view, seat)) {
       const was = old.get(id);
@@ -63,13 +69,31 @@ export function changeOf(before: BombBustersView, view: BombBustersView): Change
   // Mission 30: a stop may move the needle too, long after a failed Dual Cut.
   const stopped =
     (view.missionData.speed?.stops.length ?? 0) > (before.missionData.speed?.stops.length ?? 0);
+  // Mission 34: so may the weakest link, stuck after an Equipment card, with no new action.
+  const linkStuck =
+    !fresh &&
+    !before.missionData['weakest-link']?.found &&
+    view.missionData['weakest-link']?.found?.reason === 'stuck';
+  // Mission 38: so may an expert's skipped turn, after an action that is not new.
+  const skippedOf = (table: TableView) => table.missionData['flipped-wire']?.skipped.length ?? 0;
+  const turnSkipped = !fresh && skippedOf(view) > skippedOf(before);
+  // Mission 42: so may the "Ta-da!" check.
+  const tadaMissed = newResults(view, before).some((result) => result.check);
+  // Mission 41: a wire pointed at that is no tripwire.
+  const noTripwire =
+    action?.type === 'point-tripwire' && action.result !== 'cut' && (dial || ended)
+      ? action.wire
+      : null;
   const failed =
     !stopped &&
+    !linkStuck &&
+    !turnSkipped &&
+    !tadaMissed &&
     action?.type === 'dual-cut' &&
     action.result !== 'cut' &&
     (dial || ended || (!!action.stabilized && fresh))
       ? (action.wire ?? action.target)
-      : null;
+      : noTripwire;
   const unlocked = new Set(
     view.equipment
       .filter(

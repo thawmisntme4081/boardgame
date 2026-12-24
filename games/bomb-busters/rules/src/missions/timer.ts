@@ -22,21 +22,13 @@
 // own `now` and whether the timer runs (the client's countdown is display only). The popups still
 // to come are in `missionSecret` too, so no view announces the surprise.
 import { endMission } from '../hand';
-import { fail, ok, type Board, type Check, type GameState, type SeatId } from '../types';
+import { fail, ok, type Board, type GameState } from '../types';
 import type { MissionModule } from './modules';
+import { ackPopup, checkAckPopup, popupWaits, type AckPopupMove, type MissionPopup } from './popup';
 import type { TimerPopups } from './types';
 
-/** "OK" on the open popup: the last seat's closes it and the clock runs from that moment. */
-export interface AckPopupMove {
-  type: 'ack-popup';
-}
-
-/** An open popup: the clock is stopped until every seat is in `acked`. */
-export interface TimerPopup {
-  id: 'opening' | 'surprise';
-  /** The seats that have pressed OK (an OK stays the seat's when its player leaves, Q70). */
-  acked: SeatId[];
-}
+/** The timer's popups (`popup.ts`). */
+export type TimerPopup = MissionPopup<'opening' | 'surprise'>;
 
 /** The timer's open data. */
 export interface TimerData {
@@ -66,16 +58,6 @@ export interface TimerSecret {
 /** The popup open on `board` (a state or a view), while play goes on. */
 const openPopup = (board: Board): TimerPopup | null =>
   (board.phase === 'playing' && board.missionData.timer?.popup) || null;
-
-/**
- * Whether `seat` may press OK now (on a state or a view: open data only). A held seat's OK is
- * waited for, so whoever takes the seat over presses it.
- */
-export function checkAckPopup(board: Board, seat: SeatId): Check {
-  const popup = openPopup(board);
-  if (!popup) return fail('no-popup');
-  return popup.acked.includes(seat) ? fail('already-acked') : ok;
-}
 
 /** Whether the timer should run on `state`: play goes on, no seat is held, no popup is open. */
 const shouldRun = (state: GameState, data: TimerData): boolean =>
@@ -160,15 +142,15 @@ export const timerModule: MissionModule<'timer'> = {
   },
   popup(board) {
     const popup = openPopup(board);
-    return popup && board.seats.filter((seat) => !popup.acked.includes(seat));
+    return popup && popupWaits(board, popup);
   },
-  checkMove: (board, seat, move) => (move.type === 'ack-popup' ? checkAckPopup(board, seat) : null),
+  checkMove: (board, seat, move) =>
+    move.type === 'ack-popup' ? checkAckPopup(openPopup(board), seat) : null,
   playMove(state, seat, move) {
     const data = state.missionData.timer;
     if (move.type !== 'ack-popup' || !data?.popup) return;
-    data.popup.acked.push(seat);
     // The last OK: `clock` then starts the countdown from this move's time.
-    if (state.seats.every((other) => data.popup?.acked.includes(other))) data.popup = null;
+    if (ackPopup(state, data.popup, seat)) data.popup = null;
   },
   moves: (board): AckPopupMove[] => (openPopup(board) ? [{ type: 'ack-popup' }] : []),
   clock(state, at) {

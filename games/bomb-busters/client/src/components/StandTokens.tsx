@@ -1,4 +1,4 @@
-// The Info tokens that lie beside a tile stand, not in front of a wire (missions 22 and 27): a
+// The Info tokens that lie beside a tile stand, not in front of a wire (missions 22, 27, 39 and 41): a
 // setup token reads "none of these in hand" (dashed, the number struck out), a token received
 // during play reads "received" (solid, with a dot). Public.
 import type { StandToken } from '@bomb-busters/rules';

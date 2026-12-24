@@ -11,18 +11,32 @@
 // mission 23 it cuts the 4 wires together once its view knows them, in mission 25 it names numbers
 // with the clues but for a slip now and then. In mission 30 it makes the yellow shot its view finds
 // likeliest, and once an expert is mute that expert signals and a teammate reports them now and then.
+// From mission 31 on it answers the setup steps (the character, the Constraint card, the Sequence card's end)
+// and the awaited moves of missions 36, 39 and 42 with any legal one, and uses its own character card as
+// it does the Equipment cards. In mission 32 the Captain replaces the constraint now and then, in mission 34 an
+// expert names the weakest link now and then (never the same guess twice), in mission 38 the Captain risks
+// a cut with the wire they do not see when nothing else is left, and seldom otherwise, in mission 41 it points at
+// a tripwire when that is worth at least its best cut, and in mission 42 it announces most cuts with
+// "Ta-da!" once the rule is on.
 //
 // `agentMove` knows no time. A mission with a clock is played with `timedAgent`, which gives each move a
-// time and plays the platform's scheduled moves when due (`time-up`, mission 30's stops).
+// time and plays the platform's scheduled moves when due (`time-up`, mission 30's stops, mission 42's events).
 import type { NextMove } from '@platform/engine/testing';
 import { pointedWires } from './detector';
-import { infoIsFake, inPlayCount, uncutElsewhere, valueOf } from './hand';
+import { blindWireOf, infoIsFake, inPlayCount, uncutElsewhere, valueOf } from './hand';
 import { legalMoves } from './legal';
 import { cutFourValue } from './missions/cutFour';
-import { missionPopup, missionSchedule, missionWaitsFor } from './missions/modules';
+import {
+  missionCheckTada,
+  missionPopup,
+  missionSchedule,
+  missionStandsApart,
+  missionWaitsFor,
+} from './missions/modules';
 import { lockedValues } from './missions/sequence';
 import { redValueOf } from './missions/redValue';
 import { standTokens } from './missions/standTokens';
+import { hasTripwires, holdsTripwire } from './missions/tripwires';
 import {
   checkMove,
   isSignalMove,
@@ -32,11 +46,16 @@ import {
   type CutRedsMove,
   type DualCutMove,
   type IndicateMove,
+  type PointTripwireMove,
+  type RevealRedMove,
+  type SoloCutMove,
 } from './moves';
 import { statedIn, withClues, type NamingMove } from './naming';
 import {
   parseWireId,
   slotAt,
+  wireId,
+  wiresOf,
   type Board,
   type BombBustersState,
   type GameState,
@@ -45,7 +64,7 @@ import {
   type WireId,
 } from './types';
 import { gameViewFor } from './views';
-import { BLUE_VALUES, tileOf, type NamedValue } from './wires';
+import { BLUE_VALUES, tileOf, type NamedValue, type PlayValue } from './wires';
 
 /** How often the agent guesses instead of playing its best Dual Cut. */
 const GUESS_RATE = 0.1;
@@ -57,7 +76,7 @@ const DETECTOR_RATE = 0.25;
 /** How often a step is an Equipment card from a random seat, when one is usable. */
 const EQUIPMENT_RATE = 0.2;
 /**
- * How often the agent still names a locked value (missions 9, 16), the red value (mission 11) or
+ * How often the agent still names a locked value (missions 9, 16, 36), the red value (mission 11) or
  * the value of the 4 wires to cut together (mission 23).
  */
 const AVOID_SLIP = 0.03;
@@ -70,6 +89,18 @@ const ALOUD_RATE = 0.05;
 /** Once an expert is mute (mission 30): how often a step is their signal, or a report of them speaking. */
 const PING_RATE = 0.08;
 const REPORT_RATE = 0.02;
+/** How often the Captain replaces the visible constraint before their action (mission 32). */
+const SWAP_CONSTRAINT_RATE = 0.15;
+/** How often an expert names the weakest link before their action (mission 34). */
+const ACCUSE_RATE = 0.08;
+/** How often the Captain risks the wire they do not see although they have another cut (mission 38). */
+const BLIND_RATE = 0.03;
+/** How much more than a cut a right point at a tripwire is worth: the dial moves back 1 (mission 41). */
+const TRIPWIRE_WORTH = 1.5;
+/** How often a cut is announced with "Ta-da!" once it may be (mission 42). */
+const TADA_RATE = 0.8;
+/** How often something is done during the read pause of a circus act (mission 42) before it ends. */
+const READING_RATE = 0.4;
 /** How long a move takes in a mission with a clock (ms): between these two, at random. */
 const THINK_MS = { min: 5_000, max: 25_000 } as const;
 /** A likelihood this high is a certainty (sums of shares are not exact). */
@@ -80,12 +111,33 @@ const pick = <T>(items: readonly T[], random: () => number): T =>
 
 /**
  * A known sort key for a slot: its face if seen, else a blue Info token's number (not a fake
- * token: it only says what the wire is not).
+ * token: it only says what the wire is not). `null` for a slot whose place says nothing.
  */
-function knownKey(slot: Slot, fake: boolean): number | null {
+function knownKey(slot: Slot | null, fake: boolean): number | null {
+  if (slot === null) return null;
   if (slot.face !== null) return tileOf(slot.face).sortKey;
   return typeof slot.info === 'number' && !fake ? slot.info : null;
 }
+
+/** The value of a slot as a sort key once cut, or revealed; `null` before. */
+const cutKey = (slot: Slot): number | null =>
+  slot.status === 'uncut' || slot.face === null ? null : tileOf(slot.face).sortKey;
+
+/**
+ * Whether the cut wires of a stand are not in order any more (mission 42's Juggler swapped some): their places
+ * say nothing of the wires around them.
+ */
+function isShuffled(stand: readonly Slot[]): boolean {
+  const keys = stand.map(cutKey).filter((key) => key !== null);
+  return keys.some((key, i) => i > 0 && key < keys[i - 1]!);
+}
+
+/** The teammates' uncut wires of `value` whose face `seat` sees (mission 38's flipped wire). */
+const seenElsewhere = (view: Board, seat: SeatId, value: PlayValue): number =>
+  view.seats
+    .filter((other) => other !== seat)
+    .flatMap((other) => wiresOf(view, other))
+    .filter(({ slot }) => slot.status === 'uncut' && valueOf(slot) === value).length;
 
 /** Whether the Walkie-Talkies changed `seat`'s wires: what older tokens say of its stands may be stale. */
 const swapped = (view: Board, seat: SeatId): boolean =>
@@ -126,10 +178,11 @@ function tokensAllow(
 /**
  * How likely a hidden wire is to be `value`, from the viewer's view: its Info token if it names a
  * value, else the wires still unseen that the other tokens allow (`tokensAllow`) and whose sort keys
- * fit between the known wires around it. Mission 20's X wires are out of order: the sort order says
- * nothing about them, nor they about the others.
+ * fit between the known wires around it. The X wires of missions 20 and 35 and mission 38's flipped wire are out
+ * of order: the sort order says nothing about them, nor they about the others. The flipped wire's own chances,
+ * for its owner, come from what is unseen alone.
  */
-function likelihood(view: Board, seat: SeatId, target: string, value: NamedValue): number {
+function likelihood(view: Board, seat: SeatId, target: string, value: PlayValue): number {
   const found = slotAt(view, target);
   const place = parseWireId(target);
   if (!found || !place) return 0;
@@ -139,21 +192,24 @@ function likelihood(view: Board, seat: SeatId, target: string, value: NamedValue
     return slot.info === value ? 1 : 0;
   }
   const stand = view.stands[found.seat]?.[place.stand - 1] ?? [];
-  // An X wire stays the last of its stand, but loses its X token once cut: read the place.
-  const sorted = view.missionData['x-wires'] ? stand.slice(0, -1) : stand;
+  // Such a wire is the last of its stand, cut or not.
+  const last = wireId(found.seat, place.stand, stand.length);
+  const inOrder = missionStandsApart(view, last) ? stand.slice(0, -1) : stand;
+  const shuffled = isShuffled(inOrder);
+  const sorted = shuffled ? inOrder.map((s) => (s.status === 'cut' ? null : s)) : inOrder;
   const at = place.position - 1;
   let lo = 0;
   let hi = 13;
   if (at < sorted.length) {
     for (let i = at - 1; i >= 0; i--) {
-      const key = knownKey(sorted[i] as Slot, fake);
+      const key = knownKey(sorted[i] ?? null, fake);
       if (key !== null) {
         lo = key;
         break;
       }
     }
     for (let i = at + 1; i < sorted.length; i++) {
-      const key = knownKey(sorted[i] as Slot, fake);
+      const key = knownKey(sorted[i] ?? null, fake);
       if (key !== null) {
         hi = key;
         break;
@@ -166,17 +222,22 @@ function likelihood(view: Board, seat: SeatId, target: string, value: NamedValue
     if (markers.length === 0) return 0;
     return markers.filter((marker) => fits(tileOf(marker.face).sortKey)).length / markers.length;
   };
-  const weights = new Map<NamedValue | 'red', number>();
+  const weights = new Map<PlayValue, number>();
+  const unseen = (named: NamedValue) =>
+    uncutElsewhere(view, seat, named) - seenElsewhere(view, seat, named);
   for (const blue of BLUE_VALUES) {
     if (inPlayCount(view, blue) > 0 && fits(blue)) {
-      weights.set(blue, Math.max(0, uncutElsewhere(view, seat, blue)));
+      weights.set(blue, Math.max(0, unseen(blue)));
     }
   }
-  weights.set('yellow', Math.max(0, uncutElsewhere(view, seat, 'yellow')) * markerShare('yellow'));
+  weights.set('yellow', Math.max(0, unseen('yellow')) * markerShare('yellow'));
   const revealed = view.seats
     .flatMap((other) => (view.stands[other] ?? []).flat())
     .filter((other) => other.status === 'revealed').length;
-  weights.set('red', Math.max(0, view.inPlay.red - revealed) * markerShare('red'));
+  const reds = view.inPlay.red - revealed - seenElsewhere(view, seat, 'red');
+  weights.set('red', Math.max(0, reds) * markerShare('red'));
+  // Mission 41: one yellow wire per expert.
+  if (hasTripwires(view) && !holdsTripwire(view, found.seat)) weights.set('yellow', 0);
   // A fake token says "not this value".
   if (fake && slot.info !== null) weights.set(slot.info as NamedValue, 0);
   else {
@@ -203,7 +264,7 @@ function best<M>(moves: readonly M[], score: (move: M) => number): { moves: M[];
 }
 
 /** `likelihood` from `seat`'s view, worked out once per wire and value. */
-function chances(view: Board, seat: SeatId): (target: string, value: NamedValue) => number {
+function chances(view: Board, seat: SeatId): (target: string, value: PlayValue) => number {
   const known = new Map<string, number>();
   return (target, value) => {
     const key = `${target}=${value}`;
@@ -225,7 +286,7 @@ function likelyDualCut(
   seat: SeatId,
   cuts: readonly DualCutMove[],
   random: () => number,
-): DualCutMove {
+): { move: DualCutMove; score: number } {
   const chance = chances(view, seat);
   const likeliest = best(cuts, (cut) => {
     const values = [cut.value, ...(cut.ray ? [cut.ray.value] : [])] as NamedValue[];
@@ -236,7 +297,28 @@ function likelyDualCut(
     }, 1);
     return 1 - miss;
   });
-  return pick(likeliest.moves, random);
+  return { move: pick(likeliest.moves, random), score: likeliest.score };
+}
+
+/** A cut that takes the wire its player does not see (mission 38), or the red wires revealed with it. */
+type BlindMove = DualCutMove | SoloCutMove | RevealRedMove;
+
+/**
+ * The cuts of `moves` with the wire `blind` that `seat` does not see (mission 38) the view makes most likely to be
+ * right, and how likely: every wire must be of the value.
+ */
+function likelyBlind(
+  view: Board,
+  seat: SeatId,
+  moves: readonly BlindMove[],
+  blind: WireId,
+): { moves: BlindMove[]; score: number } {
+  const chance = chances(view, seat);
+  return best(moves, (move) => {
+    if (move.type === 'reveal-red') return chance(blind, 'red');
+    const value = move.value as NamedValue;
+    return chance(blind, value) * (move.type === 'dual-cut' ? chance(move.target, value) : 1);
+  });
 }
 
 /**
@@ -266,7 +348,7 @@ const isNaming = (move: BombBustersMove): move is NamingMove =>
 
 /**
  * The moves the agent chooses from: `seat`'s legal ones, from its own view. A value is listed once,
- * said aloud (`worded` puts the clue in), and a Coffee Mug for an expert the server would refuse is
+ * said aloud (`worded` puts the clue in) and without "Ta-da!" (`announced` adds it), and a Coffee Mug for an expert the server would refuse is
  * left out (mission 26: only the server knows a teammate holds no wire of a faceup value), as a player
  * who is refused and picks again.
  */
@@ -275,6 +357,7 @@ const choicesOf = (table: GameState, seat: SeatId, view: Board): BombBustersMove
     (move) =>
       !isSignalMove(move) &&
       !(isNaming(move) && statedIn(move).some(({ clue }) => clue !== undefined)) &&
+      !((move.type === 'dual-cut' || move.type === 'solo-cut') && move.tada) &&
       !(
         move.type === 'use-equipment' &&
         move.card === 'coffee-mug' &&
@@ -282,10 +365,19 @@ const choicesOf = (table: GameState, seat: SeatId, view: Board): BombBustersMove
       ),
   );
 
-/** `move` with its values named by the clues offered (mission 25), said aloud only now and then. */
+/** `move` announced with "Ta-da!" (mission 42) most of the time, when it is a cut that may be. */
+function announced(view: Board, move: BombBustersMove, random: () => number): BombBustersMove {
+  if (move.type !== 'dual-cut' && move.type !== 'solo-cut') return move;
+  return missionCheckTada(view, true).ok && random() < TADA_RATE ? { ...move, tada: true } : move;
+}
+
+/**
+ * `move` as the agent says it: its values named by the clues offered (mission 25), said aloud only now and then,
+ * and "Ta-da!" (mission 42).
+ */
 function worded(view: Board, move: BombBustersMove, random: () => number): BombBustersMove {
   const clued = isNaming(move) ? withClues(view, move) : null;
-  return clued && random() >= ALOUD_RATE ? clued : move;
+  return announced(view, clued && random() >= ALOUD_RATE ? clued : move, random);
 }
 
 /** What `seat` may answer a module or a teammate with, from its own view (its signals left out). */
@@ -310,6 +402,51 @@ function signalMove(table: GameState, random: () => number): NextMove<BombBuster
 }
 
 /**
+ * An Equipment card from a random seat (the cards allowed at any time, and the turn's seat's own), its own
+ * character card included; `null` when that seat can use none.
+ */
+function equipmentMove(table: GameState, random: () => number): NextMove<BombBustersMove> | null {
+  const user = pick(table.seats, random);
+  const seen = gameViewFor(table, user);
+  const uses = choicesOf(table, user, seen).filter((move) => move.type === 'use-equipment');
+  // A card first, then one of its choices, so a card with many (the Walkie-Talkies, the Labels)
+  // is not picked more often than the others.
+  const cards = [...new Set(uses.map((move) => move.card))];
+  if (cards.length === 0) return null;
+  const card = pick(cards, random);
+  const use = pick(
+    uses.filter((move) => move.card === card),
+    random,
+  );
+  return { by: user, move: worded(seen, use, random) };
+}
+
+/**
+ * What `seat` may do before its action, now and then: replace the constraint (mission 32; always when nothing else
+ * is allowed) or name the weakest link (mission 34, a guess nobody made yet); else `null`.
+ */
+function beforeAction(
+  view: Board,
+  moves: readonly BombBustersMove[],
+  random: () => number,
+): BombBustersMove | null {
+  const swap = moves.find((move) => move.type === 'swap-constraint');
+  if (swap) {
+    const stuck = moves.every((move) => move === swap || move.type === 'use-equipment');
+    if (stuck || random() < SWAP_CONSTRAINT_RATE) return swap;
+  }
+  const made = view.missionData['weakest-link']?.accusations ?? [];
+  const guesses = moves.filter(
+    (move) =>
+      move.type === 'accuse' &&
+      !made.some(
+        ({ target, constraint }) => target === move.target && constraint === move.constraint,
+      ),
+  );
+  return guesses.length > 0 && random() < ACCUSE_RATE ? pick(guesses, random) : null;
+}
+
+/**
  * The next move of a random game: the seat a mission module waits for, the teammate answering a
  * detector or the Walkie-Talkies, or the seat whose turn it is; now and then an Equipment card from
  * any seat.
@@ -325,8 +462,9 @@ export function agentMove(
   if (popup) return { by: pick(popup, random), move: { type: 'ack-popup' } };
   const signal = signalMove(table, random);
   if (signal) return signal;
-  // The tokens after the second yellow cut (missions 22 and 27), the guess (mission 29), the yellow
-  // shot (mission 30).
+  // The setup steps of missions 31 on, the tokens after the second yellow cut (missions 22 and 27), the
+  // guess (mission 29), the yellow shot (mission 30), the Sequence card (mission 36), the tokens of mission
+  // 39, the circus acts (mission 42).
   const awaited = missionWaitsFor(table);
   if (awaited) {
     const by = awaited.seat;
@@ -345,23 +483,10 @@ export function agentMove(
     if (answers.length === 0) throw new Error(`no answer for ${by}`);
     return { by, move: pick(answers, random) };
   }
-  // Equipment from any seat, whoever's turn it is (the cards allowed at any time, and the turn's
-  // seat's own).
+  // Equipment from any seat, whoever's turn it is.
   if (random() < EQUIPMENT_RATE) {
-    const user = pick(table.seats, random);
-    const seen = gameViewFor(table, user);
-    const uses = choicesOf(table, user, seen).filter((move) => move.type === 'use-equipment');
-    // A card first, then one of its choices, so a card with many (the Walkie-Talkies, the Labels)
-    // is not picked more often than the others.
-    const cards = [...new Set(uses.map((move) => move.card))];
-    if (cards.length > 0) {
-      const card = pick(cards, random);
-      const use = pick(
-        uses.filter((move) => move.card === card),
-        random,
-      );
-      return { by: user, move: worded(seen, use, random) };
-    }
+    const use = equipmentMove(table, random);
+    if (use) return use;
   }
   // Nobody is active: a random expert who may claim the turn does (mission 10), or one who chooses
   // the stand of their red wire before the deal (mission 13).
@@ -395,11 +520,27 @@ export function agentMove(
     }
     return { by, move: indicates[0]! };
   }
+  const aside = beforeAction(view, allMoves, random);
+  if (aside) return { by, move: aside };
   // Mission 13: "Cut the 3 red wires" with wires known to be red (the seat's own, faces seen),
   // or the last three uncut wires; a blind try only now and then.
   const reds = allMoves.filter((move): move is CutRedsMove => move.type === 'cut-reds');
   const fours = allMoves.filter((move): move is CutFourMove => move.type === 'cut-four');
-  const rest = allMoves.filter((move) => move.type !== 'cut-reds' && move.type !== 'cut-four');
+  const points = allMoves.filter(
+    (move): move is PointTripwireMove => move.type === 'point-tripwire',
+  );
+  const blind = blindWireOf(view, by)?.wire;
+  const risky = allMoves.filter(
+    (move): move is BlindMove =>
+      blind !== undefined &&
+      ((move.type === 'dual-cut' && move.own === blind) ||
+        (move.type === 'solo-cut' && move.blind === true) ||
+        move.type === 'reveal-red'),
+  );
+  const special = ['cut-reds', 'cut-four', 'point-tripwire', 'swap-constraint', 'accuse'];
+  const rest = allMoves.filter(
+    (move) => !special.includes(move.type) && !risky.includes(move as BlindMove),
+  );
   if (reds.length > 0) {
     const uncut = view.seats
       .flatMap((seat) => (view.stands[seat] ?? []).flat())
@@ -419,7 +560,7 @@ export function agentMove(
     if (random() < RED_GUESS_RATE) return { by, move: pick(reds, random) };
   }
   // Mostly leave out the values that explode the bomb or cannot be cut: the Sequence card's locked
-  // values (missions 9, 16), the red value (mission 11) and the 4 wires' value (mission 23).
+  // values (missions 9, 16, 36), the red value (mission 11) and the 4 wires' value (mission 23).
   const avoid = new Set<number>(lockedValues(view));
   const redValue = redValueOf(view);
   if (redValue !== null) avoid.add(redValue);
@@ -442,29 +583,51 @@ export function agentMove(
       return { by, move: pick(likeliest.moves, random) };
     }
   }
+  // Mission 38: the wire they do not see, when the view leaves no doubt or nothing else to do, seldom
+  // otherwise.
+  if (blind && risky.length > 0) {
+    const likeliest = likelyBlind(view, by, risky, blind);
+    if (
+      likeliest.score >= CERTAIN ||
+      rest.every((move) => move.type === 'use-equipment') ||
+      random() < BLIND_RATE
+    ) {
+      return { by, move: pick(likeliest.moves, random) };
+    }
+  }
   const moves = avoid.size > 0 && careful.length > 0 && random() >= AVOID_SLIP ? careful : rest;
-  if (moves.length === 0) return { by, move: pick(allMoves, random) };
+  if (moves.length === 0 && points.length === 0) return { by, move: pick(allMoves, random) };
   // A Solo Cut is sure, but not of a value that explodes (mission 11's red value, Q62).
   const sure = moves.filter(
     (move) => (move.type === 'solo-cut' && !named(move)) || move.type === 'reveal-red',
   );
   if (sure.length > 0) return { by, move: worded(view, pick(sure, random), random) };
   const all = moves.filter((move): move is DualCutMove => move.type === 'dual-cut');
-  const special = all.filter((move) => move.detector !== undefined || move.ray !== undefined);
+  const helped = all.filter((move) => move.detector !== undefined || move.ray !== undefined);
   const cuts = all.filter((move) => move.detector === undefined && move.ray === undefined);
-  if (special.length > 0 && random() < DETECTOR_RATE) {
-    return { by, move: worded(view, likelyDualCut(view, by, special, random), random) };
+  if (helped.length > 0 && random() < DETECTOR_RATE) {
+    return { by, move: worded(view, likelyDualCut(view, by, helped, random).move, random) };
   }
-  if (cuts.length === 0) return { by, move: worded(view, pick(moves, random), random) };
-  const cut = random() < GUESS_RATE ? pick(cuts, random) : likelyDualCut(view, by, cuts, random);
+  const likeliest = cuts.length > 0 ? likelyDualCut(view, by, cuts, random) : null;
+  // Mission 41: "Point at a tripwire" when it is worth at least as much as the best cut.
+  if (points.length > 0) {
+    const chance = chances(view, by);
+    const tripwire = best(points, (move) => chance(move.wire, 'yellow'));
+    if (!likeliest || tripwire.score * TRIPWIRE_WORTH >= likeliest.score) {
+      return { by, move: pick(tripwire.moves, random) };
+    }
+  }
+  if (!likeliest) return { by, move: worded(view, pick(moves, random), random) };
+  const cut = random() < GUESS_RATE ? pick(cuts, random) : likeliest.move;
   return { by, move: worded(view, cut, random) };
 }
 
 /**
  * `agentMove` with a clock, for one game: each move takes a few seconds, and the platform's
  * scheduled moves come at their own times, as `runDue` plays them. Between a stop and its "Go"
- * (mission 30), where no action is allowed, the clock moves to "Go" but for a signal now and then. In
- * a mission that schedules nothing it plays as `agentMove` does.
+ * (mission 30), where no action is allowed, the clock moves to "Go" but for a signal now and then. During the
+ * read pause of a circus act (mission 42) it does the same but, now and then, for the move the act asks for or an
+ * Equipment card: no wire may be cut. In a mission that schedules nothing it plays as `agentMove` does.
  */
 export function timedAgent(): (
   table: BombBustersState,
@@ -475,6 +638,20 @@ export function timedAgent(): (
     const due =
       table.phase === 'playing' ? missionSchedule(table).sort((a, b) => a.at - b.at)[0] : undefined;
     if (!due || table.phase === 'waiting') return { ...agentMove(table, random), at: now };
+    if (table.missionData.circus?.on?.reading) {
+      const acting = random() < READING_RATE;
+      const next = !acting
+        ? null
+        : missionWaitsFor(table)
+          ? agentMove(table, random)
+          : equipmentMove(table, random);
+      if (next) {
+        now = Math.round(now + random() * Math.max(0, due.at - now));
+        return { ...next, at: now };
+      }
+      now = Math.max(now, due.at);
+      return { by: 'system', move: due.move, at: now };
+    }
     const at = now + THINK_MS.min + random() * (THINK_MS.max - THINK_MS.min);
     if (due.at > at) {
       const closed = table.missionData.speed?.open === false && !missionWaitsFor(table);

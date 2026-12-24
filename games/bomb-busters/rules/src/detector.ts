@@ -20,6 +20,8 @@
 // The Stabilizer (Equipment 9, `stabilized`, flipped before the action): no dial move on a
 // failure and no explosion on red wires; a wrong blue or yellow wire still gets its Info token
 // (red has none, so red wires only get nothing: `red-stabilized`).
+// The Triple Detector and the X or Y Ray may also be the active player's own character card (`personal`,
+// `characters.ts`; missions 31 on): the same rules, but the character card turns facedown.
 // While an answer is pending nothing else may happen; the turn passes once it is given.
 // A mission module may explode the bomb as soon as the values are named (`onNamed`: a value the
 // Sequence card locks, missions 9 and 16), before any wire is looked at and whatever the
@@ -35,6 +37,12 @@
 // the owner). With the X or Y Ray on Rhett's wires Rhett also chooses which of the two values the
 // token shows (Q66): the `choose-info` answer carries it (`value`), and Rhett is asked even when
 // the X or Y Ray points at a single wire (the pending answer then has no detector).
+// A Constraint card may change a failure (missions 31 on, `constrainedFailure`): with H, the active
+// player's or the owner's, no token is placed and the owner is asked nothing; with the active player's
+// L the dial advances 2. The explosions above stay as they are.
+// When the player's own wire is one they do not see (mission 38's flipped wire, `blindWire`), the cut has no
+// card and is right only if both wires are of the value named: any other result explodes the bomb at once
+// with the module's reason (the mission refuses such a cut while the Stabilizer is on).
 // A wire that ignores Equipment (mission 20's X wires, `ignoresEquipment`; Q73) may not be pointed
 // at with a detector or the X or Y Ray (`ignores-equipment`); the Super Detector skips it among the
 // wires of the stand, and is refused on a stand with no other uncut wire. The player's own wire of
@@ -45,6 +53,8 @@
 // kept with the clue in the state and left out of the views, so what reads the values named works on
 // either through `namedValues` (`naming.ts`).
 import type { DualCutMove } from './dualCut';
+import { checkPersonalInCut, markCharacterReady, markCharacterUsed } from './characters';
+import { constrainedFailure, type ConstrainedFailure } from './constraints';
 import {
   checkCardReady,
   cutWires,
@@ -52,7 +62,7 @@ import {
   markCardUsed,
   type EquipmentId,
 } from './equipment';
-import { actsAsRed, endMission, ignoresEquipment, infoTokenOf, valueOf } from './hand';
+import { actsAsRed, blindWireOf, endMission, ignoresEquipment, infoTokenOf, valueOf } from './hand';
 import { missionNamed, missionOnFailedCut, missionOnNamed } from './missions/modules';
 import { namedValues } from './naming';
 import {
@@ -95,7 +105,7 @@ export interface ChooseInfoMove {
 export type AnswerMove = ChooseCutMove | ChooseInfoMove;
 
 /** The Equipment card of each detector that is one (the Double Detector is a character card). */
-const DETECTOR_CARDS: Record<
+export const DETECTOR_CARDS: Record<
   Exclude<DetectorKind, 'double'>,
   Extract<EquipmentId, 'triple-detector' | 'super-detector'>
 > = {
@@ -122,7 +132,7 @@ function checkPointedWire(
 /**
  * The detector's own rules for a Dual Cut whose target, values and own wires already passed the
  * plain checks: no detector and no other wire; the Double Detector's card unused and a `second`
- * wire; the Triple Detector's card ready, `second` and `third`; the Super Detector's card ready and
+ * wire; the Triple Detector's card (or the player's own, `personal`) ready, `second` and `third`; the Super Detector's card ready and
  * no other wire (it points at `target`'s whole stand); the other wires uncut, of the same
  * teammate, all different; no yellow named with the Triple or Super Detector; then, with a detector
  * or the X or Y Ray, no wire pointed at that ignores Equipment.
@@ -139,15 +149,16 @@ export function checkDetector(board: Board, seat: SeatId, move: DualCutMove): Ch
 
 /** `checkDetector` without the wires that ignore Equipment. */
 function checkDetectorRule(board: Board, seat: SeatId, move: DualCutMove): Check {
-  const { detector, target, second, third } = move;
+  const { detector, target, second, third, personal } = move;
+  if (personal && detector !== 'triple') return fail('bad-detector');
   if (detector === undefined) {
     return second === undefined && third === undefined ? ok : fail('bad-detector');
   }
   if (detector === 'double') {
     if (second === undefined || third !== undefined) return fail('bad-detector');
     const character = board.characters[seat];
-    if (!character || character.used) return fail('detector-used');
-    if (character.equipment !== 'double-detector') return fail('no-detector');
+    if (character?.equipment !== 'double-detector') return fail('no-detector');
+    if (character.used) return fail('detector-used');
     return checkPointedWire(board, target, second, [target]);
   }
   if (detector !== 'triple' && detector !== 'super') return fail('bad-detector');
@@ -155,7 +166,9 @@ function checkDetectorRule(board: Board, seat: SeatId, move: DualCutMove): Check
   if ((second !== undefined) !== wires > 1 || (third !== undefined) !== wires > 2) {
     return fail('bad-detector');
   }
-  const card = checkCardReady(board, DETECTOR_CARDS[detector]);
+  const card = personal
+    ? checkPersonalInCut(board, seat, 'triple-detector')
+    : checkCardReady(board, DETECTOR_CARDS[detector]);
   if (!card.ok) return card;
   if (move.value === 'yellow' || move.ray?.value === 'yellow') return fail('detector-no-yellow');
   if (detector === 'super') return ok;
@@ -227,6 +240,9 @@ type ActionBase = Omit<DualCutAction, 'result'>;
 /** What a Dual Cut named, as its last action shows it and its answer needs it. */
 interface Named {
   detector?: DetectorKind;
+  /** The Triple Detector, the X or Y Ray: the active player's own character card. */
+  personal?: true;
+  rayPersonal?: true;
   second?: WireId;
   third?: WireId;
   /** The values named, `value` first, then the X or Y Ray's. */
@@ -238,6 +254,8 @@ interface Named {
   rayClue?: string;
   /** A number was said aloud (mission 25). */
   aloud?: Aloud;
+  /** Announced with "Ta-da!" (mission 42). */
+  tada?: true;
 }
 
 /** The last action of a Dual Cut, before its result; `target` is the first wire pointed at. */
@@ -247,19 +265,23 @@ function actionOf(
   pointed: readonly WireId[],
   named: Named,
 ): ActionBase {
-  const { detector, second, third, values, clue, rayClue, aloud } = named;
+  const { detector, second, third, values, clue, rayClue, aloud, tada } = named;
+  const { personal, rayPersonal } = named;
   return {
     type: 'dual-cut',
     seat,
     target: pointed[0]!,
     value: values[0]!,
     ...(detector && { detector, pointed: [...pointed] }),
+    ...(personal && { personal }),
+    ...(rayPersonal && { rayPersonal }),
     ...(second && { second }),
     ...(third && { third }),
     ...(values[1] !== undefined && { ray: values[1] }),
     ...(clue !== undefined && { clue }),
     ...(rayClue !== undefined && { rayClue }),
     ...(aloud && { aloud }),
+    ...(tada && { tada }),
     ...(state.stabilized && { stabilized: true as const }),
   };
 }
@@ -279,23 +301,43 @@ const failedCut = (action: ActionBase, owner: SeatId) => ({
   values: namedValues(action),
 });
 
+/** Advances the dial for a failure (not with the Stabilizer), no further than the skull. */
+function advance(state: GameState, steps: number): void {
+  if (!state.stabilized) state.dial = Math.min(SKULL, state.dial + steps);
+}
+
+/** The Constraint card that moved the dial further (L; not under the Stabilizer), for the last action. */
+const dialCardOf = (state: GameState, { dialCard }: ConstrainedFailure) =>
+  dialCard && !state.stabilized ? { dialCard } : {};
+
 /**
  * Failure: the dial advances (not with the Stabilizer) and `wire` gets an Info
  * token with its real value (or the mission's token for it, `infoTokenOf`: mission 21's parity,
  * mission 24's count; none for a value with 4 wires on the stand: `noToken`, nothing is placed),
  * unless a mission rule says it shows another (mission 17: the value stated, or the one the owner
- * `chosen` among those named).
+ * `chosen` among those named) or a Constraint card allows no token (H: nothing then says which wire).
  */
 function infoOn(state: GameState, action: ActionBase, wire: WireId, chosen?: NamedValue) {
-  if (!state.stabilized) state.dial += 1;
+  const { seat: owner, slot } = slotAt(state, wire)!;
+  const failure = constrainedFailure(state, action.seat, owner);
+  advance(state, failure.steps);
   // The dial may have moved while the teammate was asked (mission 30's reports): at the skull the bomb
   // explodes, with no token.
   if (state.dial >= SKULL) {
-    state.lastAction = { ...action, result: 'detonator' };
+    state.lastAction = { ...action, result: 'detonator', ...dialCardOf(state, failure) };
     endMission(state, 'detonator');
     return;
   }
-  const { seat: owner, slot } = slotAt(state, wire)!;
+  if (failure.tokenCard) {
+    state.lastAction = {
+      ...action,
+      result: 'info',
+      noToken: true,
+      tokenCard: failure.tokenCard,
+      ...dialCardOf(state, failure),
+    };
+    return;
+  }
   const rule = missionOnFailedCut(state, failedCut(action, owner));
   let token = infoTokenOf(state, wire);
   if (rule && 'info' in rule) token = rule.info;
@@ -305,31 +347,36 @@ function infoOn(state: GameState, action: ActionBase, wire: WireId, chosen?: Nam
     ...action,
     result: 'info',
     ...(token === null && { noToken: true as const }),
+    ...dialCardOf(state, failure),
     ...(action.detector && { wire }),
   };
 }
 
 /**
  * Plays a Dual Cut (on a draft; the move must be legal): the cards it names turn facedown (the
- * character card for the Double Detector, the Equipment cards for the others and the X or Y Ray,
- * each logged), then either the cut resolves at once or the teammate's answer is pending
+ * character card for the Double Detector and a personal card, the Equipment cards for the others
+ * and the X or Y Ray, each logged but the Double Detector), then either the cut resolves at once or the teammate's answer is pending
  * (`state.pending`).
  */
 export function resolveDualCut(state: GameState, seat: SeatId, move: DualCutMove): void {
   const { detector, ray } = move;
   const aloud = missionNamed(state, seat, move);
-  if (detector === 'double') state.characters[seat]!.used = true;
-  else if (detector) {
-    markCardUsed(state, seat, DETECTOR_CARDS[detector]);
-    state.equipmentLog.push({ card: DETECTOR_CARDS[detector], seat });
+  const personal = move.personal && { personal: true as const };
+  const rayPersonal = ray?.personal && { personal: true as const };
+  if (detector === 'double' || personal || rayPersonal) markCharacterUsed(state, seat);
+  if (detector && detector !== 'double') {
+    if (!personal) markCardUsed(state, seat, DETECTOR_CARDS[detector]);
+    state.equipmentLog.push({ card: DETECTOR_CARDS[detector], seat, ...personal });
   }
   if (ray) {
-    markCardUsed(state, seat, 'x-or-y-ray');
-    state.equipmentLog.push({ card: 'x-or-y-ray', seat });
+    if (!rayPersonal) markCardUsed(state, seat, 'x-or-y-ray');
+    state.equipmentLog.push({ card: 'x-or-y-ray', seat, ...rayPersonal });
   }
   const pointed = pointedWires(state, move);
   const named: Named = {
     ...(detector && { detector }),
+    ...personal,
+    ...(rayPersonal && { rayPersonal: true as const }),
     ...(move.second && { second: move.second }),
     ...(move.third && { third: move.third }),
     values: [move.value, ...(ray ? [ray.value] : [])] as NamedValue[],
@@ -337,6 +384,7 @@ export function resolveDualCut(state: GameState, seat: SeatId, move: DualCutMove
     ...(move.clue !== undefined && { clue: move.clue }),
     ...(ray?.clue !== undefined && { rayClue: ray.clue }),
     ...(aloud && { aloud }),
+    ...(move.tada && { tada: move.tada }),
   };
   const action = actionOf(state, seat, pointed, named);
   // Saying a number aloud took the dial to the skull: the mission is over, no wire is looked at.
@@ -358,6 +406,15 @@ export function resolveDualCut(state: GameState, seat: SeatId, move: DualCutMove
   const matching = pointed.filter(
     (_, i) => !red[i] && named.values.includes(valueOf(slots[i]!) as NamedValue),
   );
+  const blind = blindWireOf(state, seat);
+  if (blind && move.own === blind.wire) {
+    const own = slotAt(state, blind.wire)!.slot;
+    const right = !actsAsRed(state, own) && valueOf(own) === move.value && matching.length === 1;
+    if (right) return cutWire(state, action, named, matching[0]!);
+    state.lastAction = { ...action, result: blind.reason };
+    endMission(state, blind.reason);
+    return;
+  }
   if (matching.length === 1) return cutWire(state, action, named, matching[0]!);
   const ask = (prompt: 'choose-cut' | 'choose-info') => {
     state.pending = {
@@ -365,12 +422,15 @@ export function resolveDualCut(state: GameState, seat: SeatId, move: DualCutMove
       seat: parseWireId(move.target)!.seat,
       by: seat,
       ...(detector && { detector }),
+      ...personal,
+      ...(rayPersonal && { rayPersonal: true as const }),
       wires: pointed,
       value: named.values[0]!,
       ...(named.values[1] !== undefined && { ray: named.values[1], rayOwn: named.owns[1]! }),
       ...(named.clue !== undefined && { clue: named.clue }),
       ...(named.rayClue !== undefined && { rayClue: named.rayClue }),
       ...(aloud && { aloud }),
+      ...(named.tada && { tada: named.tada }),
       prompt,
       own: move.own,
       ...(named.second && { second: named.second }),
@@ -388,20 +448,24 @@ export function resolveDualCut(state: GameState, seat: SeatId, move: DualCutMove
     return;
   }
   // A mission rule may explode the bomb on a failure (mission 14: the rookie's cut), at once.
-  const rule = missionOnFailedCut(state, failedCut(action, parseWireId(move.target)!.seat));
+  const owner = parseWireId(move.target)!.seat;
+  const rule = missionOnFailedCut(state, failedCut(action, owner));
   if (rule && 'explode' in rule) {
     state.lastAction = { ...action, result: rule.explode };
     endMission(state, rule.explode);
     return;
   }
-  if (!state.stabilized && state.dial + 1 >= SKULL) {
-    state.dial += 1;
-    state.lastAction = { ...action, result: 'detonator' };
+  const failure = constrainedFailure(state, seat, owner);
+  if (!state.stabilized && state.dial + failure.steps >= SKULL) {
+    advance(state, failure.steps);
+    state.lastAction = { ...action, result: 'detonator', ...dialCardOf(state, failure) };
     endMission(state, 'detonator');
     return;
   }
   // With 2 or more wires the teammate is asked, a red one refused (`checkAnswer`); so is an owner
-  // who chooses the token's value (mission 17: Rhett after the X or Y Ray, Q66), even for 1 wire.
+  // who chooses the token's value (mission 17: Rhett after the X or Y Ray, Q66), even for 1 wire. With
+  // no token to place (Constraint card H) nobody is asked.
+  if (failure.tokenCard) return infoOn(state, action, pointed[0]!);
   if (pointed.length > 1 || (rule && 'choose' in rule)) return ask('choose-info');
   infoOn(state, action, pointed[0]!);
 }
@@ -412,6 +476,8 @@ export function answer(state: GameState, move: AnswerMove): void {
   state.pending = null;
   const named: Named = {
     ...(pending.detector && { detector: pending.detector }),
+    ...(pending.personal && { personal: true as const }),
+    ...(pending.rayPersonal && { rayPersonal: true as const }),
     ...(pending.second && { second: pending.second }),
     ...(pending.third && { third: pending.third }),
     values: [pending.value, ...(pending.ray !== undefined ? [pending.ray] : [])],
@@ -419,6 +485,7 @@ export function answer(state: GameState, move: AnswerMove): void {
     ...(pending.clue !== undefined && { clue: pending.clue }),
     ...(pending.rayClue !== undefined && { rayClue: pending.rayClue }),
     ...(pending.aloud && { aloud: pending.aloud }),
+    ...(pending.tada && { tada: pending.tada }),
   };
   const action = actionOf(state, pending.by, pending.wires, named);
   if (move.type === 'choose-cut') cutWire(state, action, named, move.wire);
@@ -437,12 +504,15 @@ export function cancelAnswer(state: GameState): SeatId | null {
   if (!pending) return null;
   state.pending = null;
   if (pending.kind === 'swap') {
-    markCardReady(state, 'walkie-talkies');
+    if (pending.personal) markCharacterReady(state, pending.by);
+    else markCardReady(state, 'walkie-talkies');
     return pending.by;
   }
-  const { detector } = pending;
-  if (detector === 'double') state.characters[pending.by]!.used = false;
-  else if (detector) markCardReady(state, DETECTOR_CARDS[detector]);
-  if (pending.ray !== undefined) markCardReady(state, 'x-or-y-ray');
+  const { detector, personal, rayPersonal } = pending;
+  if (detector === 'double' || personal || rayPersonal) markCharacterReady(state, pending.by);
+  if (detector && detector !== 'double' && !personal) {
+    markCardReady(state, DETECTOR_CARDS[detector]);
+  }
+  if (pending.ray !== undefined && !rayPersonal) markCardReady(state, 'x-or-y-ray');
   return pending.by;
 }

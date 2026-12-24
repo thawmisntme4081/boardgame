@@ -55,7 +55,8 @@ export type PlatformError =
   | 'stale-match'
   | 'game-not-over';
 
-export type JoinResult<Seat extends string = string> =
+/** `Reason`: the game's own codes for a config it refuses (`room:create`). */
+export type JoinResult<Seat extends string = string, Reason extends string = string> =
   | {
       ok: true;
       code: string;
@@ -67,7 +68,7 @@ export type JoinResult<Seat extends string = string> =
       matchId: string;
       seq: number;
     }
-  | { ok: false; error: PlatformError };
+  | { ok: false; error: PlatformError | Reason };
 
 /** `Reason`: the game's own codes for a refused move. */
 export type AckResult<Reason extends string = string> =

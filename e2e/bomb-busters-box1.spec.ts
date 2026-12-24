@@ -244,7 +244,7 @@ test('mission 13: "Cut the 3 red wires" cuts them, or explodes the bomb when one
   await ana2.getByTestId('cut-reds-confirm').click();
   for (const page of second.pages) {
     await expect(page.getByTestId('mission-end')).toHaveAttribute('data-result', 'lost');
-    await expect(page.getByText('A red wire was cut.')).toBeVisible();
+    await expect(page.getByText('The 3 wires named were not all red.')).toBeVisible();
   }
   expect(second.errors).toEqual([]);
 });

@@ -4,8 +4,10 @@
 // (the answer `choose-swap { wire }`, asked like a detector's: everything else waits, Q12), then
 // each player places the new wire on their stand: at its sorted place (Q25), in the stand the
 // wire they gave came from (an expert with 2 stands). Any uncut wire may be swapped, red and
-// yellow too; a cut or revealed wire may not. Nothing is cut, so the dial, the turn, the
+// yellow too; a cut or revealed wire may not, nor one that ignores Equipment (mission 35's X wires) or
+// that the mission keeps in place (`cannotMove`: mission 41's tripwires). Nothing is cut, so the dial, the turn, the
 // Validation tokens and the Equipment unlocking do not change, and the turn does not pass.
+// A new character has the same power once (`personal`, missions 31 on): the swap is the same.
 //
 // Everyone sees where the swapped wires come from and go (the pending offer and `equipmentLog`
 // name places only), never their values: each of the two players sees the wire they received as
@@ -22,7 +24,8 @@
 // - `lastAction` and the older `equipmentLog` entries keep the places as they were when played.
 import type { EquipmentLogEntry } from './equipment';
 import type { EquipmentEffect } from './equipmentUse';
-import { handOf } from './hand';
+import { handOf, ignoresEquipment } from './hand';
+import { missionCannotMove, missionStandsApart } from './missions/modules';
 import {
   fail,
   ok,
@@ -45,13 +48,19 @@ export interface ChooseSwapMove {
   wire: WireId;
 }
 
-/** Whether `wire` is one of `seat`'s uncut wires (read from public data and own faces). */
-function checkOwnUncut(board: Board, seat: SeatId, wire: WireId): Check {
+/** Why the mission keeps `wire` out of a swap, or `ok`. */
+function checkMovable(board: Board, wire: WireId): Check {
+  if (ignoresEquipment(board, wire)) return fail('ignores-equipment');
+  return missionCannotMove(board, wire) ? fail('tripwire-fixed') : ok;
+}
+
+/** Whether `seat` may swap `wire`: one of their uncut wires, that a swap can move. */
+function checkSwappable(board: Board, seat: SeatId, wire: WireId): Check {
   const found = slotAt(board, wire);
   if (!found) return fail('no-such-wire');
   if (found.seat !== seat) return fail('not-your-wire');
   if (found.slot.status !== 'uncut') return fail('already-cut');
-  return ok;
+  return checkMovable(board, wire);
 }
 
 export const walkieTalkies: EquipmentEffect<'walkie-talkies'> = {
@@ -59,9 +68,13 @@ export const walkieTalkies: EquipmentEffect<'walkie-talkies'> = {
     const { give, with: teammate } = move.params;
     if (!board.seats.includes(teammate)) return fail('bad-seat');
     if (teammate === seat) return fail('not-another-expert');
-    const own = checkOwnUncut(board, seat, give);
+    const own = checkSwappable(board, seat, give);
     if (!own.ok) return own;
-    return handOf(board, teammate).length > 0 ? ok : fail('no-uncut-wires');
+    const theirs = handOf(board, teammate);
+    if (theirs.length === 0) return fail('no-uncut-wires');
+    // Refused only when none of the teammate's wires could come back.
+    const checks = theirs.map(({ id }) => checkMovable(board, id));
+    return checks.find((check) => check.ok) ?? checks[0]!;
   },
   apply(state, seat, move) {
     state.pending = {
@@ -69,6 +82,7 @@ export const walkieTalkies: EquipmentEffect<'walkie-talkies'> = {
       seat: move.params.with,
       by: seat,
       give: move.params.give,
+      ...(move.personal && { personal: true as const }),
       prompt: 'choose-swap',
     };
   },
@@ -91,14 +105,23 @@ export function checkSwapAnswer(board: Board, seat: SeatId, move: { type: string
   const answers = ['choose-cut', 'choose-info', 'choose-swap'];
   if (seat !== pending.seat || !answers.includes(move.type)) return fail('answer-first');
   if (move.type !== 'choose-swap') return fail('wrong-answer');
-  return checkOwnUncut(board, seat, (move as ChooseSwapMove).wire);
+  return checkSwappable(board, seat, (move as ChooseSwapMove).wire);
 }
 
-/** Where a wire of `face` goes on a sorted stand: right of every wire that sorts before or with it. */
-function sortedIndex(stand: readonly StateSlot[], face: Face): number {
+/**
+ * Where a wire of `face` goes on a sorted stand: right of every wire that sorts before or with it. With
+ * `apart`, the last wire stands out of the order (an X wire): the new one goes left of it. Cut wires may
+ * stand out of the order too (mission 42's Juggler): the uncut ones decide first, so the new wire is
+ * right of every uncut wire that sorts before or with it (a sorted stand gives the same place either way).
+ */
+function sortedIndex(stand: readonly StateSlot[], face: Face, apart: boolean): number {
   const key = tileOf(face).sortKey;
-  const after = stand.findIndex((slot) => tileOf(slot.face).sortKey > key);
-  return after === -1 ? stand.length : after;
+  const sorted = apart ? stand.slice(0, -1) : stand;
+  const from = sorted.findLastIndex(
+    (slot) => slot.status === 'uncut' && tileOf(slot.face).sortKey <= key,
+  );
+  const after = sorted.findIndex((slot, i) => i > from && tileOf(slot.face).sortKey > key);
+  return after === -1 ? sorted.length : after;
 }
 
 /**
@@ -110,10 +133,11 @@ function exchange(
   stand: StateSlot[],
   from: number,
   incoming: StateSlot,
+  apart: boolean,
 ): { moved: Map<number, number>; at: number } {
   const length = stand.length;
   stand.splice(from, 1);
-  const at = sortedIndex(stand, incoming.face);
+  const at = sortedIndex(stand, incoming.face, apart);
   stand.splice(at, 0, incoming);
   const moved = new Map<number, number>();
   for (let i = 0; i < length; i++) {
@@ -139,8 +163,11 @@ export function swapWires(state: GameState, move: ChooseSwapMove): void {
   const standB = state.stands[b.seat]![b.stand - 1]!;
   const wireA = standA[a.position - 1]!;
   const wireB = standB[b.position - 1]!;
-  const intoB = exchange(standB, b.position - 1, { face: wireA.face, status: 'uncut', info: null });
-  const intoA = exchange(standA, a.position - 1, { face: wireB.face, status: 'uncut', info: null });
+  const apart = ({ seat, stand }: typeof a) =>
+    missionStandsApart(state, wireId(seat, stand, state.stands[seat]![stand - 1]!.length));
+  const arriving = ({ face }: StateSlot): StateSlot => ({ face, status: 'uncut', info: null });
+  const intoB = exchange(standB, b.position - 1, arriving(wireA), apart(b));
+  const intoA = exchange(standA, a.position - 1, arriving(wireB), apart(a));
   const gaveTo = wireId(b.seat, b.stand, intoB.at + 1);
   const gotTo = wireId(a.seat, a.stand, intoA.at + 1);
 
@@ -171,6 +198,7 @@ export function swapWires(state: GameState, move: ChooseSwapMove): void {
     with: pending.seat,
     gave: { from: pending.give, to: gaveTo },
     got: { from: move.wire, to: gotTo },
+    ...(pending.personal && { personal: true as const }),
   };
   state.equipmentLog.push(entry);
 }

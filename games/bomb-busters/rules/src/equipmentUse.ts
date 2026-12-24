@@ -14,10 +14,22 @@
 //   answer, blocks every move: so while it is your turn and no answer is pending, you have not
 //   acted yet this turn, which is what "before a Dual Cut" needs.
 //
+// A new character's General Radar and Walkie-Talkies (missions 31 on, `characters.ts`) are used with
+// the same move and `personal: true`: the card's checks and effect, but its owner's character card
+// turns facedown, at the character's own moment (`CHARACTER_MOMENTS`).
+//
 // Each card's own rules are an entry of `EQUIPMENT_EFFECTS` (its choices in `params`, its
 // `check`, `apply` and the `moves` listed by `legalMoves`); a card without one is refused with
 // `equipment-not-ready`. The Triple and Super Detectors and the X or Y Ray are not used with this
 // move but named in a `dual-cut` (`dualCut.ts`, `detector.ts`): `use-in-dual-cut`.
+import {
+  CHARACTER_CARDS,
+  CHARACTER_MOMENTS,
+  characterOf,
+  checkCharacterReady,
+  markCharacterUsed,
+} from './characters';
+import { checkConstrainedCard } from './constraints';
 import {
   DUAL_CUT_CARDS,
   EQUIPMENT,
@@ -37,7 +49,15 @@ import {
   stabilizer,
 } from './equipmentEffects';
 import { missionCheckEquipment } from './missions/modules';
-import { fail, type Board, type Check, type GameState, type SeatId, type WireId } from './types';
+import {
+  NEW_CHARACTERS,
+  fail,
+  type Board,
+  type Check,
+  type GameState,
+  type SeatId,
+  type WireId,
+} from './types';
 import { walkieTalkies } from './walkieTalkies';
 
 /** No choices (the placeholder of a card whose effect is not written yet). */
@@ -83,6 +103,8 @@ export interface UseEquipmentMoveOf<K extends EquipmentId> {
   type: 'use-equipment';
   card: K;
   params: EquipmentParams[K];
+  /** The user's own character card is used, not the Equipment card (missions 31 on, `characters.ts`). */
+  personal?: true;
 }
 
 /**
@@ -136,38 +158,53 @@ export const effectOf = <K extends EquipmentId>(card: K): EquipmentEffect<K> | u
 export function checkUseEquipment(board: Board, seat: SeatId, move: UseEquipmentMove): Check {
   // An instant effect: nobody uses it, the game plays it when it unlocks (Q36).
   if (move.card === FALSE_BOTTOM) return fail('instant-effect');
-  const ready = checkCardReady(board, move.card);
+  const ready = move.personal
+    ? checkCharacterReady(board, seat, move.card)
+    : checkCardReady(board, move.card);
   if (!ready.ok) return ready;
   if (board.phase !== 'playing') return fail('not-playing');
   // A mission rule may refuse the card (mission 18: General Radar is run by the game only).
   const mission = missionCheckEquipment(board, seat, move);
   if (!mission.ok) return mission;
+  // So may the user's Constraint card (missions 31 on: G, and H for the Post-It).
+  const constraint = checkConstrainedCard(board, seat, move.personal ? 'character' : move.card);
+  if (!constraint.ok) return constraint;
   // The detectors and the X or Y Ray are named in the Dual Cut itself (`dualCut.ts`).
   if (DUAL_CUT_CARDS.includes(move.card)) return fail('use-in-dual-cut');
-  if (EQUIPMENT[move.card].moment !== 'any-time' && board.turn !== seat) {
-    return fail('not-your-turn');
-  }
+  const character = move.personal ? characterOf(move.card) : null;
+  const moment = character ? CHARACTER_MOMENTS[character] : EQUIPMENT[move.card].moment;
+  if (moment !== 'any-time' && board.turn !== seat) return fail('not-your-turn');
   const effect = effectOf(move.card);
   if (!effect) return fail('equipment-not-ready');
   return (effect as EquipmentEffect<EquipmentId>).check(board, seat, move);
 }
 
-/** Uses the card (on a draft; the move must be legal): it turns facedown, then its effect. */
+/**
+ * Uses the card (on a draft; the move must be legal): it (or the user's character card) turns
+ * facedown, then its effect.
+ */
 export function playEquipment(state: GameState, seat: SeatId, move: UseEquipmentMove): void {
   if (move.card === FALSE_BOTTOM) throw new Error('instant-effect');
-  markCardUsed(state, seat, move.card);
+  if (move.personal) markCharacterUsed(state, seat);
+  else markCardUsed(state, seat, move.card);
   (effectOf(move.card) as EquipmentEffect<EquipmentId>).apply(state, seat, move);
 }
 
 /**
  * The Equipment moves `seat` could make now, before the checks: each unlocked, unused card on the
- * board whose effect is written, with its effect's choices.
+ * board whose effect is written, with its effect's choices, then the same for its own character card.
  */
 export function equipmentCandidates(board: Board, seat: SeatId): UseEquipmentMove[] {
-  return board.equipment.flatMap((onBoard) => {
-    if (onBoard.id === FALSE_BOTTOM) return [];
-    const effect = effectOf(onBoard.id);
-    if (!effect || onBoard.used || !onBoard.unlocked) return [];
-    return (effect as EquipmentEffect<EquipmentId>).moves(board, seat) as UseEquipmentMove[];
-  });
+  const movesOf = (card: EquipmentId): UseEquipmentMove[] => {
+    const effect = effectOf(card) as EquipmentEffect<EquipmentId> | undefined;
+    return (effect?.moves(board, seat) ?? []) as UseEquipmentMove[];
+  };
+  const cards = board.equipment.flatMap((onBoard) =>
+    onBoard.id === FALSE_BOTTOM || onBoard.used || !onBoard.unlocked ? [] : movesOf(onBoard.id),
+  );
+  const own = NEW_CHARACTERS.map((character) => CHARACTER_CARDS[character])
+    .filter((card) => checkCharacterReady(board, seat, card).ok)
+    .flatMap(movesOf)
+    .map((move) => ({ ...move, personal: true }) as UseEquipmentMove);
+  return [...cards, ...own];
 }

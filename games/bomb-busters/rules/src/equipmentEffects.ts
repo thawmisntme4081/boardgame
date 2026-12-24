@@ -13,7 +13,6 @@ import {
 } from './missions/modules';
 import { plays, skipTurnTo } from './turns';
 import {
-  dialStart,
   fail,
   ok,
   parseWireId,
@@ -143,7 +142,8 @@ export const postIt: EquipmentEffect<'post-it'> = {
 
 export const rewinder: EquipmentEffect<'rewinder'> = {
   check(board) {
-    return board.dial > dialStart(board.seats.length) ? ok : fail('dial-at-start');
+    // The card only says "back 1 space" (any time): the first section of the dial is the one limit.
+    return board.dial > 0 ? ok : fail('dial-at-first');
   },
   apply(state, seat) {
     state.dial -= 1;
@@ -154,6 +154,10 @@ export const rewinder: EquipmentEffect<'rewinder'> = {
 
 // --- Emergency Batteries ---------------------------------------------------------------------
 
+/**
+ * It flips used character cards faceup: the Double Detector, or a new character's power (Q155), may be
+ * used again; not a seat without personal equipment (missions 27 and 28).
+ */
 export const emergencyBatteries: EquipmentEffect<'emergency-batteries'> = {
   check(board, _seat, move) {
     const named = move.params.characters;
@@ -246,6 +250,7 @@ export const generalRadar: EquipmentEffect<'general-radar'> = {
       seat,
       value,
       ...(clue !== undefined && { clue }),
+      ...(move.personal && { personal: true as const }),
       ...(aloud && { aloud }),
       answers: aloud === 'skull' ? {} : radarAnswers(state, value),
     });

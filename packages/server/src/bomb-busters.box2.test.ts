@@ -105,7 +105,7 @@ describe('the lobby and the registry take the second box', () => {
     ...over,
   });
 
-  it('accepts missions 20 to 30 for 2 to 5 players, and still refuses mission 31', () => {
+  it('accepts missions 20 to 30 for 2 to 5 players, and still refuses mission 43', () => {
     const rooms = manager();
     let n = 0;
     for (const players of [2, 3, 4, 5]) {
@@ -119,7 +119,7 @@ describe('the lobby and the registry take the second box', () => {
         expect(made.room.config).toMatchObject({ players, mission });
       }
     }
-    for (const mission of ['m31', 'm0', 'm200']) {
+    for (const mission of ['m43', 'm0', 'm200']) {
       const refused = rooms.create('Ana', `no-${mission}`, `ip-${mission}`, {
         game: GAME,
         config: { players: 3, mission },
@@ -128,7 +128,7 @@ describe('the lobby and the registry take the second box', () => {
     }
   });
 
-  it('imports the new missions with each end reason, and no mission 31', () => {
+  it('imports the new missions with each end reason, and no mission 43', () => {
     const entry = registry.get(GAME)!;
     for (const mission of NEW_MISSIONS) {
       for (const reason of [
@@ -147,7 +147,7 @@ describe('the lobby and the registry take the second box', () => {
     expect(
       entry.importRecord!(record({ mission: 'm28' as never, result: 'won', reason: 'defused' })),
     ).toBeTruthy();
-    expect(entry.importRecord!(record({ mission: 'm31' as never }))).toBeUndefined();
+    expect(entry.importRecord!(record({ mission: 'm43' as never }))).toBeUndefined();
     expect(entry.importRecord!(record({ reason: 'boom' as never }))).toBeUndefined();
   });
 });

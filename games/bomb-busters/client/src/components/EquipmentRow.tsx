@@ -14,6 +14,7 @@ import {
 } from '@bomb-busters/rules';
 import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
+import { cardRefusal } from '../lib/constraints';
 import { cardUsable, isDualCutCard, newFlow } from '../lib/equipment';
 import { useFeedbackOf } from '../lib/feedback';
 import { detectorOf } from '../lib/picks';
@@ -46,11 +47,12 @@ function Check() {
 function useSelected(card: BoardEquipment): boolean {
   const flow = useBombBusters((s) => s.flow);
   const choices = useBombBusters((s) => s.choices);
-  if (flow?.card === card.id) return true;
-  if (card.id === 'x-or-y-ray') return !!choices.ray;
+  // The player's own character card (missions 31 on) is another card than the one on the board.
+  if (flow?.card === card.id) return !flow.personal;
+  if (card.id === 'x-or-y-ray') return !!choices.ray && !choices.rayPersonal;
   const detector = detectorOf(choices);
   return (
-    (card.id === 'triple-detector' && detector === 'triple') ||
+    (card.id === 'triple-detector' && detector === 'triple' && !choices.personal) ||
     (card.id === 'super-detector' && detector === 'super')
   );
 }
@@ -244,7 +246,7 @@ function Card({
         title={
           !usable && view.you && view.characters[view.you]?.role === 'careless'
             ? t('character.carelessNoEquipment')
-            : text
+            : ((view.you && cardRefusal(view, view.you, id)) ?? text)
         }
         disabled={!usable}
         onClick={pick}
@@ -268,6 +270,30 @@ function Card({
           />
         )}
       </button>
+    </li>
+  );
+}
+
+/** Mission 39's faceup Number card on the first Equipment space: the value of the 4 wires. */
+function NobleCard({ value, done }: { value: number; done: boolean }) {
+  const { t } = useTranslation('bomb-busters');
+  return (
+    <li
+      data-testid="equipment-number"
+      data-done={done || undefined}
+      aria-label={t(done ? 'equipment.nobleSpaceDone' : 'equipment.nobleSpace', { value })}
+      className={`flex h-20 min-w-0 items-center gap-2.5 rounded-lg border-2 px-2.5 ${
+        done
+          ? 'border-bb-border bg-[#eef1f4] text-bb-muted'
+          : 'border-bb-rail bg-bb-ground text-bb-ink'
+      }`}
+    >
+      <span aria-hidden className="font-bb-num text-4xl leading-none font-bold">
+        {value}
+      </span>
+      <span className="line-clamp-3 text-[13px] leading-tight font-semibold">
+        {t(done ? 'equipment.nobleCardDone' : 'equipment.nobleCard')}
+      </span>
     </li>
   );
 }
@@ -312,7 +338,9 @@ export function EquipmentRow({
   // Mission 15's facedown cards lie left of the faceup ones (their identity is never in a view).
   const facedown =
     view.missionData['facedown-equipment']?.facedown ?? view.missionData['cut-four']?.deck ?? 0;
-  const total = cards.length + facedown;
+  // Mission 39 has no Equipment card: its Number card lies faceup on the first space.
+  const noble = view.missionData['noble-wires'];
+  const total = cards.length + facedown + (noble ? 1 : 0);
   const empty = Math.max(EQUIPMENT_SPACES - total, 0);
   // Up to 7 cards (5 players + False Bottom's 2): the row grows past its 5 spaces.
   const columns = Math.max(EQUIPMENT_SPACES, total);
@@ -324,7 +352,8 @@ export function EquipmentRow({
         {radar ? (
           <RadarResult view={view} presence={presence} />
         ) : (
-          legend && <p className="truncate text-xs text-bb-muted">{t('equipment.hint')}</p>
+          legend &&
+          !noble && <p className="truncate text-xs text-bb-muted">{t('equipment.hint')}</p>
         )}
       </div>
       <ol
@@ -333,6 +362,7 @@ export function EquipmentRow({
         className="grid gap-2"
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
+        {noble && <NobleCard value={noble.value} done={noble.done} />}
         {Array.from({ length: facedown }, (_, i) => (
           <FacedownCard key={`facedown-${i}`} />
         ))}

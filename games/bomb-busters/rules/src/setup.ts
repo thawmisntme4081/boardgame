@@ -4,6 +4,7 @@
 import { nextRandom } from '@platform/engine';
 import {
   DEFAULT_MISSION,
+  dialStartOf,
   missionOf,
   poolOf,
   setupFor,
@@ -28,7 +29,6 @@ import { shuffle } from './shuffle';
 import {
   SEATS,
   clockwiseFrom,
-  dialStart,
   type Character,
   type GameState,
   type Marker,
@@ -93,7 +93,8 @@ export function nextCaptain(seats: readonly SeatId[], last: SeatId): SeatId {
 
 /**
  * The character cards (page 2; product decision 11): the Captain card to the Captain, one of the
- * others to every other seat. Every base card carries the Double Detector (Q4), so nobody picks.
+ * others to every other seat. Every base card carries the Double Detector (Q4); from mission 31 on the
+ * others may then take a new character (`missions/characterPick.ts`).
  */
 export function charactersFor(seats: readonly SeatId[], captain: SeatId): PerSeat<Character> {
   const characters: PerSeat<Character> = {};
@@ -153,14 +154,22 @@ export function createGame(options: CreateGameOptions): GameState {
   );
   // A mission may deal some wires itself first (mission 13's red wires, `predeal`): they are left
   // out of the shuffled deal, which goes on as usual from the Captain's first stand (`dealWires`).
-  const preset = missionPredeal(missionId, { order, red: red.dealt, yellow: yellow.dealt });
+  // One that draws at random moves the RNG on (mission 35's blue wires).
+  const rng = { state: rngState };
+  const preset = missionPredeal(missionId, {
+    order,
+    blue: blues,
+    red: red.dealt,
+    yellow: yellow.dealt,
+    rng,
+  });
   const rest = [...blues, ...red.dealt, ...yellow.dealt];
   for (const face of preset.flat()) {
     const at = rest.indexOf(face);
     if (at < 0) throw new Error(`predeal: ${face} is not drawn`);
     rest.splice(at, 1);
   }
-  const deck = shuffle(rest, rngState);
+  const deck = shuffle(rest, rng.state);
   rngState = deck.rngState;
 
   // The Equipment cards come last, so the deal of a seed stays the same with or without them.
@@ -191,7 +200,7 @@ export function createGame(options: CreateGameOptions): GameState {
       yellow: yellow.dealt.length,
     },
     validated: [],
-    dial: dialStart(players),
+    dial: dialStartOf(missionOf(missionId), players),
     lastAction: null,
     ended: null,
     characters: charactersFor(seats, captain),

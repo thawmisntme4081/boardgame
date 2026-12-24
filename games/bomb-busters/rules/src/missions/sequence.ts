@@ -1,4 +1,4 @@
-// The Sequence card (missions 9 and 16, module `sequence`; Q26-Q28): 3 Number cards drawn faceup
+// The Sequence card (missions 9 and 16; mission 36's line of 5 cards is `movingSequence.ts`, module `sequence`; Q26-Q28): 3 Number cards drawn faceup
 // in a line, a, b, c from left to right, and the Sequence card above a. Side A: no b wire may be
 // cut until 2 a wires are cut, no c wire until 2 a and 2 b wires are cut; side B: the same with
 // all 4 wires. Once a card's wires are cut it turns facedown and the Sequence card moves to the
@@ -15,7 +15,7 @@
 // `startTurn`).
 import { cutCount, endMission, handOf, valueOf } from '../hand';
 import type { Board, GameState, SeatId } from '../types';
-import type { PlayValue } from '../wires';
+import type { NamedValue, PlayValue } from '../wires';
 import type { MissionModule } from './modules';
 import { shuffleNumberCards } from './numberCards';
 import type { SequenceSide } from './types';
@@ -43,11 +43,23 @@ export interface SequenceSecret {
   deck: number[];
 }
 
+/** An end of mission 36's line of Number cards. */
+export type LineEnd = 'left' | 'right';
+
+/** The value of the card next to the Sequence card in mission 36's line, or `null` when there is none. */
+export function nextInLine({ line, end }: { line: number[]; end: LineEnd | null }): number | null {
+  if (end === null) return null;
+  return (end === 'left' ? line[0] : line.at(-1)) ?? null;
+}
+
 /**
  * The values the Sequence card still locks on `board` (a state or a view): b and c while a is not
- * done, c while b is not done, none after. Empty without the module.
+ * done, c while b is not done, none after (missions 9 and 16); in mission 36 every card of the line but
+ * the one next to the Sequence card. Empty without such a module.
  */
 export function lockedValues(board: Board): number[] {
+  const moving = board.missionData['moving-sequence'];
+  if (moving) return moving.line.filter((value) => value !== nextInLine(moving));
   const data = board.missionData.sequence;
   if (!data) return [];
   return data.cards.slice(data.done + 1);
@@ -65,6 +77,12 @@ export function holdsOnlyLocked(board: Board, seat: SeatId): boolean {
   return values.some(isLocked) && values.every((value) => value === 'red' || isLocked(value));
 }
 
+/** Whether one of `values` is locked (Q27: naming it is the attempt). */
+export function namesLocked(board: Board, values: readonly NamedValue[]): boolean {
+  const locked = lockedValues(board);
+  return values.some((value) => typeof value === 'number' && locked.includes(value));
+}
+
 export const sequenceModule: MissionModule<'sequence'> = {
   id: 'sequence',
   setup(state: GameState, setup) {
@@ -74,12 +92,7 @@ export const sequenceModule: MissionModule<'sequence'> = {
     state.missionSecret.sequence = { deck };
   },
   // Naming a locked value is the attempt (Q27): the bomb explodes, whatever the wire pointed at.
-  onNamed(board, values) {
-    const locked = lockedValues(board);
-    return values.some((value) => typeof value === 'number' && locked.includes(value))
-      ? 'locked'
-      : null;
-  },
+  onNamed: (board, values) => (namesLocked(board, values) ? 'locked' : null),
   // Any cut counts (Q28): once enough wires of the card under the Sequence card are cut, it turns
   // facedown and the Sequence card moves on (both a and b at once if b's wires were already cut).
   afterCut(state) {

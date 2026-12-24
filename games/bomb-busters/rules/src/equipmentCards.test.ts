@@ -181,11 +181,11 @@ describe('Rewinder (6)', () => {
     expect(next.equipmentLog).toEqual([{ card: 'rewinder', seat: 'p3' }]);
   });
 
-  it('is refused while the dial is on its start section, allowed one past it', () => {
+  it('is refused only on the first section of the dial, allowed from the start section on', () => {
     const start = table({ p1: [['1']], p2: [['3']], p3: [['4']] }, ['rewinder']);
     expect(start.dial).toBe(dialStart(3));
-    expect(why(start, 'p1', rewind)).toBe('dial-at-start');
-    expect(why({ ...start, dial: dialStart(3) + 1 }, 'p1', rewind)).toBe('ok');
+    expect(why(start, 'p1', rewind)).toBe('ok');
+    expect(why({ ...start, dial: 0 }, 'p1', rewind)).toBe('dial-at-first');
     expect(why({ ...start, dial: SKULL - 1 }, 'p2', rewind)).toBe('ok');
   });
 });

@@ -6,7 +6,7 @@
 // A module keeps its open data in `Board.missionData[rule]` (copied into every view, through its
 // `view` hook when it has one) and its hidden data, such as a deck's order, in
 // `GameState.missionSecret[rule]` (never copied into a view; a module's `view` may show a player their
-// own part of it: mission 29's Number cards in hand).
+// own part of it: missions 29 and 39's Number cards in hand, mission 34's two facedown cards).
 //
 // The hooks below are the ones the core rules call: `setup` (`createGame`), `view` (`viewFor`),
 // `schedule` (the definition), `onNamed` (a cut naming a value that explodes the bomb: `detector.ts`
@@ -17,7 +17,7 @@
 // (a prepared position, test routes only), `nextTurn` (`turns.ts`: who plays after the setup
 // tokens and after each turn), the mission's own moves (`checkMove` / `playMove` / `moves`:
 // `moves.ts`, `legal.ts`, the definition's `actors`), `popup` (a message every seat must close
-// before anything else: the same three places, mission 19), `checkAction` (an action the turn's seat may
+// before anything else: the same three places, missions 19, 30 and 42), `checkAction` (an action the turn's seat may
 // not make now: `dualCut.ts`, `soloCut.ts`, `revealRed.ts`), `canAct` (an action of the mission's
 // own that counts in `canAct`, `turns.ts`) and `checkEquipment` (an Equipment
 // card refused: `equipmentUse.ts`) and `onFailedCut` (`detector.ts`: a failed Dual Cut explodes the
@@ -31,16 +31,26 @@
 // token) came with mission 13. The second box added `tokenOf` (`infoTokenOf` in `hand.ts`: what a
 // true Info token shows, missions 21 and 24), `postItOnCut` (`equipmentEffects.ts`, mission 24) and
 // `layStand` (`standsOf` in `setup.ts`: the order of a stand's tiles, mission 20) and
-// `ignoresEquipment` (`ignoresEquipment` in `hand.ts`: a wire no Equipment can use, mission 20),
+// `ignoresEquipment` (`ignoresEquipment` in `hand.ts`: a wire no Equipment can use, mission 20,
+// the Walkie-Talkies included),
 // `infoStep.ownMove` (`info.ts`: the setup step is a move of the module's own, mission 22) and
 // `waitsFor` (one seat must answer the module before anything else, the action that caused it
-// included: `moves.ts`, `legal.ts`, the definition's `actors`; missions 22, 27, 29 and 30). Mission 25 added
+// included: `moves.ts`, `legal.ts`, the definition's `actors`; missions 22, 27, 29, 30, 36 and 39). Mission 25 added
 // `checkClue` and `clueOf` (a value named with a clue: `dualCut.ts`, `soloCut.ts`, General Radar in
 // `equipmentEffects.ts`, `naming.ts`) and `named` (a move names a value, before it resolves: the same
 // three places). Mission 26 added `cannotAct` (`canAct` in `turns.ts`: a seat the mission leaves
 // without an action, skipped). Mission 29 added `endAction` (`afterAction` in `turns.ts`: the action is
-// fully resolved, before the success check and the next turn).
+// fully resolved, before the success check and the next turn). The third box added `setupStep` (one
+// seat must send the module's move before the setup Info tokens: the character pick; called through
+// `missionWaitsFor`, as `waitsFor` during play) and `constraintsOn` (the Constraint cards binding a seat
+// now: read through `constraintsOf` in `constraints.ts`, which knows what each card forbids) and `midTurn`
+// (`skipIfStuck` in `turns.ts`: Equipment was used during a turn, missions 31 and 34), and `standsApart`
+// (`walkieTalkies.ts`: a wire out of the sorted order, missions 20, 35 and 38) and `blindWire` (mission 38: a
+// wire its owner does not see; read through `blindWireOf` and `isBlind` in `hand.ts`) and `cannotMove`
+// (`walkieTalkies.ts`: a wire no swap can move, mission 41), and `allowsTada` (`dualCut.ts`, `soloCut.ts`: a
+// cut may be announced with "Ta-da!") and `placesValidation` (`placeValidations` in `turns.ts`), mission 42.
 import type { ScheduledMove } from '@platform/engine';
+import type { ConstraintId } from '../constraints';
 import type { BoardEquipment } from '../equipment';
 import type { ActionMove, BombBustersSystemMove, MissionMove, UseEquipmentMove } from '../moves';
 import type { NamingMove } from '../naming';
@@ -58,7 +68,13 @@ import {
   type WireId,
 } from '../types';
 import { sortFaces, type Face, type NamedValue, type PlayValue } from '../wires';
+import { captainSkipsTwoModule } from './captainSkips';
 import { batRadarModule, type BatRadarData, type BatRadarSecret } from './batRadar';
+import { characterPickModule, type CharacterPickData } from './characterPick';
+import { constraintChoiceModule, type ConstraintChoiceData } from './constraintChoice';
+import { constraintJokerModule } from './constraintJoker';
+import { constraintSharedModule, type ConstraintSharedData } from './constraintShared';
+import { circusModule, type CircusData, type CircusSecret } from './circus';
 import { cluesModule, type CluesData } from './clues';
 import { countTokensModule } from './countTokens';
 import { cutFourModule, type CutFourData, type CutFourSecret } from './cutFour';
@@ -67,25 +83,33 @@ import {
   type FacedownData,
   type FacedownSecret,
 } from './facedownEquipment';
+import { flippedWireModule, type FlippedWireData } from './flippedWire';
 import { flipNumbersModule, type FlipNumbersData } from './flipNumbers';
 import { guessingModule, type GuessingData, type GuessingSecret } from './guessing';
 import { MISSIONS, missionOf, type MissionId } from './index';
+import { movingSequenceModule, type MovingSequenceData } from './movingSequence';
 import { negativeTokensModule, type NegativeTokensData } from './negativeTokens';
 import { parityTokensModule } from './parityTokens';
+import { randomInfoModule, type RandomInfoData } from './randomInfo';
 import { redAlertModule, type RedAlertData, type RedAlertSecret } from './redAlert';
 import { redTapeModule, type RedTapeSecret } from './redTape';
 import { redValueModule, type RedValueData } from './redValue';
 import { rhettModule } from './rhett';
 import { carelessModule } from './careless';
+import { nobleWiresModule, type NobleWiresData, type NobleWiresSecret } from './nobleWires';
 import { noDetectorsModule } from './noDetectors';
 import { rookieModule } from './rookie';
 import { sequenceModule, type SequenceData, type SequenceSecret } from './sequence';
+import type { SharedConstraintData, SharedConstraintSecret } from './sharedConstraint';
 import { snipModule, type SnipData } from './snip';
 import { speedModule, type SpeedData, type SpeedSecret } from './speed';
 import { timerModule, type TimerData, type TimerSecret } from './timer';
 import { tokenGiftModule } from './tokenGift';
 import { tokenLineModule, type TokenLineData } from './tokenLine';
 import type { MissionRule, MissionSetup } from './types';
+import { tripwiresModule } from './tripwires';
+import { weakestLinkModule, type WeakestLinkData, type WeakestLinkSecret } from './weakestLink';
+import { xSingleModule, type XSingleData } from './xSingle';
 import { xWiresModule, type XWiresData } from './xWires';
 import type { TokenRoundData } from './yellowTokens';
 
@@ -118,6 +142,19 @@ export interface MissionPublicData {
   careless: undefined;
   guessing: GuessingData;
   speed: SpeedData;
+  'character-pick': CharacterPickData;
+  'constraint-choice': ConstraintChoiceData;
+  'constraint-shared': ConstraintSharedData;
+  'weakest-link': WeakestLinkData;
+  'x-single': XSingleData;
+  'moving-sequence': MovingSequenceData;
+  'constraint-joker': SharedConstraintData;
+  'flipped-wire': FlippedWireData;
+  'random-info': RandomInfoData;
+  'noble-wires': NobleWiresData;
+  'captain-skips-two': undefined;
+  tripwires: undefined;
+  circus: CircusData;
 }
 
 /**
@@ -149,6 +186,19 @@ export interface MissionSecretData {
   careless: undefined;
   guessing: GuessingSecret;
   speed: SpeedSecret;
+  'character-pick': undefined;
+  'constraint-choice': undefined;
+  'constraint-shared': SharedConstraintSecret;
+  'weakest-link': WeakestLinkSecret;
+  'x-single': undefined;
+  'moving-sequence': undefined;
+  'constraint-joker': SharedConstraintSecret;
+  'flipped-wire': undefined;
+  'random-info': undefined;
+  'noble-wires': NobleWiresSecret;
+  'captain-skips-two': undefined;
+  tripwires: undefined;
+  circus: CircusSecret;
 }
 
 /** The missions' open data on the board: an entry per module of the mission that keeps some. */
@@ -174,9 +224,15 @@ export interface Deal {
   deck: Face[];
 }
 
-/** What `predeal` gets: the stands in deal order and the red and yellow wires drawn for the deal. */
+/**
+ * What `predeal` gets: the stands in deal order, the red and yellow wires drawn for the deal, and every
+ * blue wire (not shuffled). A module that draws at random moves `rng.state` on (the shuffle of the deal
+ * starts from it).
+ */
 export interface PreDeal {
   order: readonly DealStand[];
+  blue: readonly Face[];
+  rng: { state: number };
   red: readonly Face[];
   yellow: readonly Face[];
 }
@@ -200,10 +256,16 @@ export interface FailedCut {
 export type FailedCutRule =
   { explode: MissionExplosion } | { info: InfoValue } | { choose: NamedValue[] };
 
-/** The one move everything waits for (`waitsFor`): `seat` must send a move of type `prompt`. */
+/** The one move everything waits for (`waitsFor`, `setupStep`): `seat` must send a move of type `prompt`. */
 export interface AwaitedMove {
   seat: SeatId;
   prompt: MissionMove['type'];
+}
+
+/** A wire its owner does not see, and the reason a cut with it that is wrong explodes the bomb. */
+export interface BlindWire {
+  wire: WireId;
+  reason: MissionExplosion;
 }
 
 /** A mission's special rule, as the core rules see it: its hooks, each optional. */
@@ -217,8 +279,9 @@ export interface MissionModule<K extends MissionRule = MissionRule> {
   setup?(state: GameState, setup: MissionSetup): void;
   /**
    * Before the deal (`createGame`): the wires the module deals itself, a list per stand of
-   * `deal.order` (each taken from `deal.red` / `deal.yellow`); they are left out of the shuffled
-   * deal, which then goes on as usual (mission 13: the red wires, one per expert).
+   * `deal.order` (each taken from `deal.red`, `deal.yellow` or `deal.blue`); they are left out of the shuffled
+   * deal, which then goes on as usual (mission 13: the red wires, one per expert; mission 35: a random blue
+   * wire per stand; mission 41: a yellow wire per expert).
    */
   predeal?(deal: PreDeal): Face[][];
   /**
@@ -237,6 +300,21 @@ export interface MissionModule<K extends MissionRule = MissionRule> {
    * a stand is sorted.
    */
   layStand?(dealt: readonly Face[]): Face[];
+  /**
+   * Whether `wire` stands at the far right of its stand out of the sorted order, cut or not (on a state
+   * or a view, open data only; missions 20 and 35: the X wire's place; mission 38: the flipped wire's). A wire the Walkie-Talkies bring
+   * to that stand is sorted among the others, left of it (`walkieTalkies.ts`).
+   */
+  standsApart?(board: Board, wire: WireId): boolean;
+  /**
+   * The uncut wire whose face its owner does not see and the teammates do (on a state or a view, open data
+   * only), or `null`; mission 38. The core never reads its face for its owner: it is not among the wires
+   * they hold (`heldOf`), takes no Info token, and no refusal tells anything about it. Only the owner may
+   * cut it, without knowing it: as their own wire of a Dual Cut, for any value it may still have, in a
+   * Solo Cut that says so (`blind`), or among the red wires they reveal; when it does not fit, the bomb
+   * explodes with `reason`.
+   */
+  blindWire?(board: Board): BlindWire | null;
   /**
    * The module's open entry as `viewer` sees it at `now` (ms since epoch); without the hook the
    * entry is copied as it is. Reads the full state, so it must leave out what the viewer may
@@ -295,10 +373,18 @@ export interface MissionModule<K extends MissionRule = MissionRule> {
    * core rules refuse every move but that seat's `prompt` (`answer-first`), Equipment included, and
    * the action that caused it does not end meanwhile. The turn stays where it is; a module whose
    * answers are part of that action returns `true` from `playMove` for each, so the action ends
-   * (`afterAction`) with the last one (missions 22 and 27: the tokens after the second yellow cut).
+   * (`afterAction`) with the last one (missions 22 and 27: the tokens after the second yellow cut; mission 39: those after its special action).
    * An answer before the action (mission 29: the guess as a turn begins) returns nothing.
    */
   waitsFor?(board: Board): AwaitedMove | null;
+  /**
+   * One seat must send the module's move `prompt` in the `info` phase, before the setup Info tokens
+   * (on a state or a view, open data only): every other move is refused (`answer-first`). The modules
+   * are asked in `Mission.rules` order, again after each such move; nobody is active meanwhile (`turn:
+   * null`), and the tokens begin once none awaits anything (`startInfo` in `info.ts`). From mission 31
+   * on: the character pick.
+   */
+  setupStep?(board: Board): AwaitedMove | null;
   /** The module's moves `legalMoves` lists for `seat`, before the checks. */
   moves?(board: Board, seat: SeatId): MissionMove[];
   /**
@@ -328,6 +414,24 @@ export interface MissionModule<K extends MissionRule = MissionRule> {
    * objection (mission 18: General Radar is run by the game only, Q68).
    */
   checkEquipment?(board: Board, seat: SeatId, move: UseEquipmentMove): Check | null;
+  /**
+   * The Constraint cards binding `seat` now, whoever's turn it is (on the state, or on that seat's own
+   * view: a view of another seat may not know them). The core checks them inside the action and
+   * Equipment rules (`constraints.ts`), so a seat they leave without an allowed action is skipped
+   * (`canAct`), and the Coffee Mug refuses it. A module that lifts a card under some condition reads it
+   * here (missions 31, 32, 34 and 37).
+   */
+  constraintsOn?(board: Board, seat: SeatId): readonly ConstraintId[];
+  /**
+   * Whether a Dual Cut or a Solo Cut may be announced with "Ta-da!" now (`tada`; on a state or a view,
+   * open data only; mission 42). Without a module that says so it is refused (`no-tada`).
+   */
+  allowsTada?(board: Board): boolean;
+  /**
+   * `false`: no Validation token is placed now, whatever is cut (on a state or a view; mission 42 once the
+   * Clowns have come).
+   */
+  placesValidation?(board: Board): boolean;
   /**
    * A cut names `values` (a Dual Cut's value and the X or Y Ray's, with any detector, or a Solo
    * Cut's): a reason when naming them explodes the bomb at once, whatever the wires (the move is
@@ -375,9 +479,18 @@ export interface MissionModule<K extends MissionRule = MissionRule> {
   endAction?(state: GameState): void;
   /**
    * A turn of the playing phase begins for `state.turn` (play begins, the turn passes, the Coffee
-   * Mug; on a draft): the module may end the mission (`endMission`).
+   * Mug; on a draft): the module may end the mission (`endMission`), or this turn (`endTurnEarly`: mission
+   * 34's stuck weakest link).
    */
   startTurn?(state: GameState): void;
+  /**
+   * An Equipment card (or the answer to the Walkie-Talkies) changed the table during `state.turn`'s turn,
+   * before its action (on a draft): what the module checks as a turn begins may no longer hold. Called
+   * before the core looks whether the player still has an allowed action (`skipIfStuck`), so a module may
+   * lift the Constraint card that holds them back instead of letting the turn pass (mission 31), or end the
+   * turn itself with its own penalty (mission 34, `endTurnEarly`), or let the Stabilizer lapse (mission 38).
+   */
+  midTurn?(state: GameState): void;
   /**
    * Whether every Info token in front of `seat`'s wires is fake on `board` (a state or a view): it
    * means "this wire is NOT this value" (mission 17's Rhett). Read through `infoIsFake` in
@@ -396,11 +509,18 @@ export interface MissionModule<K extends MissionRule = MissionRule> {
   postItOnCut?: true;
   /**
    * Whether no Equipment, personal included, can use `wire` on `board` (a state or a view, open
-   * data only; mission 20's X wires). Read through `ignoresEquipment` in `hand.ts`: a detector or
+   * data only; the X wires of missions 20 and 35, mission 38's flipped wire). Read through `ignoresEquipment` in `hand.ts`: a detector or
    * the X or Y Ray cannot point at it (the Super Detector skips it), General Radar does not count
-   * it, Post-It and the Labels refuse it.
+   * it, Post-It, the Labels and the Walkie-Talkies refuse it.
    */
   ignoresEquipment?(board: Board, wire: WireId): boolean;
+  /**
+   * Whether the Walkie-Talkies, the card or a character's, can neither give nor take `wire` (on a state or a
+   * view: `walkieTalkies.ts`). It must say of a player's own wires, and of a teammate's whole hand, the same
+   * on the state and on that player's view: a refusal would otherwise tell them a face (mission 41's
+   * tripwires).
+   */
+  cannotMove?(board: Board, wire: WireId): boolean;
   /**
    * Whether the blue wires of `value` act as red wires on `board` (a state or a view): cut only
    * by Reveal Your Red Wires, exploding the bomb when pointed at, never given an Info token
@@ -409,7 +529,7 @@ export interface MissionModule<K extends MissionRule = MissionRule> {
   actsAsRed?(board: Board, value: number): boolean;
   /**
    * The setup Info tokens (`info.ts`), on a state or a view: `skips` says a seat places none (the
-   * 2-player Captain of missions 11 and 13); `check` refuses a wire the seat's token may not go on
+   * 2-player Captain of missions 11 and 13; missions 39 and 41: every seat, their tokens are drawn); `check` refuses a wire the seat's token may not go on
    * (`null` when the module has no objection; mission 13: only a wire of the drawn token's value;
    * mission 20: not an X wire);
    * `fakes` is how many fake tokens the seat places instead of its one true token (each on another
@@ -473,6 +593,19 @@ export function missionModules(): ModuleRegistry {
     careless: carelessModule,
     guessing: guessingModule,
     speed: speedModule,
+    'character-pick': characterPickModule,
+    'constraint-choice': constraintChoiceModule,
+    'constraint-shared': constraintSharedModule,
+    'weakest-link': weakestLinkModule,
+    'x-single': xSingleModule,
+    'moving-sequence': movingSequenceModule,
+    'constraint-joker': constraintJokerModule,
+    'flipped-wire': flippedWireModule,
+    'random-info': randomInfoModule,
+    'noble-wires': nobleWiresModule,
+    'captain-skips-two': captainSkipsTwoModule,
+    tripwires: tripwiresModule,
+    circus: circusModule,
   };
   for (const mission of Object.values(MISSIONS)) {
     for (const rule of mission.rules) {
@@ -573,11 +706,15 @@ export function missionPopup(board: Board): SeatId[] | null {
   return null;
 }
 
-/** The move a module waits for during play, or `null` when none does. */
+/**
+ * The move a module waits for now, or `null` when none does: a setup step before the setup Info tokens
+ * (`setupStep`), an answer during play (`waitsFor`).
+ */
 export function missionWaitsFor(board: Board): AwaitedMove | null {
-  if (board.phase !== 'playing') return null;
+  if (board.phase === 'over') return null;
   for (const module of modulesOf(board)) {
-    const awaited = module.waitsFor?.(board) ?? null;
+    const awaited =
+      (board.phase === 'info' ? module.setupStep?.(board) : module.waitsFor?.(board)) ?? null;
     if (awaited) return awaited;
   }
   return null;
@@ -613,6 +750,10 @@ export function missionCheckEquipment(board: Board, seat: SeatId, move: UseEquip
   return ok;
 }
 
+/** The Constraint cards the modules say bind `seat` now. */
+export const missionConstraintsOn = (board: Board, seat: SeatId): ConstraintId[] =>
+  modulesOf(board).flatMap((module) => module.constraintsOn?.(board, seat) ?? []);
+
 /** Runs the modules' `rebase` hooks (on a draft; test routes only). */
 export function missionRebase(state: GameState, now: number): void {
   for (const module of modulesOf(state)) module.rebase?.(state, now);
@@ -636,6 +777,16 @@ export function missionCheckClue(board: Board, clue: string | undefined, value: 
   const module = modulesOf(board).find((entry) => entry.checkClue);
   return module?.checkClue?.(board, clue, value) ?? fail('no-clues');
 }
+
+/** Whether a cut may be announced with "Ta-da!" now (`ok` for one that is not). */
+export function missionCheckTada(board: Board, tada: true | undefined): Check {
+  if (!tada || modulesOf(board).some((module) => module.allowsTada?.(board) ?? false)) return ok;
+  return fail('no-tada');
+}
+
+/** Whether Validation tokens are placed now (no module says otherwise). */
+export const missionPlacesValidation = (board: Board): boolean =>
+  modulesOf(board).every((module) => module.placesValidation?.(board) ?? true);
 
 /** The clue the mission offers for `value` now, or `null` when it offers none. */
 export function missionClueOf(board: Board, value: PlayValue): string | null {
@@ -689,6 +840,14 @@ export function missionStartTurn(state: GameState): void {
   }
 }
 
+/** Runs the modules' `midTurn` hooks while the mission goes on (on a draft). */
+export function missionMidTurn(state: GameState): void {
+  for (const module of modulesOf(state)) {
+    if (state.phase !== 'playing') return;
+    module.midTurn?.(state);
+  }
+}
+
 /** Whether a module makes the blue wires of `value` act as red wires on `board`. */
 export const missionActsAsRed = (board: Board, value: number): boolean =>
   modulesOf(board).some((module) => module.actsAsRed?.(board, value) ?? false);
@@ -713,6 +872,23 @@ export const missionPostItOnCut = (board: Board): boolean =>
 /** Whether a module says no Equipment can use `wire`. */
 export const missionIgnoresEquipment = (board: Board, wire: WireId): boolean =>
   modulesOf(board).some((module) => module.ignoresEquipment?.(board, wire) ?? false);
+
+/** Whether a module says the Walkie-Talkies cannot move `wire`. */
+export const missionCannotMove = (board: Board, wire: WireId): boolean =>
+  modulesOf(board).some((module) => module.cannotMove?.(board, wire) ?? false);
+
+/** Whether a module says `wire` stands at the far right of its stand, out of the sorted order. */
+export const missionStandsApart = (board: Board, wire: WireId): boolean =>
+  modulesOf(board).some((module) => module.standsApart?.(board, wire) ?? false);
+
+/** The uncut wire a module says its owner does not see, or `null`. */
+export function missionBlindWire(board: Board): BlindWire | null {
+  for (const module of modulesOf(board)) {
+    const blind = module.blindWire?.(board) ?? null;
+    if (blind) return blind;
+  }
+  return null;
+}
 
 /** Whether a module says `seat` places no setup Info token. */
 export const missionInfoSkips = (board: Board, seat: SeatId): boolean =>

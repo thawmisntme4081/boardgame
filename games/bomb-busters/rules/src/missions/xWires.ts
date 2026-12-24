@@ -9,7 +9,18 @@
 // detector nor the X or Y Ray points at one (the Super Detector skips it), General Radar does not
 // count it, Post-It and the Labels refuse it. Plain Dual Cut, Solo Cut and the unlocking of the
 // Equipment treat it as any wire.
-import { fail, wireId, type Board, type WireId } from '../types';
+// The helpers are shared with mission 35, whose X wires have a cutting rule of their own (`xSingle.ts`).
+import {
+  fail,
+  parseWireId,
+  wireId,
+  type Board,
+  type Check,
+  type GameState,
+  type SeatId,
+  type Slot,
+  type WireId,
+} from '../types';
 import { sortFaces } from '../wires';
 import type { MissionModule } from './modules';
 
@@ -18,27 +29,52 @@ export interface XWiresData {
   wires: WireId[];
 }
 
+/** The wires with an X token in front of them on `board` (a state or a view), missions 20 and 35. */
+export const xWiresOn = (board: Board): readonly WireId[] =>
+  (board.missionData['x-wires'] ?? board.missionData['x-single'])?.wires ?? [];
+
+/** Whether the last wire of each stand is an X wire, cut or not (missions 20 and 35). */
+export const hasXWires = (board: Board): boolean =>
+  (board.missionData['x-wires'] ?? board.missionData['x-single']) !== undefined;
+
 /** Whether `wire` has an X token in front of it on `board` (a state or a view). */
-export const isXWire = (board: Board, wire: WireId): boolean =>
-  board.missionData['x-wires']?.wires.includes(wire) ?? false;
+export const isXWire = (board: Board, wire: WireId): boolean => xWiresOn(board).includes(wire);
+
+/** The far-right place of each stand, stand after stand in table order. */
+export const lastOfEachStand = (board: Board): WireId[] =>
+  board.seats.flatMap((seat) =>
+    (board.stands[seat] ?? []).flatMap((stand, s) =>
+      stand.length > 0 ? [wireId(seat, s + 1, stand.length)] : [],
+    ),
+  );
+
+/** Whether `wire` is the last place of its stand (an X wire's, its token gone or not). */
+export function atFarRight(board: Board, wire: WireId): boolean {
+  const place = parseWireId(wire);
+  return !!place && board.stands[place.seat]?.[place.stand - 1]?.length === place.position;
+}
+
+/** The setup token's check: none goes in front of an X wire. */
+export const xWireInfoCheck = (
+  board: Board,
+  _seat: SeatId,
+  _slot: Slot,
+  wire: WireId,
+): Check | null => (isXWire(board, wire) ? fail('x-wire') : null);
+
+/** The X tokens in front of the wires just cut go away (on a draft). */
+export function dropXTokens(data: XWiresData | undefined, cut: readonly WireId[]): void {
+  if (data) data.wires = data.wires.filter((wire) => !cut.includes(wire));
+}
 
 export const xWiresModule: MissionModule<'x-wires'> = {
   id: 'x-wires',
   layStand: (dealt) => [...sortFaces(dealt.slice(0, -1)), ...dealt.slice(-1)],
-  setup(state) {
-    const wires = state.seats.flatMap((seat) =>
-      (state.stands[seat] ?? []).flatMap((stand, s) =>
-        stand.length > 0 ? [wireId(seat, s + 1, stand.length)] : [],
-      ),
-    );
-    state.missionData['x-wires'] = { wires };
+  standsApart: atFarRight,
+  setup(state: GameState) {
+    state.missionData['x-wires'] = { wires: lastOfEachStand(state) };
   },
-  infoStep: {
-    check: (board, _seat, _slot, wire) => (isXWire(board, wire) ? fail('x-wire') : null),
-  },
+  infoStep: { check: xWireInfoCheck },
   ignoresEquipment: isXWire,
-  afterCut(state, cut) {
-    const data = state.missionData['x-wires'];
-    if (data) data.wires = data.wires.filter((wire) => !cut.includes(wire));
-  },
+  afterCut: (state, cut) => dropXTokens(state.missionData['x-wires'], cut),
 };

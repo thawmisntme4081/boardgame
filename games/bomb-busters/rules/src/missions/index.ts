@@ -1,21 +1,24 @@
 // The missions: every box's file put together (`training.ts`, `box-1.ts`, ...), with the helpers
 // the setup reads. The setup types are in `types.ts`, the mission rule hooks in `modules.ts`.
 import { BLUE_VALUES, RED_FACES, YELLOW_FACES, tileOf, type Face } from '../wires';
+import { DIAL_SECTIONS, MIN_PLAYERS, dialStart } from '../types';
 import { BOX_1_IDS, BOX_1_MISSIONS } from './box-1';
 import { BOX_2_IDS, BOX_2_MISSIONS } from './box-2';
+import { BOX_3_IDS, BOX_3_MISSIONS } from './box-3';
 import { TRAINING_IDS, TRAINING_MISSIONS } from './training';
-import type { Mission, MissionSetup, WireCount } from './types';
+import { exact, type Mission, type MissionCount, type MissionSetup, type WireCount } from './types';
 
 export * from './types';
 
 /** Every mission id, box after box (the training missions first). */
-export const MISSION_IDS = [...TRAINING_IDS, ...BOX_1_IDS, ...BOX_2_IDS] as const;
+export const MISSION_IDS = [...TRAINING_IDS, ...BOX_1_IDS, ...BOX_2_IDS, ...BOX_3_IDS] as const;
 export type MissionId = (typeof MISSION_IDS)[number];
 
 export const MISSIONS: Record<MissionId, Mission> = {
   ...TRAINING_MISSIONS,
   ...BOX_1_MISSIONS,
   ...BOX_2_MISSIONS,
+  ...BOX_3_MISSIONS,
 };
 
 /** The mission played when none is chosen (the lobby's mission choice comes in phase 06). */
@@ -26,18 +29,36 @@ export const isMissionId = (id: unknown): id is MissionId =>
 
 export const missionOf = (id: MissionId): Mission => MISSIONS[id];
 
-/** The setup of `mission` for `players` players: its "2 players:" line applied with 2. */
+/** The fewest players `mission` can be played with (mission 34: 3, Q129). */
+export const minPlayersOf = (mission: MissionId): number =>
+  missionOf(mission).minPlayers ?? MIN_PLAYERS;
+
+/** `count` for a table of `players`: a count per player becomes an exact one. */
+const countFor = (count: MissionCount | null, players: number): WireCount | null =>
+  count?.kind === 'per-player' ? exact(Math.min(players, count.max)) : count;
+
+/**
+ * The setup of `mission` for `players` players: its counts per player worked out, its "2 players:"
+ * line applied with 2.
+ */
 export function setupFor(mission: Mission, players: number): MissionSetup {
   const base: MissionSetup = {
     blueValues: mission.blueValues,
-    red: mission.red,
-    yellow: mission.yellow,
+    red: countFor(mission.red, players),
+    yellow: countFor(mission.yellow, players),
     equipment: mission.equipment,
     ...(mission.sequence && { sequence: mission.sequence }),
     ...(mission.timerMs !== undefined && { timerMs: mission.timerMs }),
     ...(mission.timerPopups && { timerPopups: mission.timerPopups }),
+    ...(mission.dialStart && { dialStart: mission.dialStart }),
   };
   return players === 2 && mission.twoPlayers ? { ...base, ...mission.twoPlayers } : base;
+}
+
+/** Where `mission`'s dial starts for `players` players: its own section (mission 41), else the player count's. */
+export function dialStartOf(mission: Mission, players: number): number {
+  const own = setupFor(mission, players).dialStart;
+  return own ? DIAL_SECTIONS.indexOf(own) : dialStart(players);
 }
 
 /** How many tiles a count draws from the box, and how many of them are dealt. */
@@ -78,6 +99,5 @@ export function checkSetup(id: string, setup: MissionSetup) {
 
 for (const [id, mission] of Object.entries(MISSIONS)) {
   if (mission.id !== id) throw new Error(`mission ${id}: wrong id`);
-  checkSetup(mission.id, setupFor(mission, 3));
-  checkSetup(mission.id, setupFor(mission, 2));
+  for (const players of [2, 3, 4, 5]) checkSetup(mission.id, setupFor(mission, players));
 }

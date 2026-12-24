@@ -1,5 +1,6 @@
-// The messages of mission 19 and mission 30's opening: a dialog that stays open until every seated player has pressed OK (no X,
-// no Escape, no click outside). The server owns the popup (`missionData.timer.popup`); this only
+// The messages of mission 19 and the openings of missions 30 and 42: a dialog that stays open until every seated player has pressed OK (no X,
+// no Escape, no click outside). The server owns the popup (`missionData.timer.popup`, mission 42's
+// `missionData.circus.popup`); this only
 // draws it, so a reload brings it back while it is open. Someone who already pressed, or only
 // watches, sees who is still to press and no button.
 import { canActInView, missionPopup, type TableView } from '@bomb-busters/rules';
@@ -19,7 +20,7 @@ export function TimerPopup({ view, presence }: { view: TableView; presence: Seat
   const { t } = useTranslation('bomb-busters');
   const send = useBombBusters((s) => s.send);
   const busy = useBombBusters((s) => s.busy);
-  const popup = view.missionData.timer?.popup;
+  const popup = view.missionData.timer?.popup ?? view.missionData.circus?.popup;
   const waiting = missionPopup(view);
   if (!popup || !waiting || view.phase !== 'playing') return null;
   // Mission 30's opening has its own words; mission 19's are its villain's.

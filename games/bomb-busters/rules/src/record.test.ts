@@ -144,20 +144,28 @@ describe('isMissionRecord', () => {
     expect(isMissionRecord({ ...good, reason: 'red-wire', detail: 'cut-reds' })).toBe(true);
     expect(isMissionRecord({ ...good, detail: 'other' })).toBe(false);
   });
-  it('accepts mission 30 and each way it is lost, and no mission after it', () => {
+  it('accepts mission 30 and each way it is lost, and no mission after box 3', () => {
     for (const reason of ['yellow-shot', 'time', 'detonator']) {
       expect(isMissionRecord({ ...good, mission: 'm30', reason })).toBe(true);
     }
     expect(isMissionRecord({ ...good, mission: 'm30', result: 'won', reason: 'defused' })).toBe(
       true,
     );
-    expect(isMissionRecord({ ...good, mission: 'm31' })).toBe(false);
+    expect(isMissionRecord({ ...good, mission: 'm43' })).toBe(false);
+  });
+  it('accepts missions 31 to 42 and the new end reasons', () => {
+    expect(isMissionRecord({ ...good, mission: 'm31' })).toBe(true);
+    expect(isMissionRecord({ ...good, mission: 'm38', reason: 'flipped' })).toBe(true);
+    expect(isMissionRecord({ ...good, mission: 'm41', reason: 'tripwires' })).toBe(true);
+    expect(isMissionRecord({ ...good, mission: 'm42', result: 'won', reason: 'defused' })).toBe(
+      true,
+    );
   });
   it.each([
     ['null', null],
     ['a string', 'x'],
     ['a version 2', { ...good, v: 2 }],
-    ['a bad mission', { ...good, mission: 'm31' }],
+    ['a bad mission', { ...good, mission: 'm43' }],
     ['a bad seat', { ...good, seat: 'p6' }],
     ['a bad result', { ...good, result: 'draw' }],
     ['a bad reason', { ...good, reason: 'boom' }],

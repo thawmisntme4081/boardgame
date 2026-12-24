@@ -53,7 +53,7 @@ import {
 } from '../types';
 import { BLUE_VALUES, tileOf, type Face } from '../wires';
 import type { Deal, MissionModule } from './modules';
-import { captainSkipsWithTwo } from './redValue';
+import { captainSkipsWithTwo } from './captainSkips';
 
 /** The special action: the 3 wires named as the red ones (any stands, the sender's own included). */
 export interface CutRedsMove {

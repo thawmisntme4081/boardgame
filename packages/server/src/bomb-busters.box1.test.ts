@@ -105,7 +105,7 @@ describe('the lobby and the registry take the first box', () => {
     ...over,
   });
 
-  it('accepts missions 9 to 19 for 2 to 5 players, and still refuses mission 31', () => {
+  it('accepts missions 9 to 19 for 2 to 5 players, and still refuses mission 43', () => {
     const rooms = manager();
     let n = 0;
     for (const players of [2, 3, 4, 5]) {
@@ -121,7 +121,7 @@ describe('the lobby and the registry take the first box', () => {
     }
     const refused = rooms.create('Ana', 'no31', 'ip-31', {
       game: GAME,
-      config: { players: 3, mission: 'm31' },
+      config: { players: 3, mission: 'm43' },
     });
     expect(refused).toMatchObject({ ok: false, error: 'bad-request' });
   });
@@ -141,7 +141,7 @@ describe('the lobby and the registry take the first box', () => {
     expect(
       entry.importRecord!(mission({ mission: 'm17', result: 'won', reason: 'defused' })),
     ).toBeTruthy();
-    expect(entry.importRecord!(mission({ mission: 'm31' as never }))).toBeUndefined();
+    expect(entry.importRecord!(mission({ mission: 'm43' as never }))).toBeUndefined();
     expect(entry.importRecord!(mission({ reason: 'boom' as never }))).toBeUndefined();
   });
 });

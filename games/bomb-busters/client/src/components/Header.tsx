@@ -1,8 +1,16 @@
 // The header: the shared game bar with the mission, the Captain and whose turn it is.
-import { redStandChoosers, yellowShotDue, type TableView } from '@bomb-busters/rules';
+import {
+  choosingSeat,
+  pickingSeat,
+  redStandChoosers,
+  sequencePlacer,
+  yellowShotDue,
+  type TableView,
+} from '@bomb-busters/rules';
 import { GameHeader } from '@platform/ui/GameHeader';
 import type { SeatPresence } from '@platform/ui/game';
 import { useTranslation } from 'react-i18next';
+import { circusAwaited, circusOn } from '../lib/circus';
 import { missionName, seatName } from '../lib/text';
 import { MissionTimer } from './MissionTimer';
 import { RulesDialog } from './RulesDialog';
@@ -14,8 +22,32 @@ export function Header({ view, presence }: { view: TableView; presence: SeatPres
   const name = view.turn ? seatName(presence, view.turn) : '';
   const radar = view.missionData['bat-radar'];
   const value = radar?.card ?? 0;
+  // Mission 36: the Sequence card's end, at setup (after the character pick) and after some cuts.
+  const sequencer = sequencePlacer(view);
+  const sequencing = sequencer !== null && sequencer === view.you;
+  const sequenceStatus = sequencing
+    ? t('board.status.sequenceYours')
+    : t('board.status.sequenceOther', { name: sequencer ? seatName(presence, sequencer) : '' });
+  // Mission 39: an Info token for one of the expert's Number cards, after the special action.
+  const putter = view.phase === 'playing' ? view.missionData['noble-wires']?.placing : null;
+  const putting = !!putter && putter === view.you;
+  // Mission 42: an event stops the table, and may await a move from the active expert.
+  const event = circusOn(view);
+  const act = circusAwaited(view);
   // Mission 10: a turn is claimed with Snip!; mission 18: the active expert indicates who cuts.
   function playingStatus(): string {
+    if (sequencer !== null) return sequenceStatus;
+    if (event) {
+      if (act && act.seat === view.you) return t(`board.status.circusYours.${act.act}`);
+      return act
+        ? t('board.status.circusOther', { name: seatName(presence, act.seat) })
+        : t('board.status.circusStop', { event: t(`circus.names.${event.kind}`) });
+    }
+    if (putter) {
+      return putting
+        ? t('board.status.putInfoYours')
+        : t('board.status.putInfoOther', { name: seatName(presence, putter) });
+    }
     if (radar && radar.card !== null) {
       const active = radar.active ? seatName(presence, radar.active) : '';
       if (radar.indicated === null) {
@@ -40,6 +72,11 @@ export function Header({ view, presence }: { view: TableView; presence: SeatPres
   // Mission 13: an expert chooses the stand of their red wire before the deal (Q63).
   const choosers = redStandChoosers(view);
   const choosing = view.you !== null && choosers.includes(view.you);
+  // Missions 31 on: the character cards are picked before the Info tokens.
+  const picking = pickingSeat(view);
+  // Mission 31: then each expert chooses a Constraint card.
+  const constraint = picking === null ? choosingSeat(view) : null;
+  const pickingMine = view.you !== null && (picking ?? constraint) === view.you;
   const status =
     view.phase === 'over'
       ? t(view.ended?.won ? 'board.status.won' : 'board.status.lost')
@@ -49,11 +86,21 @@ export function Header({ view, presence }: { view: TableView; presence: SeatPres
           : t('board.status.redStandOther', {
               names: choosers.map((seat) => seatName(presence, seat)).join(', '),
             })
-        : view.phase === 'info'
-          ? mine
-            ? t('board.status.infoYours')
-            : t('board.status.infoOther', { name })
-          : playing;
+        : picking !== null
+          ? pickingMine
+            ? t('board.status.characterYours')
+            : t('board.status.characterOther', { name: seatName(presence, picking) })
+          : constraint !== null
+            ? pickingMine
+              ? t('board.status.constraintYours')
+              : t('board.status.constraintOther', { name: seatName(presence, constraint) })
+            : view.phase === 'info'
+              ? sequencer !== null
+                ? sequenceStatus
+                : mine
+                  ? t('board.status.infoYours')
+                  : t('board.status.infoOther', { name })
+              : playing;
   return (
     <GameHeader
       info={
@@ -72,7 +119,12 @@ export function Header({ view, presence }: { view: TableView; presence: SeatPres
             role="status"
             data-testid="turn-status"
             className={`rounded-full px-3 py-1 font-semibold ${
-              (mine || choosing) && view.phase !== 'over'
+              ((mine && !putter && (!event || act)) ||
+                putting ||
+                choosing ||
+                pickingMine ||
+                (sequencing && picking === null)) &&
+              view.phase !== 'over'
                 ? 'bg-green-600 text-white'
                 : 'bg-muted text-muted-foreground'
             }`}

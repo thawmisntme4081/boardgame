@@ -1,17 +1,21 @@
 // A player's hand (both stands together, page 3), the counts the rules read and the helpers the
 // actions share. The reads use only what a player's view holds too: the player's own faces, the
 // cut wires (faceup) and the public setup counts, so the checks give the same answer on the state
-// and on a view.
+// and on a view. A wire its owner does not see (mission 38, `blindWire`) is in their hand but never among
+// the wires they hold of a value, on the state too, so nothing they are told depends on its face.
 import {
   missionActsAsRed,
+  missionBlindWire,
   missionFakeInfo,
   missionIgnoresEquipment,
   missionTokenOf,
+  type BlindWire,
 } from './missions/modules';
 import { BLUE_COPIES, tileOf, type NamedValue, type PlayValue } from './wires';
 import {
   fail,
   ok,
+  parseWireId,
   slotAt,
   wiresOf,
   type Board,
@@ -90,14 +94,33 @@ export function handOf<S extends Slot>(
 /** Whether `seat` still has a wire in hand. */
 export const hasWires = (board: Board, seat: SeatId): boolean => handOf(board, seat).length > 0;
 
-/** The wires of `value` in `seat`'s hand (the seat's own faces must be known). */
+/** Whether `wire` is the uncut wire its owner does not see (mission 38), on a state or a view. */
+export const isBlind = (board: Board, wire: WireId): boolean =>
+  missionBlindWire(board)?.wire === wire;
+
+/** The uncut wire of `seat`'s own that it does not see (mission 38), or `null`. */
+export function blindWireOf(board: Board, seat: SeatId): BlindWire | null {
+  const blind = missionBlindWire(board);
+  return blind && parseWireId(blind.wire)?.seat === seat ? blind : null;
+}
+
+/** The wires in `seat`'s hand whose faces the seat sees: all but its blind wire (mission 38). */
+export function seenHandOf<S extends Slot>(
+  board: Board & { stands: PerSeat<S[][]> },
+  seat: SeatId,
+): { id: WireId; slot: S }[] {
+  const blind = blindWireOf(board, seat)?.wire;
+  return handOf(board, seat).filter(({ id }) => id !== blind);
+}
+
+/** The wires of `value` in `seat`'s hand (the seat's own faces must be known), its blind wire left out. */
 export const heldOf = (board: Board, seat: SeatId, value: PlayValue) =>
-  handOf(board, seat).filter(({ slot }) => valueOf(slot) === value);
+  seenHandOf(board, seat).filter(({ slot }) => valueOf(slot) === value);
 
 /** The values `seat` could name from its hand: its blue numbers and yellow, each once. */
 export function namedValuesIn(board: Board, seat: SeatId): NamedValue[] {
   const values = new Set<NamedValue>();
-  for (const { slot } of handOf(board, seat)) {
+  for (const { slot } of seenHandOf(board, seat)) {
     const value = valueOf(slot);
     if (value !== null && value !== 'red') values.add(value);
   }
@@ -123,10 +146,34 @@ export function inPlayCount(board: Board, value: NamedValue): number {
 
 /**
  * How many wires of `value` are still uncut outside `seat`'s hand: the dealt count, less the
- * cut ones and the seat's own. Read from public counts, so a view gives the same answer.
+ * cut ones and the seat's own; its blind wire (mission 38), which may be one, counts as outside. Read from public counts, so a view gives the same answer.
  */
 export const uncutElsewhere = (board: Board, seat: SeatId, value: NamedValue): number =>
   inPlayCount(board, value) - cutCount(board, value) - heldOf(board, seat, value).length;
+
+/**
+ * Whether `seat`'s blind wire (mission 38) may be of `value`: not every uncut wire of the value is one the seat
+ * sees, in its own hand or by its Info token on a teammate's stand. Read from public data and the seat's own
+ * faces.
+ */
+export function blindMayBe(board: Board, seat: SeatId, value: NamedValue): boolean {
+  const shown = board.seats
+    .filter((other) => other !== seat && !infoIsFake(board, other))
+    .flatMap((other) => handOf(board, other))
+    .filter(({ slot }) => slot.info === value).length;
+  return uncutElsewhere(board, seat, value) > shown;
+}
+
+/**
+ * Whether `seat`'s blind wire (mission 38) may still be a red wire: not every red wire of the mission is
+ * revealed or among the wires the seat sees. Read from public counts and the seat's own faces.
+ */
+export function blindMayBeRed(board: Board, seat: SeatId): boolean {
+  const revealed = board.seats
+    .flatMap((other) => wiresOf(board, other))
+    .filter(({ slot }) => slot.status !== 'uncut' && valueOf(slot) === 'red').length;
+  return board.inPlay.red > revealed + heldOf(board, seat, 'red').length;
+}
 
 /**
  * Whether it is `seat`'s turn to play an action (Dual Cut, Solo Cut, Reveal Your Red Wires);

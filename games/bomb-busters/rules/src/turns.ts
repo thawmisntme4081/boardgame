@@ -7,35 +7,79 @@
 // mission (missions 9 and 16: a player holding only wires they cannot cut, Q60). A mission module
 // may choose who plays next instead of the clockwise order (`nextTurn`: mission 10 leaves nobody
 // active until someone presses Snip!); `startTurn` then runs once someone is active.
-import { actsAsRed, cutCount, endMission, handOf, hasWires, namedValuesIn } from './hand';
+import { checkConstrainedTarget, checkConstrainedValue, constraintsOf } from './constraints';
+import {
+  actsAsRed,
+  blindWireOf,
+  cutCount,
+  endMission,
+  handOf,
+  hasWires,
+  isBlind,
+  namedValuesIn,
+  seenHandOf,
+  valueOf,
+} from './hand';
 import {
   missionCanAct,
   missionCannotAct,
   missionEndAction,
+  missionMidTurn,
   missionNextTurn,
+  missionPlacesValidation,
   missionStartTurn,
 } from './missions/modules';
 import { checkRevealRedRule } from './revealRed';
 import { checkSoloCutRule } from './soloCut';
 import { clockwiseFrom, type Board, type GameState, type SeatId } from './types';
-import { BLUE_COPIES } from './wires';
+import { BLUE_COPIES, type NamedValue } from './wires';
 
 /**
  * Whether `seat` has an allowed action, whoever's turn it is: Reveal Your Red Wires, a Solo Cut,
  * a Dual Cut (a wire it may name, and a teammate with a wire in hand to point at), or an action of
- * the mission's own (mission 13's "cut the 3 red wires", the module's `canAct`). A mission may leave a seat without one (`cannotAct`: mission 26).
+ * the mission's own (mission 13's "cut the 3 red wires", the module's `canAct`). A mission may leave a seat without one (`cannotAct`: mission 26),
+ * and so may its Constraint cards (missions 31 on, Q114): the Dual Cut needs a value and a wire they allow.
  */
 export function canAct(board: Board, seat: SeatId): boolean {
   if (missionCannotAct(board, seat)) return false;
-  if (missionCanAct(board, seat)) return true;
+  return missionCanAct(board, seat) || hasUsualAction(board, seat);
+}
+
+/**
+ * Whether `seat` has one of the rulebook's actions, its Constraint cards applied, whatever the mission's
+ * own hooks (`canAct`, `cannotAct`) say. A wire the seat does not see (mission 38) may be named for some
+ * value or added to a Solo Cut; a teammate's is no target. Its face is never read.
+ */
+export function hasUsualAction(board: Board, seat: SeatId): boolean {
   if (checkRevealRedRule(board, seat).ok) return true;
   const values = namedValuesIn(board, seat);
-  if (values.some((value) => checkSoloCutRule(board, seat, { type: 'solo-cut', value }).ok)) {
+  const blind = blindWireOf(board, seat) !== null;
+  const solos = blind ? [{}, { blind: true as const }] : [{}];
+  if (
+    values.some((value) =>
+      solos.some((solo) => checkSoloCutRule(board, seat, { type: 'solo-cut', value, ...solo }).ok),
+    )
+  ) {
     return true;
   }
   // A wire that acts as red (mission 11) is never cut by a Dual Cut, so it does not count here.
-  const canName = handOf(board, seat).some(({ slot }) => !actsAsRed(board, slot));
-  return canName && board.seats.some((other) => other !== seat && hasWires(board, other));
+  // Nor does a value the seat's Constraint cards forbid (another seat's face hidden in a view may be
+  // an allowed one: only the server knows).
+  const canName = seenHandOf(board, seat).some(({ slot }) => {
+    if (actsAsRed(board, slot)) return false;
+    const value = valueOf(slot);
+    return value === null || checkConstrainedValue(board, seat, value as NamedValue).ok;
+  });
+  return (
+    (canName || blind) &&
+    board.seats.some(
+      (other) =>
+        other !== seat &&
+        handOf(board, other).some(
+          ({ id }) => !isBlind(board, id) && checkConstrainedTarget(board, seat, id).ok,
+        ),
+    )
+  );
 }
 
 /** Whether `seat` takes a turn now: it has wires and an allowed action. */
@@ -90,8 +134,12 @@ export function beginPlay(state: GameState): GameState {
   return state;
 }
 
-/** Puts a Validation token on each blue number whose 4 wires are now cut (on a draft). */
+/**
+ * Puts a Validation token on each blue number whose 4 wires are now cut (on a draft), unless the mission
+ * places none any more (mission 42's Clowns).
+ */
 export function placeValidations(state: GameState): void {
+  if (!missionPlacesValidation(state)) return;
   for (const value of state.inPlay.blue) {
     if (!state.validated.includes(value) && cutCount(state, value) === BLUE_COPIES) {
       state.validated.push(value);
@@ -134,15 +182,27 @@ function passTurn(state: GameState, played: SeatId | null): void {
 
 /**
  * The Walkie-Talkies' swap may take the active player's last wire they may name (missions 26 and 30,
- * `cannotAct`), and so may mission 30's stop that reveals its three cards: they are skipped as if their turn had not begun (on a draft). Nothing happens
- * otherwise.
+ * `cannotAct`; missions 31 on, a Constraint card), and so may mission 30's stop that reveals its three
+ * cards: they are skipped as if their turn had not begun (on a draft), unless the mission's `midTurn`
+ * hook lifts what holds them back (mission 31) or ends the turn itself (mission 34). Nothing happens otherwise.
  */
 export function skipIfStuck(state: GameState): void {
   if (state.phase !== 'playing' || state.turn === null) return;
-  if (!missionCannotAct(state, state.turn)) return;
+  missionMidTurn(state);
+  const constrained = constraintsOf(state, state.turn).length > 0 && !canAct(state, state.turn);
+  if (!constrained && !missionCannotAct(state, state.turn)) return;
   state.stabilized = false;
   const before = state.seats.indexOf(state.turn) + state.seats.length - 1;
   passTurn(state, state.seats[before % state.seats.length]!);
+}
+
+/**
+ * The active player's turn ends before their action, by a mission's rule (on a draft; mission 34: the
+ * weakest link is stuck): the next player's begins. A Stabilizer flipped this turn lapses with it.
+ */
+export function endTurnEarly(state: GameState): void {
+  state.stabilized = false;
+  passTurn(state, state.turn);
 }
 
 /**

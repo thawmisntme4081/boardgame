@@ -2,7 +2,8 @@
 // Open: every stand's length and positions, the cut and revealed wires with their faces, every
 // Info token, the markers, the Validation tokens, the dial, the turn and the last action. Hidden:
 // every uncut wire but the viewer's own (all are shown once the mission is over), the tiles set
-// aside by an "x out of y" setup and the RNG. Someone watching sees no hand. Every character
+// aside by an "x out of y" setup and the RNG. Mission 38's flipped wire is the other way round (`blindWire`):
+// its owner's teammates see its face, its owner does not until it is cut. Someone watching sees no hand. Every character
 // card and whether it is used are open, and so is every Equipment card on the board (unlocked,
 // used and by whom; a used card is drawn facedown), and whether the Stabilizer is on this turn.
 // While a detector waits for the teammate's answer, everyone sees the detector, the wires pointed
@@ -15,7 +16,8 @@
 // (`equipmentLog`). The mission modules' open data is copied through each module's `view` hook
 // (`missionDataFor`); their hidden data (`missionSecret`: decks and their order, mission 10's
 // deadline) never is: a mission timer shows only its time left at the view's `now`, and mission 29's
-// hands show each player their own Number cards (and the card they put down) only. Which seats
+// hands show each player their own Number cards (and the card they put down) only, mission 39's the same, and mission 34 each
+// player their own facedown character and Constraint cards only (`Character.facedown` is the same for all). Which seats
 // are held (a player left mid-mission) is open.
 // A value named with a clue (mission 25) stays in the state only: in the last action, a pending
 // detector (`value` and `ray`) and General Radar's log entry every player, the one who named it
@@ -23,7 +25,7 @@
 // base rules open anyway (the wires a cut turns faceup, a failed cut's Info token) stays open.
 import type { Viewer } from '@platform/engine';
 import type { MissionId } from './missions';
-import { missionDataFor } from './missions/modules';
+import { missionBlindWire, missionDataFor } from './missions/modules';
 import { withoutClued } from './naming';
 import {
   wireId,
@@ -69,15 +71,23 @@ export type BombBustersView = WaitingView | TableView;
 export function gameViewFor(state: GameState, viewer: Viewer, now = 0): TableView {
   const you = state.seats.includes(viewer as SeatId) ? (viewer as SeatId) : null;
   const over = state.phase === 'over';
+  const blind = missionBlindWire(state)?.wire;
+  /** Whether the viewer sees the face of `seat`'s uncut wire `id`. */
+  const sees = (seat: SeatId, id: WireId) =>
+    id === blind ? you !== null && seat !== you : seat === you;
   const stands: PerSeat<WireView[][]> = {};
   for (const seat of state.seats) {
     stands[seat] = (state.stands[seat] ?? []).map((stand, s) =>
-      stand.map((slot, p) => ({
-        id: wireId(seat, s + 1, p + 1),
-        face: over || seat === you || slot.status !== 'uncut' ? slot.face : null,
-        status: slot.status,
-        info: slot.info,
-      })),
+      stand.map((slot, p) => {
+        const id = wireId(seat, s + 1, p + 1);
+        return {
+          id,
+          face: over || slot.status !== 'uncut' || sees(seat, id) ? slot.face : null,
+          status: slot.status,
+          info: slot.info,
+          ...(slot.thrown && { thrown: slot.thrown }),
+        };
+      }),
     );
   }
   return structuredClone({
@@ -122,6 +132,7 @@ function pendingFor(pending: StatePendingAnswer, you: SeatId | null): PendingAns
       seat: pending.seat,
       by: pending.by,
       give: pending.give,
+      ...(pending.personal && { personal: pending.personal }),
       ...(you === pending.seat && { prompt: pending.prompt }),
     };
   }
@@ -130,12 +141,15 @@ function pendingFor(pending: StatePendingAnswer, you: SeatId | null): PendingAns
     seat: pending.seat,
     by: pending.by,
     ...(pending.detector && { detector: pending.detector }),
+    ...(pending.personal && { personal: pending.personal }),
+    ...(pending.rayPersonal && { rayPersonal: pending.rayPersonal }),
     wires: pending.wires,
     value: pending.value,
     ...(pending.ray !== undefined && { ray: pending.ray }),
     ...(pending.clue !== undefined && { clue: pending.clue }),
     ...(pending.rayClue !== undefined && { rayClue: pending.rayClue }),
     ...(pending.aloud && { aloud: pending.aloud }),
+    ...(pending.tada && { tada: pending.tada }),
     ...(you === pending.seat && { prompt: pending.prompt }),
   });
 }

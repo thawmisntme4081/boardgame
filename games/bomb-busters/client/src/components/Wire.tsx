@@ -90,6 +90,29 @@ export function EmptySlot({ width }: { width: number }) {
   );
 }
 
+/**
+ * The gap a wire thrown off its stand leaves (mission 42): it still counts as cut, and everyone saw its
+ * face, so its name says it.
+ */
+export function ThrownGap({ id, width, label }: { id: string; width: number; label: string }) {
+  const { t } = useTranslation('bomb-busters');
+  const text = t('tiles.thrown', { wire: label });
+  return (
+    <div
+      role="img"
+      data-testid={`wire-${id}`}
+      data-status="cut"
+      data-thrown="true"
+      aria-label={text}
+      title={text}
+      className="flex items-end justify-center rounded-[3px] bg-bb-ground"
+      style={{ width, height: Math.round(width * TILE_RATIO) }}
+    >
+      <span aria-hidden="true" className="mb-1 h-0.5 w-1/2 rounded-full bg-bb-muted/40" />
+    </div>
+  );
+}
+
 export interface WireProps {
   id: string;
   status: WireStatus;
@@ -102,6 +125,8 @@ export interface WireProps {
   ring?: Ring;
   enabled?: boolean;
   label: string;
+  /** Why the wire may not be picked, shown on hover (a Constraint card's reason). */
+  reason?: string;
   onPick?: () => void;
   fx?: WireFx | null;
   /** A blue wire a mission treats as red (mission 11): marked with a red outline and an "R". */
@@ -117,6 +142,7 @@ export function Wire({
   ring = null,
   enabled = false,
   label,
+  reason,
   onPick,
   fx = null,
   actsRed = false,
@@ -138,7 +164,8 @@ export function Wire({
   if (lying) {
     body = face && <Front face={face} width={width} muted short />;
   } else if (kind === 'own') {
-    body = face && <Front face={face} width={width} muted={status !== 'uncut'} />;
+    // Mission 38: the owner sees the back of their flipped wire.
+    body = face ? <Front face={face} width={width} muted={status !== 'uncut'} /> : <Back hidden />;
   } else {
     // Always both sides, so the tile turns over in place once its face is known: when it is cut
     // or revealed, or for every tile once the mission is over (uncut ones then in full color).
@@ -162,6 +189,7 @@ export function Wire({
       data-status={status}
       data-fx={fx?.kind === 'failed' ? fx.id % 2 : undefined}
       aria-label={label}
+      title={enabled ? undefined : reason}
       data-ring={ring ?? undefined}
       aria-pressed={ring === 'pointed' || ring === 'chosen'}
       disabled={!enabled}

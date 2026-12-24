@@ -10,14 +10,20 @@
 // The cards that change a Dual Cut are named in the move itself, and turn facedown when it is
 // played: a detector (`detector`: the Double Detector of the character card with `second`, the
 // Triple Detector with `second` and `third`, the Super Detector on `target`'s whole stand), the
-// X or Y Ray (`ray`: a second value and the player's own wire of it), or both. The Stabilizer is
+// X or Y Ray (`ray`: a second value and the player's own wire of it), or both. The Triple Detector and
+// the X or Y Ray may be the player's own character card instead (`personal`, missions 31 on). The Stabilizer is
 // flipped before, with `use-equipment` (`stabilized`). How it all resolves: `detector.ts`, which
 // also runs the mission modules' `onNamed` hook (a locked value named explodes the bomb at once,
-// missions 9 and 16; the move itself stays legal).
+// missions 9 and 16; the move itself stays legal). The player's Constraint cards may refuse it
+// (missions 31 on, `constraints.ts`). The player's own wire may be one they do not see (mission 38,
+// `blindWire`): then the value is any it may still have, no card may change the cut, and a wrong one
+// explodes the bomb; nobody else may point at that wire.
 import { checkDetector, resolveDualCut } from './detector';
+import { checkPersonalInCut } from './characters';
+import { checkConstraints } from './constraints';
 import { checkCardReady } from './equipment';
-import { checkActionTurn, heldOf, valueOf } from './hand';
-import { missionCheckAction, missionCheckClue } from './missions/modules';
+import { blindMayBe, blindWireOf, checkActionTurn, heldOf, isBlind, valueOf } from './hand';
+import { missionCheckAction, missionCheckClue, missionCheckTada } from './missions/modules';
 import {
   fail,
   slotAt,
@@ -38,6 +44,8 @@ export interface RayChoice {
   own: WireId;
   /** The clue it is named with instead of the number (mission 25). */
   clue?: string;
+  /** The player's own character card is used, not the Equipment card. */
+  personal?: true;
 }
 
 export interface DualCutMove {
@@ -55,19 +63,23 @@ export interface DualCutMove {
    * Without one there, the number is said aloud.
    */
   clue?: string;
-  /** The player's own wire of that value, cut if the guess is right. */
+  /** The player's own wire of that value (or their blind one, mission 38), cut if the guess is right. */
   own: WireId;
   /**
    * A detector: `double` (the character card, once per mission), `triple` (Equipment 3) or
    * `super` (Equipment 5).
    */
   detector?: DetectorKind;
+  /** With `triple` only: the player's own character card is used, not the Equipment card. */
+  personal?: true;
   /** With the Double or Triple Detector: another wire of the same teammate. */
   second?: WireId;
   /** With the Triple Detector: a third wire of the same teammate. */
   third?: WireId;
   /** The X or Y Ray (Equipment 10): the second value named. */
   ray?: RayChoice;
+  /** The player announces the cut with "Ta-da!" (mission 42, `allowsTada`). */
+  tada?: true;
 }
 
 /** A value the player names, their own wire of it, and the clue it is named with, if any. */
@@ -78,6 +90,12 @@ function checkNamed(
 ): Check {
   if (value === 'red') return fail('cannot-name-red');
   if (!isNamedValue(value)) return fail('bad-value');
+  // The player's blind wire: its face is never looked at here. A value whose uncut wires are all ones the
+  // player sees cannot be its value.
+  if (blindWireOf(board, seat)?.wire === ownId) {
+    if (!blindMayBe(board, seat, value)) return fail('flipped-not-that-value');
+    return missionCheckClue(board, clue, value);
+  }
   if (heldOf(board, seat, value).length === 0) return fail('value-not-in-hand');
   const own = slotAt(board, ownId);
   if (!own) return fail('no-such-wire');
@@ -87,9 +105,11 @@ function checkNamed(
   return missionCheckClue(board, clue, value);
 }
 
-/** The X or Y Ray's rules: its card ready, a second value held, different from the first. */
+/** The X or Y Ray's rules: its card (or the player's own character card) ready, a second value held, different from the first. */
 function checkRay(board: Board, seat: SeatId, move: DualCutMove, ray: RayChoice): Check {
-  const card = checkCardReady(board, 'x-or-y-ray');
+  const card = ray.personal
+    ? checkPersonalInCut(board, seat, 'x-or-y-ray')
+    : checkCardReady(board, 'x-or-y-ray');
   if (!card.ok) return card;
   if (ray.value === move.value) return fail('same-value');
   return checkNamed(board, seat, ray);
@@ -103,13 +123,21 @@ export function checkDualCutRule(board: Board, seat: SeatId, move: DualCutMove):
   if (!target) return fail('no-such-wire');
   if (target.seat === seat) return fail('not-a-teammate');
   if (target.slot.status !== 'uncut') return fail('already-cut');
+  // A wire its owner does not see is cut by its owner only (mission 38), and without any card.
+  if (isBlind(board, move.target)) return fail('flipped-wire');
+  const changed = move.detector !== undefined || move.ray !== undefined;
+  const blind = blindWireOf(board, seat)?.wire;
+  if (changed && blind && (move.own === blind || move.ray?.own === blind)) {
+    return fail('flipped-no-equipment');
+  }
   const named = checkNamed(board, seat, move);
   if (!named.ok) return named;
   if (move.ray !== undefined) {
     const ray = checkRay(board, seat, move, move.ray);
     if (!ray.ok) return ray;
   }
-  return checkDetector(board, seat, move);
+  const detector = checkDetector(board, seat, move);
+  return detector.ok ? checkConstraints(board, seat, move) : detector;
 }
 
 export function checkDualCut(board: Board, seat: SeatId, move: DualCutMove): Check {
@@ -117,7 +145,9 @@ export function checkDualCut(board: Board, seat: SeatId, move: DualCutMove): Che
   if (!turn.ok) return turn;
   // A mission rule may refuse it now (mission 18: only the indicated seat's cut of the value).
   const mission = missionCheckAction(board, seat, move);
-  return mission.ok ? checkDualCutRule(board, seat, move) : mission;
+  if (!mission.ok) return mission;
+  const tada = missionCheckTada(board, move.tada);
+  return tada.ok ? checkDualCutRule(board, seat, move) : tada;
 }
 
 /** Plays the cut (on a draft; the move must be legal). The turn passes in `moves.ts`. */

@@ -13,11 +13,11 @@ export interface MissionRecord {
   /** The player's own seat. */
   seat: SeatId;
   result: 'won' | 'lost';
-  /** How it ended: `defused` for a win, the failure (`red-wire`, `detonator`, `locked`, `rookie`, `careless`, `yellow-shot`, `time`) for a loss. */
+  /** How it ended: `defused` for a win, the failure (`red-wire`, `detonator`, `locked`, `rookie`, `careless`, `flipped`, `yellow-shot`, `tripwires`, `time`) for a loss. */
   reason: EndReason;
   /**
    * Only for a loss by `red-wire` through a special action that names wires (mission 13's `cut-reds`,
-   * mission 23's `cut-four`): no red wire was cut, the wires named were just wrong. The stored
+   * the `cut-four` of missions 23 and 39): no red wire was cut, the wires named were just wrong. The stored
    * `reason` stays `red-wire`; older records have no `detail`.
    */
   detail?: 'cut-reds' | 'cut-four';

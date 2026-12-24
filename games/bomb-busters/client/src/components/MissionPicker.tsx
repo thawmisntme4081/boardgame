@@ -1,7 +1,15 @@
 // The mission picker shared by the lobby and the game-over dialog: the printed missions in
-// recommended order, grouped Novice / Intermediate / Expert, Box (9 to 19) and Box 2 (20 to 30), none locked.
+// recommended order, grouped Novice / Intermediate / Expert, then one group per box (9 to 19, 20 to 30, 31 to 42), none
+// locked; a mission the table has too few players for (34 with 2) is off, with the reason.
 // `won` marks the missions the player has won with a check (filled from the Mission record).
-import { isMissionId, MISSION_IDS, missionOf, type MissionId } from '@bomb-busters/rules';
+import {
+  isMissionId,
+  MAX_PLAYERS,
+  minPlayersOf,
+  MISSION_IDS,
+  missionOf,
+  type MissionId,
+} from '@bomb-busters/rules';
 import { useTranslation } from 'react-i18next';
 import { missionTitle } from '../lib/text';
 
@@ -11,6 +19,7 @@ const GROUPS = [
   { id: 'expert', from: 8, to: 8 },
   { id: 'box1', from: 9, to: 19 },
   { id: 'box2', from: 20, to: 30 },
+  { id: 'box3', from: 31, to: 42 },
 ] as const;
 
 /** The missions a player may pick: the printed ones (not the development data). */
@@ -19,11 +28,14 @@ const MISSIONS = MISSION_IDS.map(missionOf).filter((m) => !m.development && m.ca
 export function MissionPicker({
   id,
   value,
+  players = MAX_PLAYERS,
   onChange,
   won,
 }: {
   id: string;
   value: MissionId;
+  /** How many players the table has: a mission for more of them cannot be picked. */
+  players?: number;
   onChange(mission: MissionId): void;
   won?: ReadonlySet<MissionId>;
 }) {
@@ -48,12 +60,21 @@ export function MissionPicker({
           if (missions.length === 0) return null;
           return (
             <optgroup key={group.id} label={t(`lobby.group.${group.id}`)}>
-              {missions.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {won?.has(m.id) ? '✓ ' : ''}
-                  {t('lobby.missionOption', { number: m.number, title: missionTitle(m.id) })}
-                </option>
-              ))}
+              {missions.map((m) => {
+                const needed = minPlayersOf(m.id);
+                const name = t('lobby.missionOption', {
+                  number: m.number,
+                  title: missionTitle(m.id),
+                });
+                return (
+                  <option key={m.id} value={m.id} disabled={players < needed}>
+                    {won?.has(m.id) ? '✓ ' : ''}
+                    {players < needed
+                      ? t('lobby.missionNeeds', { mission: name, players: needed })
+                      : name}
+                  </option>
+                );
+              })}
             </optgroup>
           );
         })}

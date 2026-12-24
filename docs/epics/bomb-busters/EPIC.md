@@ -1,6 +1,6 @@
 # Epic: Bomb Busters
 
-[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (base game in English and box 1, missions 9-19, done; box 2, missions 20-30, done in 08; boxes 09-11 on hold, translations 12 last)** · Effort: **high overall; every task low or medium**
+[← Master plan](../../PLAN.md) · **Status: 🚧 In progress (base game in English and box 1, missions 9-19, done; box 2, missions 20-30, done in 08; box 3 (09, missions 31-42) done in 09; boxes 10-11 on hold, translations 12 last)** · Effort: **high overall; every task low or medium**
 
 ## Goal
 
@@ -36,7 +36,7 @@ The rules reference, written from the rulebook, is [`docs/reference/bomb-busters
 | 06 | [Setup, missions and history](phase-06-setup-missions-and-history.md): lobby (players, mission 1-8), Captain, Retry / Next mission, Flight Log; the epic's check | ✅ Done | Medium | 7 |
 | 07 | [Missions 9-19](phase-07-missions-9-19.md): the first Surprise box and the mission rule hooks (only when wanted and its contents given) | ✅ Done (missions 9-19) | High (39 tasks) | 39 |
 | 08 | [Missions 20-30](phase-08-missions-20-30.md): the second Surprise box | ✅ Done (missions 20-30) | High (46 tasks) | 46 |
-| 09 | [Missions 31-42](phase-09-missions-31-42.md): the third box, with the new character cards from mission 31 on | ⏸ On hold until wanted | - | - |
+| 09 | [Missions 31-42](phase-09-missions-31-42.md): the third box, with the new character cards from mission 31 on | ✅ Done (missions 31-42) | High (41 tasks) | 41 |
 | 10 | [Missions 43-54](phase-10-missions-43-54.md): the fourth box | ⏸ On hold until wanted | - | - |
 | 11 | [Missions 55-66](phase-11-missions-55-66.md): the fifth box | ⏸ On hold until wanted | - | - |
 | 12 | [Translations](phase-12-translations.md): EN, VI, FR, once, for everything built (the last phase, after the last box the user wanted) | ⏳ Not started | Medium | 5 |

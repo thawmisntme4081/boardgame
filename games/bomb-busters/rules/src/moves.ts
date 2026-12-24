@@ -1,4 +1,5 @@
 // Every move a player can make, one entry point for the server and the client.
+import { constraintsOf } from './constraints';
 import {
   answer,
   checkAnswer,
@@ -8,9 +9,14 @@ import {
 } from './detector';
 import { checkDualCut, dualCut, type DualCutMove } from './dualCut';
 import { checkUseEquipment, playEquipment, type UseEquipmentMove } from './equipmentUse';
-import { checkPlaceInfo, placeInfo, type PlaceInfoMove } from './info';
+import { checkPlaceInfo, placeInfo, startInfo, type PlaceInfoMove } from './info';
 import type { IndicateMove } from './missions/batRadar';
+import type { PickCharacterMove } from './missions/characterPick';
+import type { PickConstraintMove } from './missions/constraintChoice';
+import type { CircusAct, JuggleMove, MagicMove, ThrowMove } from './missions/circusActs';
+import type { SwapConstraintMove } from './missions/constraintShared';
 import type { CutFourMove } from './missions/cutFour';
+import type { PutInfoMove } from './missions/nobleWires';
 import {
   missionCheckMove,
   missionPlayMove,
@@ -18,14 +24,17 @@ import {
   missionWaitsFor,
 } from './missions/modules';
 import type { PutNumberMove } from './missions/guessing';
+import type { PlaceSequenceMove } from './missions/movingSequence';
 import type { PingMove, ReportSpeechMove } from './missions/mute';
+import type { AckPopupMove } from './missions/popup';
 import type { PlaceNegativesMove } from './missions/negativeTokens';
 import type { ChooseRedStandMove, CutRedsMove } from './missions/redAlert';
 import type { SnipMove } from './missions/snip';
-import type { AckPopupMove } from './missions/timer';
 import type { GiveTokenMove } from './missions/tokenGift';
 import type { TakeTokenMove } from './missions/tokenLine';
 import type { CutYellowsMove } from './missions/yellowShot';
+import type { PointTripwireMove } from './missions/tripwires';
+import type { AccuseMove } from './missions/weakestLink';
 import type { PlaceTokenMove } from './missions/yellowTokens';
 import { checkRevealRed, revealRed, type RevealRedMove } from './revealRed';
 import { checkSoloCut, soloCut, type SoloCutMove } from './soloCut';
@@ -38,10 +47,17 @@ import { checkSwapAnswer, swapWires, type ChooseSwapMove } from './walkieTalkies
  * mission 10's `snip`, mission 18's `indicate`, mission 13's `cut-reds` (the turn's action) and
  * `choose-red-stand` (a setup step, before the blue wires are dealt), mission 19's `ack-popup`,
  * mission 22's `place-negatives` (its setup step) and, after the second yellow cut, `give-token`
- * (mission 27: `take-token`) then `place-token`, mission 23's `cut-four` (the turn's action),
+ * (mission 27: `take-token`) then `place-token`, the `cut-four` of missions 23 and 39 (the turn's action),
  * mission 29's `put-number` (the guess, before the active expert plays) and mission 30's
  * `cut-yellows` (the yellow shot, the turn's action at the last stop), `ping`
- * (the mute expert's signals) and `report-speech` (the mute expert spoke).
+ * (the mute expert's signals) and `report-speech` (the mute expert spoke), `pick-character` (a
+ * setup step from mission 31 on) and mission 31's `pick-constraint` (the setup step after it), and mission 32's
+ * `swap-constraint` (the Captain's, before their action), and mission 34's `accuse` (the guess, before the
+ * active expert's action), and mission 36's `place-sequence` (the Captain's setup step, then after a cut
+ * that takes a card off the line), mission 39's `put-info` (the tokens after its `cut-four`, part of that
+ * action), and mission 41's
+ * `point-tripwire` (the turn's action), and mission 42's circus moves (`magic`, `juggle` and `throw`), awaited during an event
+ * (`circusActs.ts`).
  */
 export type MissionMove =
   | SnipMove
@@ -57,7 +73,15 @@ export type MissionMove =
   | PutNumberMove
   | CutYellowsMove
   | PingMove
-  | ReportSpeechMove;
+  | ReportSpeechMove
+  | PickCharacterMove
+  | PickConstraintMove
+  | SwapConstraintMove
+  | PlaceSequenceMove
+  | AccuseMove
+  | PutInfoMove
+  | PointTripwireMove
+  | CircusAct;
 
 /** The move types of `MissionMove`. */
 const MISSION_MOVE_TYPES: readonly string[] = [
@@ -75,6 +99,16 @@ const MISSION_MOVE_TYPES: readonly string[] = [
   'cut-yellows',
   'ping',
   'report-speech',
+  'pick-character',
+  'pick-constraint',
+  'swap-constraint',
+  'accuse',
+  'place-sequence',
+  'put-info',
+  'point-tripwire',
+  'magic',
+  'juggle',
+  'throw',
 ] satisfies MissionMove['type'][];
 
 /** Whether `move` is a mission module's move. */
@@ -122,12 +156,27 @@ export interface SpeechReadyMove {
   type: 'speech-ready';
 }
 
+/** Mission 42's next event begins: made by the platform at its moment. */
+export interface CircusEventMove {
+  type: 'circus-event';
+}
+/** Mission 42's event has been on long enough for everyone to read it. */
+export interface CircusGoMove {
+  type: 'circus-go';
+}
+
 /**
  * Moves only the platform makes, as `'system'`, when a mission module's `schedule` says so
  * (never in the client's move schema).
  */
 export type BombBustersSystemMove =
-  TimeUpMove | TimerPopupMove | SpeedStopMove | SpeedGoMove | SpeechReadyMove;
+  | TimeUpMove
+  | TimerPopupMove
+  | SpeedStopMove
+  | SpeedGoMove
+  | SpeechReadyMove
+  | CircusEventMove
+  | CircusGoMove;
 
 /** The move types of `BombBustersSystemMove`. */
 const SYSTEM_MOVE_TYPES: readonly string[] = [
@@ -136,6 +185,8 @@ const SYSTEM_MOVE_TYPES: readonly string[] = [
   'speed-stop',
   'speed-go',
   'speech-ready',
+  'circus-event',
+  'circus-go',
 ] satisfies BombBustersSystemMove['type'][];
 
 /** Whether `move` is one only the platform makes for a mission module. */
@@ -143,6 +194,7 @@ export const isSystemMove = (move: { type: string }): move is BombBustersSystemM
   SYSTEM_MOVE_TYPES.includes(move.type);
 
 export type {
+  AccuseMove,
   AckPopupMove,
   AnswerMove,
   ChooseCutMove,
@@ -155,16 +207,25 @@ export type {
   DualCutMove,
   GiveTokenMove,
   IndicateMove,
+  JuggleMove,
+  MagicMove,
+  PickCharacterMove,
+  PickConstraintMove,
   PingMove,
   PlaceInfoMove,
   PlaceNegativesMove,
+  PlaceSequenceMove,
   PlaceTokenMove,
+  PointTripwireMove,
+  PutInfoMove,
   PutNumberMove,
   ReportSpeechMove,
   RevealRedMove,
   SnipMove,
   SoloCutMove,
+  SwapConstraintMove,
   TakeTokenMove,
+  ThrowMove,
   UseEquipmentMove,
 };
 
@@ -177,8 +238,8 @@ export function checkMove(board: Board, seat: SeatId, move: BombBustersMove): Ch
   if (move.type === 'ack-popup') return missionCheckMove(board, seat, move);
   if (missionPopup(board)) return fail('popup-open');
   if (isSignalMove(move)) return missionCheckMove(board, seat, move);
-  // A mission module waits for one seat's answer (mission 22's tokens, mission 29's guess): only
-  // that move.
+  // A mission module waits for one seat's answer (mission 22's tokens, mission 29's guess) or setup
+  // step (the character pick): only that move.
   const awaited = missionWaitsFor(board);
   if (awaited && (seat !== awaited.seat || move.type !== awaited.prompt)) {
     return fail('answer-first');
@@ -213,6 +274,16 @@ export function checkMove(board: Board, seat: SeatId, move: BombBustersMove): Ch
     case 'cut-four':
     case 'put-number':
     case 'cut-yellows':
+    case 'pick-character':
+    case 'pick-constraint':
+    case 'swap-constraint':
+    case 'accuse':
+    case 'place-sequence':
+    case 'put-info':
+    case 'point-tripwire':
+    case 'magic':
+    case 'juggle':
+    case 'throw':
       return missionCheckMove(board, seat, move);
   }
 }
@@ -233,12 +304,20 @@ export function applyMove(game: GameState, seat: SeatId, move: BombBustersMove):
   // was the turn's action (missions 13, 23 and 30's special actions) or belongs to it (mission 22's tokens):
   // the action then ends as usual, once nothing more is awaited.
   if (isMissionMove(move)) {
+    // A setup step (missions 31 on): then the next one, or the setup Info tokens.
+    const setupStep = game.phase === 'info' && missionWaitsFor(game) !== null;
     if (missionPlayMove(state, seat, move) && actionDone(state)) afterAction(state);
+    if (setupStep) startInfo(state);
     return state;
   }
   // Equipment is not an action: the turn passes only if the card's effect says so.
   if (move.type === 'use-equipment') {
     playEquipment(state, seat, move);
+    // It may have left the active player nothing their Constraint card allows (missions 31 on: a
+    // Post-It on the last wire H let them point at).
+    if (actionDone(state) && state.turn && constraintsOf(state, state.turn).length > 0) {
+      skipIfStuck(state);
+    }
     return state;
   }
   // The Walkie-Talkies' answer: the wires change stands, the turn does not pass, unless it

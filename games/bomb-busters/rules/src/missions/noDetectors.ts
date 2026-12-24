@@ -2,7 +2,7 @@
 // so no seat has personal equipment (`none`). With 2 players the Captain places no setup Info
 // token. (The token line is module `token-line`.)
 import type { MissionModule } from './modules';
-import { captainSkipsWithTwo } from './redValue';
+import { captainSkipsWithTwo } from './captainSkips';
 
 export const noDetectorsModule: MissionModule<'no-detectors'> = {
   id: 'no-detectors',

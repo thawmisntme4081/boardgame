@@ -123,7 +123,7 @@ describe('the missions of the second box', () => {
       'Speed Mission!',
     ]);
     expect(Object.keys(MISSIONS)).toContain('m30');
-    expect(MISSION_IDS).toHaveLength(31);
+    expect(MISSION_IDS).toHaveLength(43);
   });
 
   it('uses the right modules, and the generic texts', () => {

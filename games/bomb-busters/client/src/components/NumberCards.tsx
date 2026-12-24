@@ -1,11 +1,19 @@
 // The Number cards of the missions that use them (Bomb Busters 07), drawn from the view's open
 // mission data and nothing else: the Sequence card with cards a, b and c (missions 9 and 16, the
-// done cards facedown), mission 11's red value, the faceup card of mission 15's deck and mission
+// done cards facedown), mission 36's line with the Sequence card at one end, mission 11's red value, the faceup card of mission 15's deck and mission
 // 18's revealed card. Mission 30's cards are in `SpeedPanel`. Mission 12's Number cards lie on the Equipment cards (`EquipmentRow`). The
 // deck's order and the facedown cards are never in a view, only their count.
-import { canActInView, numberHandOf, type Board, type TableView } from '@bomb-busters/rules';
+import {
+  canActInView,
+  lockedValues,
+  nobleHandOf,
+  numberHandOf,
+  type Board,
+  type TableView,
+} from '@bomb-busters/rules';
 import { Button } from '@platform/ui/components/button';
 import type { SeatPresence } from '@platform/ui/game';
+import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { seatName } from '../lib/text';
@@ -88,6 +96,78 @@ function Sequence({ board }: { board: Board }) {
       <p className="text-xs text-bb-muted">
         {t('numberCards.sequenceRule', { count: data.side === 'A' ? 2 : 4 })}
       </p>
+    </section>
+  );
+}
+
+/** Mission 36: the line of Number cards, the Sequence card over its end, its arrow toward the line. */
+function MovingSequence({ board }: { board: Board }) {
+  const { t } = useTranslation('bomb-busters');
+  const data = board.missionData['moving-sequence'];
+  if (!data) return null;
+  const locked = data.end === null ? [] : lockedValues(board);
+  return (
+    <section aria-label={t('numberCards.lineTitle')} className={PANEL} data-testid="sequence-line">
+      <Title>{t('numberCards.lineTitle')}</Title>
+      {data.line.length === 0 ? (
+        <p className="text-xs text-bb-muted">{t('numberCards.lineEmpty')}</p>
+      ) : (
+        <div className="flex w-max flex-col gap-0.5">
+          <span
+            role="img"
+            data-testid="sequence-card"
+            data-end={data.end ?? undefined}
+            aria-label={
+              data.end === null
+                ? t('numberCards.lineNoEnd')
+                : t('numberCards.lineEnd', { end: t(`lineEnds.${data.end}`) })
+            }
+            className={`flex items-center gap-0.5 rounded-sm px-1 text-[10px] font-bold ${
+              data.end === null
+                ? 'text-bb-muted'
+                : `bg-bb-pointed text-white ${data.end === 'left' ? 'self-start' : 'self-end'}`
+            }`}
+          >
+            {data.end === 'right' && <ArrowLeft aria-hidden="true" className="size-3" />}
+            {t(data.end === null ? 'numberCards.lineNoEnd' : 'numberCards.sequenceCard')}
+            {data.end === 'left' && <ArrowRight aria-hidden="true" className="size-3" />}
+          </span>
+          <div className="flex gap-1">
+            {data.line.map((value) => {
+              const off = locked.includes(value);
+              return (
+                <span
+                  key={value}
+                  data-testid={`line-${value}`}
+                  data-locked={off || undefined}
+                  className="relative"
+                >
+                  <span className={`block ${off ? 'opacity-45' : ''}`}>
+                    <Card
+                      value={value}
+                      label={t(
+                        off
+                          ? 'numberCards.lineLocked'
+                          : data.end === null
+                            ? 'numberCards.faceupCard'
+                            : 'numberCards.lineCard',
+                        { value },
+                      )}
+                    />
+                  </span>
+                  {off && <Lock aria-hidden="true" className="absolute top-0.5 right-0.5 size-3" />}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {data.removed.length > 0 && (
+        <p data-testid="line-removed" className="text-xs text-bb-muted">
+          {t('numberCards.lineRemoved', { list: data.removed.join(', ') })}
+        </p>
+      )}
+      {data.line.length > 0 && <p className="text-xs text-bb-muted">{t('numberCards.lineRule')}</p>}
     </section>
   );
 }
@@ -182,6 +262,79 @@ function CutFour({ board }: { board: Board }) {
           </ul>
         )}
       </div>
+    </section>
+  );
+}
+
+/**
+ * Mission 39: the value of the 4 wires, the Number deck and its discards; after the special action, your own
+ * cards (only you see them), each expert's count and who had no Info token to place.
+ */
+function NobleWires({ view, presence }: { view: TableView; presence: SeatPresence | null }) {
+  const { t } = useTranslation('bomb-busters');
+  const data = view.missionData['noble-wires'];
+  if (!data) return null;
+  const mine = view.you ? nobleHandOf(view, view.you) : null;
+  return (
+    <section aria-label={t('numberCards.cutFourTitle')} className={PANEL} data-testid="noble-wires">
+      <Title>{t('numberCards.cutFourTitle')}</Title>
+      <div className="flex items-center gap-2">
+        <Card
+          value={data.value}
+          down={data.done}
+          testId="noble-card"
+          label={t('numberCards.cutFourCard', { value: data.value })}
+        />
+        <div className="flex flex-col text-xs text-bb-muted">
+          <span data-testid="noble-deck">{t('numberCards.deckLeft', { count: data.deck })}</span>
+          <span>{t('numberCards.discardLeft', { count: data.discarded.length })}</span>
+        </div>
+      </div>
+      <p className="text-xs text-bb-muted">
+        {data.done ? t('numberCards.nobleDone') : t('numberCards.nobleRule', { value: data.value })}
+      </p>
+      <div data-testid="noble-discard" className="flex flex-col gap-0.5 text-xs">
+        <span className="font-semibold">{t('numberCards.cutFourDiscard')}</span>
+        {data.discarded.length === 0 ? (
+          <span className="text-bb-muted">{t('numberCards.cutFourDiscardNone')}</span>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {data.discarded.map((value) => (
+              <Card key={value} value={value} label={t('numberCards.nobleDiscarded', { value })} />
+            ))}
+          </div>
+        )}
+      </div>
+      {mine && (
+        <div data-testid="noble-hand" className="flex flex-col gap-0.5 text-xs">
+          <span className="font-semibold">{t('numberCards.nobleYours')}</span>
+          <div className="flex flex-wrap gap-1.5">
+            {mine.length === 0 && (
+              <span className="text-bb-muted">{t('numberCards.nobleNone')}</span>
+            )}
+            {mine.map((value) => (
+              <Card key={value} value={value} label={t('numberCards.nobleOwn', { value })} />
+            ))}
+          </div>
+        </div>
+      )}
+      {data.done && (
+        <ul className="flex flex-col text-xs text-bb-muted">
+          {view.seats.map((seat) => (
+            <li key={seat} data-testid={`noble-count-${seat}`}>
+              {t('numberCards.nobleCount', {
+                name: seatName(presence, seat),
+                count: data.counts[seat] ?? 0,
+              })}
+            </li>
+          ))}
+          {data.skipped.map((seat) => (
+            <li key={`skipped-${seat}`} data-testid={`noble-skipped-${seat}`}>
+              {t('numberCards.nobleSkipped', { name: seatName(presence, seat) })}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -439,9 +592,11 @@ export function NumberCards({
   return (
     <>
       <Sequence board={board} />
+      <MovingSequence board={board} />
       <RedValue board={board} />
       <Facedown board={board} />
       <CutFour board={board} />
+      <NobleWires view={board} presence={presence} />
       <FlipNumbers view={board} presence={presence} />
       <BatRadar view={board} presence={presence} />
       <Guessing view={board} presence={presence} />

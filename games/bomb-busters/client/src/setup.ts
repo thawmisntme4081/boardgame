@@ -10,4 +10,4 @@ export interface BombBustersLobby {
  * The lobby's starting choice for a new game: the fewest players and mission 1, the first one
  * the lobby's select lists (the rules' `DEFAULT_MISSION` is the development mission, not listed).
  */
-export const DEFAULT_SETUP: BombBustersLobby = { players: MIN_PLAYERS, mission: 'm1' };
+export const DEFAULT_SETUP: Required<BombBustersLobby> = { players: MIN_PLAYERS, mission: 'm1' };

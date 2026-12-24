@@ -17,6 +17,9 @@
 //   usable once, and the turn ends. Anything else: the bomb explodes (`red-wire`), nothing is cut
 //   and nothing says which wires were wrong.
 //
+// Mission 39 (`nobleWires.ts`) plays the same action and the same round ends with a deck of Number cards:
+// what both share takes the deck's card type as a parameter, and `cutFourValue` reads either mission.
+//
 // Hidden information: the deck's cards are only in `missionSecret`, never in `equipment` nor in any
 // view (nor are the 5 cards left out, kept nowhere); the open data has the count and the discards.
 import {
@@ -38,6 +41,7 @@ import {
   type SeatId,
   type WireId,
 } from '../types';
+import type { NamedValue } from '../wires';
 import type { MissionModule } from './modules';
 import { shuffleNumberCards } from './numberCards';
 import { sampleWireSets } from './wireSamples';
@@ -54,29 +58,33 @@ export interface CutFourMove {
   wires: WireId[];
 }
 
-/** The open data: never the identity of a card still in the deck. */
-export interface CutFourData {
+/** The open data (`C`: the deck's cards): never the identity of a card still in the deck. */
+export interface FourWiresData<C> {
   /** The faceup Number card: the value of the 4 wires to cut at the same time. */
   value: number;
-  /** How many Equipment cards are left in the facedown deck. */
+  /** How many cards are left in the facedown deck. */
   deck: number;
   /** The cards discarded at the end of the rounds, faceup, in order (the pile only grows). */
-  discarded: EquipmentId[];
+  discarded: C[];
   /** The special action is done: no more discards, and the value is no longer forbidden. */
   done: boolean;
 }
 
 /** The hidden data. */
-export interface CutFourSecret {
+export interface FourWiresSecret<C> {
   /** The facedown deck, the top card first. */
-  deck: EquipmentId[];
+  deck: C[];
   /** Who had the turn before this one (`null` before the first), to see when a round ends. */
   last: SeatId | null;
 }
 
+/** Mission 23's open and hidden data: the deck is of Equipment cards. */
+export type CutFourData = FourWiresData<EquipmentId>;
+export type CutFourSecret = FourWiresSecret<EquipmentId>;
+
 /** The value of the 4 wires still to cut together on `board` (a state or a view), else `null`. */
 export function cutFourValue(board: Board): number | null {
-  const data = board.missionData['cut-four'];
+  const data = board.missionData['cut-four'] ?? board.missionData['noble-wires'];
   return data && !data.done ? data.value : null;
 }
 
@@ -87,6 +95,25 @@ export function cutFourValue(board: Board): number | null {
 function roundEnded(state: GameState, last: SeatId, next: SeatId): boolean {
   const order = clockwiseFrom(state.seats, state.captain);
   return order.indexOf(next) <= order.indexOf(last);
+}
+
+/**
+ * A turn begins (on a draft): when a round has just ended and the special action is not done, the top card
+ * of the deck goes faceup on the discard pile.
+ */
+export function discardAtRoundEnd<C>(
+  state: GameState,
+  data: FourWiresData<C>,
+  secret: FourWiresSecret<C>,
+): void {
+  if (data.done || state.turn === null) return;
+  const { last } = secret;
+  secret.last = state.turn;
+  if (last === null || !roundEnded(state, last, state.turn)) return;
+  const card = secret.deck.shift();
+  if (card === undefined) return;
+  data.discarded.push(card);
+  data.deck = secret.deck.length;
 }
 
 /**
@@ -101,16 +128,27 @@ export function checkCutFour(board: Board, seat: SeatId, wires: readonly WireId[
   return checkUncutWires(board, wires);
 }
 
-/** Plays the special action (on a draft; it must be legal). */
+/**
+ * Cuts the 4 wires named (on a draft; the special action must be legal): `true` when they are all of the
+ * Number card's value; otherwise the bomb explodes and nothing is cut. The module does the rest of a
+ * success, the last action included.
+ */
+export function cutTogether(state: GameState, seat: SeatId, wires: readonly WireId[]): boolean {
+  const value = cutFourValue(state);
+  if (!wires.every((id) => valueOf(slotAt(state, id)!.slot) === value)) {
+    state.lastAction = { type: 'cut-four', seat, wires: [...wires], result: 'red-wire' };
+    endMission(state, 'red-wire');
+    return false;
+  }
+  cutWires(state, wires);
+  return true;
+}
+
+/** Plays mission 23's special action (on a draft; it must be legal). */
 function cutFour(state: GameState, seat: SeatId, wires: readonly WireId[]): void {
   const data = state.missionData['cut-four']!;
   const secret = state.missionSecret['cut-four']!;
-  if (!wires.every((id) => valueOf(slotAt(state, id)!.slot) === data.value)) {
-    state.lastAction = { type: 'cut-four', seat, wires: [...wires], result: 'red-wire' };
-    endMission(state, 'red-wire');
-    return;
-  }
-  cutWires(state, wires);
+  if (!cutTogether(state, seat, wires)) return;
   const added = secret.deck.splice(0);
   data.deck = 0;
   data.done = true;
@@ -128,7 +166,7 @@ function cutFour(state: GameState, seat: SeatId, wires: readonly WireId[]): void
  * other in the teammates' hands for 3. None for a seat that knows no such wire, which always has
  * another action.
  */
-function sampleCutFour(board: Board, seat: SeatId): CutFourMove[] {
+export function sampleCutFour(board: Board, seat: SeatId): CutFourMove[] {
   const value = cutFourValue(board);
   if (board.phase !== 'playing' || board.turn !== seat || value === null) return [];
   const own = handOf(board, seat).filter(({ slot }) => valueOf(slot) === value);
@@ -144,6 +182,19 @@ function sampleCutFour(board: Board, seat: SeatId): CutFourMove[] {
   }));
 }
 
+/** Whether one of `values`, named in a cut, is the value of the 4 wires still to cut together. */
+export function namesFourWires(board: Board, values: readonly NamedValue[]): boolean {
+  const value = cutFourValue(board);
+  return value !== null && values.includes(value);
+}
+
+/**
+ * Whether the special action is still open to `seat`: the 4 wires stay uncut until it is done, so it is to
+ * every expert with wires.
+ */
+export const mayCutFour = (board: Board, seat: SeatId): boolean =>
+  hasWires(board, seat) && cutFourValue(board) !== null;
+
 export const cutFourModule: MissionModule<'cut-four'> = {
   id: 'cut-four',
   setup(state) {
@@ -157,21 +208,10 @@ export const cutFourModule: MissionModule<'cut-four'> = {
   startTurn(state) {
     const data = state.missionData['cut-four'];
     const secret = state.missionSecret['cut-four'];
-    if (!data || !secret || data.done || state.turn === null) return;
-    const { last } = secret;
-    secret.last = state.turn;
-    if (last === null || !roundEnded(state, last, state.turn)) return;
-    const card = secret.deck.shift();
-    if (card === undefined) return;
-    data.discarded.push(card);
-    data.deck = secret.deck.length;
+    if (data && secret) discardAtRoundEnd(state, data, secret);
   },
-  onNamed(board, values) {
-    const value = cutFourValue(board);
-    return value !== null && values.includes(value) ? 'locked' : null;
-  },
-  // The 4 wires stay uncut until the special action, so it is open to every expert with wires.
-  canAct: (board, seat) => hasWires(board, seat) && cutFourValue(board) !== null,
+  onNamed: (board, values) => (namesFourWires(board, values) ? 'locked' : null),
+  canAct: mayCutFour,
   checkMove: (board, seat, move) =>
     move.type === 'cut-four' ? checkCutFour(board, seat, move.wires) : null,
   playMove(state, seat, move) {

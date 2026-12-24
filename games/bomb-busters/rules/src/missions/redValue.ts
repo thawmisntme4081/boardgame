@@ -11,7 +11,8 @@
 //   with 2 players, no setup token for the Captain (the card's "2 players" line).
 //
 // All of it is open: the value is on the table; the 11 Number cards left are never used.
-import type { Board, SeatId } from '../types';
+import type { Board } from '../types';
+import { captainSkipsWithTwo } from './captainSkips';
 import type { MissionModule } from './modules';
 import { shuffleNumberCards } from './numberCards';
 
@@ -23,10 +24,6 @@ export interface RedValueData {
 /** The value treated as red on `board` (a state or a view), or `null` without the module. */
 export const redValueOf = (board: Board): number | null =>
   board.missionData['red-value']?.value ?? null;
-
-/** The 2-player line of missions 11 and 13: the Captain places no setup Info token. */
-export const captainSkipsWithTwo = (board: Board, seat: SeatId): boolean =>
-  board.seats.length === 2 && seat === board.captain;
 
 export const redValueModule: MissionModule<'red-value'> = {
   id: 'red-value',

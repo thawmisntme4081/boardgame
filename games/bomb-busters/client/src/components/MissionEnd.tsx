@@ -4,7 +4,13 @@
 // the same config) or "Next mission" (a rematch with the next mission's config). A rematch needs
 // every seated player: the first press is an offer, the others accept it or say "Not now"; the
 // player who offered can take it back.
-import { speedValues, type MissionId, type SeatId, type TableView } from '@bomb-busters/rules';
+import {
+  minPlayersOf,
+  speedValues,
+  type MissionId,
+  type SeatId,
+  type TableView,
+} from '@bomb-busters/rules';
 import { Button } from '@platform/ui/components/button';
 import { GameOverFrame, OfferNote } from '@platform/ui/GameOver';
 import { seatInfo, type RematchState, type SeatPresence } from '@platform/ui/game';
@@ -66,9 +72,11 @@ export function MissionEnd({
   const ready = outcomeId === null || shownFor === outcomeId;
   const hidden = hiddenFor !== false && hiddenFor === rematch.by;
   const { you } = view;
-  const next = nextMission(view.mission);
   const accepted = (rematch.accepted ?? []) as SeatId[];
   const seated = view.seats.filter((seat) => seatInfo(presence, seat));
+  // Whoever is still seated plays the next mission (the presence may not be known yet).
+  const players = seated.length || view.seats.length;
+  const next = nextMission(view.mission, players);
   const waitingFor = seated.filter((seat) => !accepted.includes(seat));
   const answered = !!you && accepted.includes(you);
   const offered = rematch.by !== null;
@@ -152,6 +160,7 @@ export function MissionEnd({
                 <MissionPicker
                   id="bomb-busters-next-mission"
                   value={choosing}
+                  players={players}
                   won={wonBefore}
                   onChange={setChoosing}
                 />
@@ -159,7 +168,7 @@ export function MissionEnd({
                   <Button
                     data-testid="offer-next-mission"
                     className="h-11"
-                    disabled={pending}
+                    disabled={pending || players < minPlayersOf(choosing)}
                     onClick={() => void ask(() => platform().rematch({ mission: choosing }))}
                   >
                     {t('end.offerNext', { mission: missionName(choosing) })}

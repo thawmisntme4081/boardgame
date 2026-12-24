@@ -2,13 +2,16 @@
 // sit the Info tokens (or, on the player's own stand, the cut wires lying faceup, each in the
 // column of the slot it left, which shows a dashed outline). A Label token (≠ or =) sits on the
 // rail between the 2 wires it is put in front of. The board's feedback marks the wires just cut,
-// the target of a failed cut and the Info tokens just placed.
+// the target of a failed cut and the Info tokens just placed. A wire thrown off the stand (mission 42) leaves
+// a plain gap, and nothing lies in front of it.
 import type { WireView } from '@bomb-busters/rules';
 import { useFeedbackOf } from '../lib/feedback';
+import { FlippedToken } from './FlippedToken';
 import { InfoToken } from './InfoToken';
+import { TripwireToken } from './TripwireToken';
 import { XToken } from './XToken';
 import { INFO_RATIO, LYING_RATIO, TILE_GAP, TILE_RATIO, TILE_WIDTH } from '../lib/tiles';
-import { EmptySlot, Wire, type Ring, type WireFx } from './Wire';
+import { EmptySlot, ThrownGap, Wire, type Ring, type WireFx } from './Wire';
 
 /** A ≠ or = token in front of the wires at `first` and `first + 1` (indexes on this stand). */
 export interface StandLabel {
@@ -32,6 +35,8 @@ export interface StandProps {
   onPick?: (wire: WireView) => void;
   /** The accessible name of a wire (index counts from 0 on this stand). */
   labelOf: (wire: WireView, index: number) => string;
+  /** Why a wire that is off may not be picked (a Constraint card's reason), if it says so. */
+  reasonOf?: (wire: WireView) => string | undefined;
   /**
    * Keep the row in front of the rail even while it is empty (as tall as a lying wire on an own
    * stand, an Info token on a teammate's), so the stand does not grow at the first cut or token.
@@ -39,8 +44,14 @@ export interface StandProps {
   reserveFront?: boolean;
   /** The blue value a mission treats as red (mission 11), drawn marked on an own stand. */
   redValue?: number | null;
-  /** The wires with an X token in front of them (mission 20), in any stand. */
+  /** The wires with an X token in front of them (missions 20 and 35), in any stand. */
   xWires?: readonly string[];
+  /** Those wires may not be cut yet (mission 35: the yellow wires come first). */
+  xLocked?: boolean;
+  /** The flipped wire while it is uncut (mission 38), in any stand. */
+  flipped?: string | null;
+  /** The player's own tripwire while it is uncut (mission 41). */
+  tripwire?: string | null;
 }
 
 export function Stand({
@@ -52,9 +63,13 @@ export function Stand({
   isEnabled,
   onPick,
   labelOf,
+  reasonOf,
   reserveFront = false,
   redValue = null,
   xWires = [],
+  xLocked = false,
+  flipped = null,
+  tripwire = null,
 }: StandProps) {
   const feedback = useFeedbackOf();
   // A failed cut wins over "cut": the red wire that exploded shakes, it does not glow green.
@@ -67,8 +82,11 @@ export function Stand({
           ? { id: feedback.id, kind: 'cut' }
           : null;
   const gap = own ? TILE_GAP.own : TILE_GAP.mate;
-  const front = (wire: WireView) => own && wire.status !== 'uncut';
-  const hasFront = wires.some((w) => front(w) || w.info !== null || xWires.includes(w.id));
+  const front = (wire: WireView) => own && wire.status !== 'uncut' && !wire.thrown;
+  const hasFront = wires.some(
+    (w) =>
+      front(w) || w.info !== null || xWires.includes(w.id) || w.id === flipped || w.id === tripwire,
+  );
   const reserved = own
     ? Math.round(width * TILE_RATIO * LYING_RATIO)
     : Math.round(Math.round(width * INFO_RATIO.width) * INFO_RATIO.height);
@@ -85,6 +103,7 @@ export function Stand({
       ring={ringOf?.(wire) ?? null}
       enabled={isEnabled?.(wire) ?? false}
       label={labelOf(wire, i)}
+      reason={reasonOf?.(wire)}
       onPick={() => onPick?.(wire)}
       fx={fxOf(wire)}
       actsRed={kind === 'own' && redValue !== null && wire.face === String(redValue)}
@@ -112,7 +131,13 @@ export function Stand({
                 : ''
           }`}
         >
-          {front(wire) ? <EmptySlot width={width} /> : cell(wire, i, own ? 'own' : 'mate')}
+          {wire.thrown ? (
+            <ThrownGap id={wire.id} width={width} label={labelOf(wire, i)} />
+          ) : front(wire) ? (
+            <EmptySlot width={width} />
+          ) : (
+            cell(wire, i, own ? 'own' : 'mate')
+          )}
         </div>
       ))}
       <div
@@ -165,7 +190,9 @@ export function Stand({
             className="flex flex-col items-center gap-1"
           >
             {front(wire) ? cell(wire, i, 'lying') : null}
-            {xWires.includes(wire.id) && <XToken width={width} />}
+            {xWires.includes(wire.id) && <XToken width={width} locked={xLocked} />}
+            {wire.id === flipped && <FlippedToken width={width} own={own} />}
+            {wire.id === tripwire && <TripwireToken width={width} />}
             {wire.info !== null && (
               <InfoToken value={wire.info} width={width} fresh={!!feedback?.tokens.has(wire.id)} />
             )}

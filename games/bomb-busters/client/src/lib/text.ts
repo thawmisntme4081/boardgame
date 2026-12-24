@@ -1,12 +1,14 @@
 // The plain board's words for seats, values, wires and missions (texts from the game's locale
 // files; the drawn board comes in Bomb Busters 03).
 import {
+  MAX_PLAYERS,
   MISSION_IDS,
   clueById,
   infoTokenOf,
   slotAt,
   valueOf,
   type WireId,
+  minPlayersOf,
   missionOf,
   parseWireId,
   tileOf,
@@ -81,6 +83,23 @@ export function wiresLabel(
 }
 
 /**
+ * The detector (or the X or Y Ray alone) of a Dual Cut by name: "Triple Detector", or "Triple
+ * Detector (personal)" when it was the player's own character card.
+ */
+export function detectorLabel({
+  detector,
+  personal,
+  rayPersonal,
+}: {
+  detector?: DetectorKind;
+  personal?: true;
+  rayPersonal?: true;
+}): string {
+  const name = t(`detectors.${detector ?? 'ray'}`);
+  return (detector ? personal : rayPersonal) ? t('detectors.personal', { name }) : name;
+}
+
+/**
  * The wires a detector pointed at: the stand for the Super Detector ("Ann's stand", "Ann's stand
  * 2" with two stands), else each wire.
  */
@@ -115,11 +134,17 @@ export function missionName(id: MissionId): string {
   return t('lobby.missionOption', { number: mission.number, title: missionTitle(id) });
 }
 
-/** The printed mission after `id` (its number plus one), or `null` when none is written yet. */
-export function nextMission(id: MissionId): MissionId | null {
+/**
+ * The first printed mission after `id` that `players` can play (after 33, a table of 2 goes on to 35: Q129),
+ * or `null` when none is written yet.
+ */
+export function nextMission(id: MissionId, players = MAX_PLAYERS): MissionId | null {
   const number = missionOf(id).number;
   if (number === null) return null;
-  const next = MISSION_IDS.map(missionOf).find((m) => !m.development && m.number === number + 1);
+  const next = MISSION_IDS.map(missionOf)
+    .filter((m) => !m.development && m.number !== null && m.number > number)
+    .sort((a, b) => a.number! - b.number!)
+    .find((m) => players >= minPlayersOf(m.id));
   return next?.id ?? null;
 }
 

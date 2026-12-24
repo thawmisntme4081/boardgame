@@ -1,7 +1,11 @@
 // The game's state and constants. State is plain JSON (it is saved and replayed), and the rules
 // in the other files are pure functions over it.
 import type { BoardEquipment, EquipmentId, EquipmentLogEntry, LabelToken } from './equipment';
+import type { ConstraintId } from './constraints';
 import type { MissionId } from './missions';
+import type { CharacterChoice } from './missions/characterPick';
+import type { ConstraintChoice } from './missions/constraintChoice';
+import type { LineEnd } from './missions/sequence';
 import type { MissionData, MissionSecret } from './missions/modules';
 import type { Face, NamedValue } from './wires';
 
@@ -50,6 +54,11 @@ export interface Slot {
   status: WireStatus;
   /** The Info token in front of the wire, if any (it stays once the wire is cut). */
   info: InfoValue | null;
+  /**
+   * The wire, cut, was thrown off its stand (mission 42's Knife Thrower): it still counts as cut
+   * everywhere, and its place stays as an empty gap.
+   */
+  thrown?: true;
 }
 
 /** A slot on the server: its face is always known. */
@@ -80,11 +89,24 @@ export interface InPlay {
 }
 
 /**
- * The personal equipment on a character card (rulebook page 7). Every base card's is the Double
- * Detector (settled with the user, Q4); `none` is a card with no equipment (mission 27: every card
- * is turned over; mission 28: Captain Careless returned theirs to the box).
+ * The 4 new characters (missions 31 on, Q102): each one's personal equipment works like the Equipment
+ * card of the same name (`characters.ts`).
  */
-export type PersonalEquipment = 'double-detector' | 'none';
+export const NEW_CHARACTERS = [
+  'triple-detector',
+  'xy-ray',
+  'general-radar',
+  'walkie-talkies',
+] as const;
+export type NewCharacter = (typeof NEW_CHARACTERS)[number];
+
+/**
+ * The personal equipment on a character card (rulebook page 7). Every base card's is the Double
+ * Detector (settled with the user, Q4); a new character's takes its place (Q103); `none` is a card with no equipment (mission 27: every card
+ * is turned over; mission 28: Captain Careless returned theirs to the box; mission 34: while the cards
+ * are facedown).
+ */
+export type PersonalEquipment = 'double-detector' | NewCharacter | 'none';
 
 /**
  * A role a mission gives the holder of a character card (public, set by the mission's module at
@@ -96,7 +118,7 @@ export type CharacterRole = 'rookie' | 'rhett' | 'careless';
 
 /**
  * A seat's character card: assigned with the deal (the Captain card to the Captain, the others
- * by seat; no pick step, since every base card is the same), used once per mission.
+ * by seat; from mission 31 on the others may then pick a new character), used once per mission.
  */
 export interface Character {
   /** The Captain's card. */
@@ -104,13 +126,18 @@ export interface Character {
   equipment: PersonalEquipment;
   /** The equipment was used this mission: the card lies facedown. */
   used: boolean;
+  /**
+   * The card lies facedown, not looked at by the others (mission 34): `equipment` is `none` and
+   * `captain` is `false` for every seat, whatever the card is, so nothing tells them apart.
+   */
+  facedown?: true;
   /** The mission's role for this card's holder, if it gives one (missions 14 and 17). */
   role?: CharacterRole;
 }
 
 /**
  * The detectors that point at several wires of one teammate in a Dual Cut: the Double Detector
- * (character card, 2 wires), the Triple Detector (Equipment 3, 3 wires) and the Super Detector
+ * (character card, 2 wires), the Triple Detector (Equipment 3 or a new character's card, 3 wires) and the Super Detector
  * (Equipment 5, every uncut wire of one stand).
  */
 export type DetectorKind = 'double' | 'triple' | 'super';
@@ -150,6 +177,8 @@ export interface PendingDetector {
    * value the token shows (mission 17, Q66).
    */
   detector?: DetectorKind;
+  /** The Triple Detector is the active player's own character card, not the Equipment card. */
+  personal?: true;
   /**
    * The wires pointed at (2 or more, in stand order for the Super Detector; 1 for the X or Y Ray
    * alone).
@@ -163,8 +192,12 @@ export interface PendingDetector {
   ray?: NamedValue;
   /** The clue the second value was named with. */
   rayClue?: string;
+  /** The X or Y Ray is the active player's own character card. */
+  rayPersonal?: true;
   /** A number was said aloud. */
   aloud?: Aloud;
+  /** The cut was announced with "Ta-da!" (mission 42). */
+  tada?: true;
   /** Why there is a choice: only in the answering teammate's view (and the state). */
   prompt?: DetectorPrompt;
 }
@@ -181,6 +214,8 @@ export interface PendingSwap {
   by: SeatId;
   /** The place of the wire `by` put facedown in front of `seat` (still on `by`'s stand). */
   give: WireId;
+  /** The Walkie-Talkies are `by`'s own character card, not the Equipment card. */
+  personal?: true;
   /** Only in the asked teammate's view (and the state). */
   prompt?: 'choose-swap';
 }
@@ -214,6 +249,29 @@ export type StatePendingAnswer = StatePendingDetector | StatePendingSwap;
 
 /** The last action, as every player saw it at the table. */
 export type LastAction =
+  /** The setup of missions 31 on: `seat` kept their Double Detector or took a new character. */
+  | { type: 'pick-character'; seat: SeatId; card: CharacterChoice }
+  /** Mission 31's setup: `seat` chose their Constraint card. */
+  | { type: 'pick-constraint'; seat: SeatId; card: ConstraintChoice }
+  /** Mission 32: the Captain replaced the visible Constraint card. */
+  | { type: 'swap-constraint'; seat: SeatId; from: ConstraintId; to: ConstraintId }
+  /**
+   * Mission 34: `seat` guessed that `target` is the weakest link, bound by `constraint`. `wrong`: the
+   * dial advanced 1; `skull`: it reached the skull, the bomb exploded; `right`: the character cards are
+   * faceup and the Constraint cards discarded.
+   */
+  | {
+      type: 'accuse';
+      seat: SeatId;
+      target: SeatId;
+      constraint: ConstraintChoice;
+      result: 'wrong' | 'right' | 'skull';
+    }
+  /**
+   * Mission 36: `seat` put the Sequence card at `end` of the line, next to the card `next`; `removed`: the
+   * card their cut had just taken off the line (none at setup).
+   */
+  | { type: 'place-sequence'; seat: SeatId; end: LineEnd; next: number; removed?: number }
   | { type: 'place-info'; seat: SeatId; wire: WireId; value: InfoValue }
   | {
       type: 'dual-cut';
@@ -225,6 +283,8 @@ export type LastAction =
       clue?: string;
       /** A number was said aloud; `skull`: no wire was looked at (the result is `detonator`). */
       aloud?: Aloud;
+      /** Announced with "Ta-da!" (mission 42). */
+      tada?: true;
       /**
        * `cut`: right, both wires cut; `info`: wrong, the dial moved (not with the Stabilizer) and
        * an Info token was placed; `red-wire`: a red wire, the bomb exploded; `detonator`: wrong and
@@ -242,6 +302,8 @@ export type LastAction =
        * uncut wire of the stand, `target` being the first).
        */
       detector?: DetectorKind;
+      /** The Triple Detector was the player's own character card. */
+      personal?: true;
       second?: WireId;
       third?: WireId;
       pointed?: WireId[];
@@ -252,13 +314,20 @@ export type LastAction =
       ray?: NamedValue;
       /** The clue the second value was named with. */
       rayClue?: string;
+      /** The X or Y Ray was the player's own character card. */
+      rayPersonal?: true;
       /** The Stabilizer was on for this Dual Cut. */
       stabilized?: true;
       /**
        * With the result `info`: no token could be placed on the wire, only the dial moved (mission
-       * 24: its value has 4 wires on that stand).
+       * 24: its value has 4 wires on that stand; missions 31 on: Constraint card H, then `wire` is
+       * missing too, since nobody chose one).
        */
       noToken?: true;
+      /** The Constraint card (H) because of which no token was placed; `noToken` is set too. */
+      tokenCard?: ConstraintId;
+      /** The Constraint card (L) that made the dial advance 2 for this failure. */
+      dialCard?: ConstraintId;
       /**
        * With a detector, the wire cut (`cut`) or given the Info token (`info`); nothing is said
        * about the others.
@@ -274,6 +343,8 @@ export type LastAction =
       clue?: string;
       /** The number was said aloud. */
       aloud?: Aloud;
+      /** Announced with "Ta-da!" (mission 42). */
+      tada?: true;
       /** The wires cut (none when a mission rule exploded the bomb instead). */
       wires: WireId[];
       /**
@@ -283,7 +354,11 @@ export type LastAction =
        */
       result?: 'red-wire' | 'detonator' | MissionExplosion;
     }
-  | { type: 'reveal-red'; seat: SeatId; wires: WireId[] }
+  /**
+   * `result`: a wire the player does not see was not red (mission 38), so the bomb exploded and `wires` is
+   * empty.
+   */
+  | { type: 'reveal-red'; seat: SeatId; wires: WireId[]; result?: MissionExplosion }
   /**
    * Mission 13's special action: `wires` named as the 3 red wires; `cut` when all 3 were red (they
    * are cut), `red-wire` when one was not (the bomb exploded, nothing cut, nothing said about
@@ -291,11 +366,19 @@ export type LastAction =
    */
   | { type: 'cut-reds'; seat: SeatId; wires: WireId[]; result: 'cut' | 'red-wire' }
   /**
-   * Mission 23's special action: `wires` named as the 4 wires of the Number card's value; `cut` when
-   * they all were (`added`: the Equipment cards left in the deck, put on the board usable),
+   * The special action of missions 23 and 39: `wires` named as the 4 wires of the Number card's value;
+   * `cut` when they all were (`added`, mission 23: the Equipment cards left in the deck, put on the board
+   * usable; `dealt`, mission 39: how many Number cards were left in the deck and dealt to the experts),
    * `red-wire` when one was not (the bomb exploded, nothing cut, nothing said about which).
    */
-  | { type: 'cut-four'; seat: SeatId; wires: WireId[]; result: 'cut'; added: EquipmentId[] }
+  | {
+      type: 'cut-four';
+      seat: SeatId;
+      wires: WireId[];
+      result: 'cut';
+      added?: EquipmentId[];
+      dealt?: number;
+    }
   | { type: 'cut-four'; seat: SeatId; wires: WireId[]; result: 'red-wire' }
   /**
    * Mission 30's yellow shot: `wires` named as all the yellow wires still uncut; `cut` when they were
@@ -324,24 +407,45 @@ export type LastAction =
    * `seat` placed the token they got: in front of `wire`, or beside their stand `stand` (from 1) when
    * no wire could take it.
    */
-  | { type: 'place-token'; seat: SeatId; value: NamedValue; wire?: WireId; stand?: number };
+  | { type: 'place-token'; seat: SeatId; value: NamedValue; wire?: WireId; stand?: number }
+  /** Mission 39, after the special action: `seat` put an Info token of one of their Number cards' values. */
+  | { type: 'put-info'; seat: SeatId; wire: WireId; value: number }
+  /**
+   * Mission 41's special action: `seat` said that `wire` is a teammate's tripwire. `cut`: it is, it was cut
+   * and the dial moved back 1; `info`: it is not, the dial advanced 1 and the wire has its Info token;
+   * `detonator`: the same, but the dial reached the skull (no token); `red-wire`: it is red, the bomb exploded.
+   */
+  | {
+      type: 'point-tripwire';
+      seat: SeatId;
+      wire: WireId;
+      result: 'cut' | 'info' | 'red-wire' | 'detonator';
+    }
+  /** Mission 42's Magician: `seat` brought a pair of cut wires back (never said which). */
+  | { type: 'magic'; seat: SeatId }
+  /** Mission 42's Juggler: `seat` swapped 2 of their cut wires, now at these places. */
+  | { type: 'juggle'; seat: SeatId; wires: [WireId, WireId] }
+  /** Mission 42's Knife Thrower: `seat` threw one of their cut wires. */
+  | { type: 'throw'; seat: SeatId; wire: WireId };
 
 /**
  * A mission rule that explodes the bomb at once (a mission module's `onNamed`, `startTurn` or
  * `onFailedCut`): `locked`, a value the Sequence card still locks was named, or a player holds
- * only wires they cannot cut (missions 9 and 16), or the value of the 4 wires to cut together was
- * named (mission 23); `rookie`, the rookie's Dual Cut failed (mission 14); `careless`, Captain
- * Careless's Dual Cut failed (mission 28).
+ * only wires they cannot cut (missions 9, 16 and 36), or the value of the 4 wires to cut together was
+ * named (missions 23 and 39); `rookie`, the rookie's Dual Cut failed (mission 14); `careless`, Captain
+ * Careless's Dual Cut failed (mission 28); `flipped`, the Captain's cut with the flipped wire was wrong
+ * (mission 38, `blindWire`).
  */
-export type MissionExplosion = 'locked' | 'rookie' | 'careless';
+export type MissionExplosion = 'locked' | 'rookie' | 'careless' | 'flipped';
 
 /**
  * How a mission ended: defused, or lost to a red wire, to the detonator, to a mission rule, to a
- * wrong yellow shot (`yellow-shot`, mission 30), or to the mission timer (`time`, missions 10, 19
+ * wrong yellow shot (`yellow-shot`, mission 30), because only tripwires nobody can point at any more, and red
+ * wires, are left (`tripwires`, mission 41), or to the mission timer (`time`, missions 10, 19
  * and 30).
  */
 export type EndReason =
-  'defused' | 'red-wire' | 'detonator' | MissionExplosion | 'yellow-shot' | 'time';
+  'defused' | 'red-wire' | 'detonator' | MissionExplosion | 'yellow-shot' | 'tripwires' | 'time';
 
 /** Every end reason (the Mission record's check and the server's schema read it). */
 export const END_REASONS = [
@@ -351,7 +455,9 @@ export const END_REASONS = [
   'locked',
   'rookie',
   'careless',
+  'flipped',
   'yellow-shot',
+  'tripwires',
   'time',
 ] as const satisfies readonly EndReason[];
 
@@ -378,10 +484,10 @@ export interface Board {
    * nobody is active: in a mission whose turns are claimed (mission 10's "Snip!", module `snip`),
    * after the setup tokens and after each turn, until someone claims the next one; in the `info`
    * phase while a module holds the deal back (mission 13: an expert chooses the stand of their red
-   * wire, the stands are not dealt yet).
+   * wire, the stands are not dealt yet) or awaits a setup step (the character pick, missions 31 on).
    */
   turn: SeatId | null;
-  /** Each seat's stands (1 or 2), each a list of slots, sorted left to right (but mission 20's X wires). */
+  /** Each seat's stands (1 or 2), each a list of slots, sorted left to right (but the X wires of missions 20 and 35, mission 38's flipped wire and the wires mission 42's Juggler moved). */
   stands: PerSeat<Slot[][]>;
   markers: Marker[];
   inPlay: InPlay;
@@ -430,7 +536,8 @@ export interface GameState extends Board {
   equipmentDeck: EquipmentId[];
   /**
    * The hidden data of the mission's modules (decks and their order): never in a view, but a player's
-   * own part through the module's `view` (mission 29: the Number cards in hand).
+   * own part through the module's `view` (missions 29 and 39: the Number cards in hand; mission 34: the two
+   * facedown cards).
    */
   missionSecret: MissionSecret;
   rngState: number;

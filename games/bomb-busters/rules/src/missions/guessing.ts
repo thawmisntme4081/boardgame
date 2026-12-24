@@ -41,7 +41,7 @@ import {
 import { BLUE_COPIES, type PlayValue } from '../wires';
 import type { MissionModule } from './modules';
 import { shuffleNumberCards } from './numberCards';
-import { captainSkipsWithTwo } from './redValue';
+import { captainSkipsWithTwo } from './captainSkips';
 
 /** The Number cards dealt to each player, and to the player on the Captain's right. */
 export const GUESSING_HAND = 2;

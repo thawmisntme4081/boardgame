@@ -119,7 +119,7 @@ describe('the numbers', () => {
 });
 
 describe('nextMission', () => {
-  it('goes from each printed mission to the next, none after mission 30 or for dev', () => {
+  it('goes from each printed mission to the next, none after mission 42 or for dev', () => {
     expect(nextMission('m1')).toBe('m2');
     expect(nextMission('m3')).toBe('m4');
     expect(nextMission('m7')).toBe('m8');
@@ -129,7 +129,13 @@ describe('nextMission', () => {
     expect(nextMission('m19')).toBe('m20');
     expect(nextMission('m28')).toBe('m29');
     expect(nextMission('m29')).toBe('m30');
-    expect(nextMission('m30')).toBeNull();
+    expect(nextMission('m30')).toBe('m31');
+    expect(nextMission('m41')).toBe('m42');
+    expect(nextMission('m42')).toBeNull();
+    // Mission 34 needs 3 players (Q129, Q181): a table of 2 goes from 33 to 35.
+    expect(nextMission('m33')).toBe('m34');
+    expect(nextMission('m33', 3)).toBe('m34');
+    expect(nextMission('m33', 2)).toBe('m35');
     expect(nextMission('dev')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import {
-  EQUIPMENT,
+  CIRCUS_CUES,
   FALSE_BOTTOM,
   boardCardOf,
   isMissionRecord,
@@ -18,11 +18,14 @@ import type { SeatPresence } from '@platform/ui/game';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import { NS, t } from './i18n';
-import type { Flow } from './lib/equipment';
+import { newResults, resultLine } from './lib/circus';
+import { foundLine } from './lib/weakestLink';
+import { newReplacements, replacementLine } from './lib/constraints';
+import { flowMoment, flowReady, type Flow } from './lib/equipment';
 import { clearRecords, loadRecords, recordFor, saveRecord, type MissionRecord } from './lib/record';
 import { firstOwnOf } from './lib/picks';
 import { stopToast } from './lib/speed';
-import { namedLabel, seatName, wireLabel } from './lib/text';
+import { detectorLabel, namedLabel, seatName, wireLabel } from './lib/text';
 import { platform, signedIn } from './platform';
 
 /** How long the mute expert's signal stays on the board (ms). */
@@ -43,11 +46,12 @@ export interface BombBustersStore {
   choose: (field: string, value: string | null) => void;
   /**
    * Switches a detector on in the Dual Cut (the Double Detector of the character card, the Triple
-   * or Super Detector), or off when it is on; the wires pointed at after the first are forgotten.
+   * or Super Detector; `personal`: the player's own character card, missions 31 on), or off when it
+   * is on; the wires pointed at after the first are forgotten.
    */
-  toggleDetector: (detector: DetectorKind) => void;
-  /** Switches the X or Y Ray on or off in the Dual Cut. */
-  toggleRay: () => void;
+  toggleDetector: (detector: DetectorKind, personal?: boolean) => void;
+  /** Switches the X or Y Ray (the Equipment card, or the player's own) on or off in the Dual Cut. */
+  toggleRay: (personal?: boolean) => void;
   /** An Equipment card being used (outside a Dual Cut), with its choices so far. */
   flow: Flow | null;
   setFlow: (flow: Flow | null) => void;
@@ -74,7 +78,7 @@ export interface BombBustersStore {
   /**
    * Follows the platform's view: picks are forgotten when a new mission starts; what others did
    * shows as toasts (a teammate's Double Detector, the Equipment cards used and unlocked, a
-   * Walkie-Talkies offer, mission 30's stops), never for the view a reconnect brings.
+   * Walkie-Talkies offer, mission 30's stops, a Constraint card replaced or turned facedown, the weakest link stuck, a turn skipped, mission 42's events), never for the view a reconnect brings.
    */
   onView: (
     view: BombBustersView,
@@ -101,19 +105,23 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
       else choices[field] = value;
       return { choices };
     }),
-  toggleDetector: (detector) =>
+  toggleDetector: (detector, personal = false) =>
     set((s) => {
       const choices = { ...s.choices };
-      const on = choices.detector;
-      for (const field of ['detector', 'second', 'third']) delete choices[field];
-      return { choices: on === detector ? choices : { ...choices, detector } };
+      const on = choices.detector === detector && !!choices.personal === personal;
+      for (const field of ['detector', 'personal', 'second', 'third']) delete choices[field];
+      return {
+        choices: on ? choices : { ...choices, detector, ...(personal && { personal: '1' }) },
+      };
     }),
-  toggleRay: () =>
+  toggleRay: (personal = false) =>
     set((s) => {
       const choices = { ...s.choices };
-      const on = !!choices.ray;
-      for (const field of ['ray', 'rayValue', 'rayOwn']) delete choices[field];
-      return { choices: on ? choices : { ...choices, ray: '1' } };
+      const on = !!choices.ray && !!choices.rayPersonal === personal;
+      for (const field of ['ray', 'rayPersonal', 'rayValue', 'rayOwn']) delete choices[field];
+      return {
+        choices: on ? choices : { ...choices, ray: '1', ...(personal && { rayPersonal: '1' }) },
+      };
     }),
   flow: null,
   setFlow: (flow) => set({ flow }),
@@ -161,6 +169,10 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
       detectorToast(view, before, presence);
       equipmentToasts(view, before, presence);
       speedToasts(view, before, presence);
+      constraintToasts(view, before, presence);
+      stuckLinkToast(view, before, presence);
+      skippedToasts(view, before, presence);
+      circusToasts(view, before, presence);
       showSignal(view, before);
     } else if (!sameMission) {
       set({ signal: null });
@@ -176,10 +188,7 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
       const flow = get().flow;
       // An "any time" card may still be used whoever's turn it is, in the same mission.
       const keep =
-        sameMission &&
-        flow &&
-        EQUIPMENT[flow.card].moment === 'any-time' &&
-        view.phase === 'playing';
+        sameMission && flow && flowMoment(flow) === 'any-time' && view.phase === 'playing';
       set({ choices: {}, flow: keep ? flow : null });
     } else if (sameMission) {
       forgetMoved(view, before);
@@ -187,6 +196,7 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
       forgetForbidden(view, before);
       forgetStaleClues(view);
     }
+    if (sameMission) forgetAtEvent(view, before);
     // Mission 18: the player indicated cuts the turn's value, so it is named for them.
     const radar = view.phase === 'waiting' ? undefined : view.missionData['bat-radar'];
     if (
@@ -202,13 +212,7 @@ export const useBombBusters = create<BombBustersStore>((set, get) => ({
     }
     // A card used meanwhile (by anyone) ends its flow.
     const flow = get().flow;
-    if (
-      flow &&
-      view.phase !== 'waiting' &&
-      !view.equipment.some((card) => card.id === flow.card && !card.used)
-    ) {
-      set({ flow: null });
-    }
+    if (flow && view.phase !== 'waiting' && !flowReady(view, flow)) set({ flow: null });
   },
   reset: () =>
     set({
@@ -295,6 +299,25 @@ function forgetForbidden(view: TableView, before: TableView): void {
   if (bound(view) !== bound(before)) useBombBusters.setState({ choices: {} });
 }
 
+/**
+ * An event of mission 42 that stops the table may move the stands or change the cut wires: the picks and
+ * an Equipment card's flow, which name wires by their places, are forgotten. A cue, or an event with
+ * nothing to do, changes nothing.
+ */
+function forgetAtEvent(view: TableView, before: TableView): void {
+  const stopped = newResults(view, before).some(
+    ({ kind, passed }) => !passed && !CIRCUS_CUES.includes(kind),
+  );
+  if (stopped) useBombBusters.setState({ choices: {}, flow: null });
+}
+
+/** A toast for each event or cue of mission 42 since the last view. */
+function circusToasts(view: TableView, before: TableView, presence: SeatPresence | null): void {
+  for (const result of newResults(view, before)) {
+    toast.message(resultLine(view, presence, result), { duration: 8000 });
+  }
+}
+
 /** Shows the mute expert's new signal for a moment, on every board (mission 30). */
 function showSignal(view: TableView, before: TableView): void {
   const signal = view.missionData.speed?.ping;
@@ -315,11 +338,57 @@ function speedToasts(view: TableView, before: TableView, presence: SeatPresence 
   }
 }
 
-/** A toast for a Double Detector someone else just used (the card turned facedown). */
+/**
+ * A toast for each Constraint card that just turned facedown (mission 31), or was replaced but by the
+ * Captain, whose choice is the last action (missions 32 and 37).
+ */
+function constraintToasts(view: TableView, before: TableView, presence: SeatPresence | null): void {
+  const seen = before.missionData['constraint-choice']?.flipped ?? [];
+  const data = view.missionData['constraint-choice'];
+  for (const seat of data?.flipped.filter((s) => !seen.includes(s)) ?? []) {
+    toast.message(
+      t(seat === view.you ? 'toast.constraintFlippedYours' : 'toast.constraintFlipped', {
+        name: seatName(presence, seat),
+        card: data!.cards[seat]!,
+      }),
+      { duration: 8000 },
+    );
+  }
+  for (const entry of newReplacements(view, before)) {
+    toast.message(replacementLine(entry), { duration: 8000 });
+  }
+}
+
+/** A toast when mission 34's weakest link is stuck (a right guess is the last action already). */
+function stuckLinkToast(view: TableView, before: TableView, presence: SeatPresence | null): void {
+  if (before.missionData['weakest-link']?.found) return;
+  if (view.missionData['weakest-link']?.found?.reason !== 'stuck') return;
+  toast.message(foundLine(view, presence), { duration: 10000 });
+}
+
+/** A toast for each turn skipped since the last view because of mission 38's flipped wire. */
+function skippedToasts(view: TableView, before: TableView, presence: SeatPresence | null): void {
+  const seen = before.missionData['flipped-wire']?.skipped.length ?? 0;
+  const news = view.missionData['flipped-wire']?.skipped.slice(seen) ?? [];
+  news.forEach((seat, i) => {
+    // Only the last one can have brought the dial to the skull.
+    const skull = i === news.length - 1 && view.ended?.reason === 'detonator';
+    toast.message(
+      t(skull ? 'toast.flippedSkipSkull' : 'toast.flippedSkip', { name: seatName(presence, seat) }),
+      { duration: 8000 },
+    );
+  });
+}
+
+/**
+ * A toast for a Double Detector someone else just used (the card turned facedown). A new character's
+ * use is in the Equipment log, which has its own toast.
+ */
 function detectorToast(view: TableView, before: TableView, presence: SeatPresence | null): void {
   for (const seat of view.seats) {
     if (seat === view.you || before.characters[seat]?.used !== false) continue;
     if (!view.characters[seat]?.used) continue;
+    if (view.characters[seat].equipment !== 'double-detector') continue;
     const name = seatName(presence, seat);
     toast.message(
       view.pending?.by === seat && view.pending.seat === view.you
@@ -348,8 +417,17 @@ export function radarAnswers(
   return { yes, no };
 }
 
-/** One Equipment log entry in words (the toast every other player sees). */
+/** One Equipment log entry in words (the toast every other player sees), a personal one said so. */
 export function logLine(
+  view: TableView,
+  presence: SeatPresence | null,
+  entry: EquipmentLogEntry,
+): string {
+  const line = entryLine(view, presence, entry);
+  return 'personal' in entry && entry.personal ? t('toast.log.personal', { line }) : line;
+}
+
+function entryLine(
   view: TableView,
   presence: SeatPresence | null,
   entry: EquipmentLogEntry,
@@ -422,7 +500,7 @@ function equipmentToasts(view: TableView, before: TableView, presence: SeatPrese
       pending.by === entry.seat &&
       pending.seat === view.you;
     if (asked) {
-      const detector = t(`detectors.${pending.detector ?? 'ray'}`);
+      const detector = detectorLabel(pending);
       toast.message(t('toast.equipmentAsk', { name: seatName(presence, entry.seat), detector }));
     } else {
       toast.message(logLine(view, presence, entry), {
@@ -469,6 +547,14 @@ function equipmentToasts(view: TableView, before: TableView, presence: SeatPrese
     }
     if (four.done && !fourBefore.done && fourBefore.deck > 0) {
       toast.message(t('toast.cutFourDeck'));
+    }
+  }
+  // Mission 39: a Number card discarded at the end of a round.
+  const noble = view.missionData['noble-wires'];
+  const nobleBefore = before.missionData['noble-wires'];
+  if (noble && nobleBefore) {
+    for (const value of noble.discarded.slice(nobleBefore.discarded.length)) {
+      toast.message(t('toast.nobleDiscard', { value }));
     }
   }
   const swap = view.pending?.kind === 'swap' ? view.pending : null;

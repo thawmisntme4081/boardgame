@@ -86,7 +86,7 @@ export const EQUIPMENT: Record<EquipmentId, EquipmentCard> = {
   'post-it': card('post-it', 4, 'Post-It', 'any-time', 'token'),
   'super-detector': card('super-detector', 5, 'Super Detector', 'your-turn', 'detector'),
   rewinder: card('rewinder', 6, 'Rewinder', 'any-time', 'dial'),
-  // It flips used character cards faceup, so their Double Detectors work again.
+  // It flips used character cards faceup, so their personal equipment works again.
   'emergency-batteries': card(
     'emergency-batteries',
     7,
@@ -334,7 +334,7 @@ export type EquipmentLogEntry =
   /**
    * The Walkie-Talkies, logged once both wires changed stands: `seat` used the card and swapped
    * with `with`; `gave` is `seat`'s wire, `got` the teammate's, each from its place before the
-   * swap to its place after it (places only, never values).
+   * swap to its place after it (places only, never values). `personal`: `seat`'s own character card.
    */
   | {
       card: 'walkie-talkies';
@@ -342,16 +342,23 @@ export type EquipmentLogEntry =
       with: SeatId;
       gave: { from: WireId; to: WireId };
       got: { from: WireId; to: WireId };
+      personal?: true;
     }
   /**
    * A card that changes a Dual Cut: the detectors and the X or Y Ray are logged with the Dual Cut
    * that used them (its wires and result are in `lastAction`), the Stabilizer when it is flipped.
+   * `personal`: `seat`'s own character card, not the Equipment card.
    */
-  | { card: 'triple-detector' | 'super-detector' | 'x-or-y-ray' | 'stabilizer'; seat: SeatId }
+  | {
+      card: 'triple-detector' | 'super-detector' | 'x-or-y-ray' | 'stabilizer';
+      seat: SeatId;
+      personal?: true;
+    }
   /**
    * `answers[seat][stand]`: that stand has an uncut blue wire of `value` (stands from 0). `value` is
    * missing in a view when it was named with `clue` (mission 25); `aloud`: the number was said aloud
-   * (`skull`: the bomb exploded, nobody answered, `answers` is empty).
+   * (`skull`: the bomb exploded, nobody answered, `answers` is empty). `personal`: `seat`'s own
+   * character card.
    */
   | {
       card: 'general-radar';
@@ -359,6 +366,7 @@ export type EquipmentLogEntry =
       value?: number;
       clue?: string;
       aloud?: Aloud;
+      personal?: true;
       answers: PerSeat<boolean[]>;
     }
   /**

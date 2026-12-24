@@ -4,6 +4,7 @@ import type { GameDefinition } from '@platform/engine';
 import {
   END_REASONS,
   MISSION_IDS,
+  minPlayersOf,
   missionRecord,
   SEATS as BOMB_BUSTERS_SEATS,
 } from '@bomb-busters/rules';
@@ -39,6 +40,11 @@ export interface TypedGameEntry<S, M, V, C extends GameConfig> {
   lobby: ZodType<Partial<C>>;
   /** The server's own settings for this game (round lengths…); players cannot change them. */
   settings: Partial<C>;
+  /**
+   * The codes of the game's own schemas that a player gets as they are when a config is refused;
+   * any other refusal is `bad-request`.
+   */
+  refusals?: readonly string[];
   /**
    * How long an ended match stays in the store, by how it ended; then it is deleted, log and
    * all. A status left out is kept for good (long games played over days must not lose one).
@@ -109,6 +115,9 @@ const bombBustersRecord = z.object({
   captain: z.string().max(40).nullable(),
   at: z.number().int().positive(),
 });
+
+/** Bomb Busters' refusals of a mission with too few players (`mission-needs-3`). */
+const MISSION_REFUSALS = [...new Set(MISSION_IDS.map((id) => `mission-needs-${minPlayersOf(id)}`))];
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -182,6 +191,7 @@ export function createRegistry(settings: GameSettings = {}): GameRegistry {
         definition: bombBusters,
         lobby: bombBustersLobbySchema,
         settings: settings[bombBusters.id] ?? {},
+        refusals: MISSION_REFUSALS,
         // Kept like the other games' ended matches. No `idleTtlMs`: a mission takes about 30
         // minutes, so the platform default applies. Mission 10's timer is the game's own
         // (`schedule` / `time-up`).
@@ -205,19 +215,28 @@ export function createRegistry(settings: GameSettings = {}): GameRegistry {
 /**
  * The config for a new match: the lobby's choices (`request`, checked by the game's lobby
  * schema) over `base` (the room's last config, for a rematch), with the server's settings on
- * top. `undefined` when the request is not valid.
+ * top. A refusal is `bad-request`, or the game's own code when its schema gives one listed in the
+ * entry's `refusals` (Bomb Busters' `mission-needs-3`).
  */
 export function configFor(
   entry: GameEntry,
   request: unknown,
   base: GameConfig = {},
-): GameConfig | undefined {
+): { ok: true; config: GameConfig } | { ok: false; error: string } {
   const choices = entry.lobby.safeParse(request ?? {});
-  if (!choices.success) return undefined;
+  if (!choices.success) return { ok: false, error: refusalOf(entry, choices.error) };
   const config = entry.definition.configSchema.safeParse({
     ...base,
     ...choices.data,
     ...entry.settings,
   });
-  return config.success ? config.data : undefined;
+  return config.success
+    ? { ok: true, config: config.data }
+    : { ok: false, error: refusalOf(entry, config.error) };
+}
+
+/** The game's own code for a refused config (one of its `refusals`), or `bad-request`. */
+function refusalOf(entry: GameEntry, error: z.ZodError): string {
+  const own = error.issues.find(({ message }) => entry.refusals?.includes(message));
+  return own?.message ?? 'bad-request';
 }

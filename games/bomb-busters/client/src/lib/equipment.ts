@@ -3,17 +3,27 @@
 // wires and seats may be picked in it. Every answer comes from the shared rules, run on the view
 // (`canActInView`, `checkCardReady`, `equipmentCandidates`); nothing here decides a rule.
 import {
+  CHARACTER_CARDS,
+  CHARACTER_MOMENTS,
   DUAL_CUT_CARDS,
   EQUIPMENT,
   canActInView,
+  characterOf,
+  checkConstrainedCard,
   checkCardReady,
+  checkCharacterReady,
+  checkPersonalInCut,
   equipmentCandidates,
   handOf,
+  ignoresEquipment,
   missionCheckEquipment,
+  missionWaitsFor,
   parseWireId,
   wireId,
   type DetectorKind,
   type EquipmentId,
+  type EquipmentMoment,
+  type NewCharacter,
   type SeatId,
   type TableView,
   type UseEquipmentMove,
@@ -37,10 +47,13 @@ export interface Flow {
   value: number | null;
   /** The clue card the General Radar's number is named with (mission 25); none: said aloud. */
   clue: string | null;
+  /** The player's own character card (missions 31 on), not the Equipment card. */
+  personal?: boolean;
 }
 
-export const newFlow = (card: FlowCard): Flow => ({
+export const newFlow = (card: FlowCard, personal = false): Flow => ({
   card,
+  ...(personal && { personal }),
   wires: [],
   seats: [],
   value: null,
@@ -64,11 +77,15 @@ export function dualCutCardReady(view: TableView, you: SeatId, card: EquipmentId
     card,
     params: {},
   } as UseEquipmentMove).ok;
+  // So may the player's Constraint card (G).
+  const allowed = checkConstrainedCard(view, you, card).ok;
   return (
     view.phase === 'playing' &&
     view.turn === you &&
     !view.pending &&
+    !missionWaitsFor(view) &&
     !refused &&
+    allowed &&
     checkCardReady(view, card).ok
   );
 }
@@ -81,9 +98,52 @@ export function cardUsable(view: TableView, you: SeatId, card: EquipmentId): boo
   if (isDualCutCard(card)) return dualCutCardReady(view, you, card);
   if (view.phase !== 'playing' || view.pending || !checkCardReady(view, card).ok) return false;
   return equipmentCandidates(view, you).some(
-    (move) => move.card === card && canActInView(view, you, move),
+    (move) => move.card === card && !isPersonal(move) && canActInView(view, you, move),
   );
 }
+
+/** Whether a move uses the player's own character card. */
+const isPersonal = (move: UseEquipmentMove): boolean => 'personal' in move && !!move.personal;
+
+/** The part of a flow's move that says whose card it is. */
+const ownerOf = (personal: boolean | undefined) => (personal ? { personal: true as const } : {});
+
+/** The player's new character (missions 31 on), or `null` with the Double Detector or no power. */
+export function newCharacterOf(view: TableView, seat: SeatId): NewCharacter | null {
+  const equipment = view.characters[seat]?.equipment;
+  return equipment === undefined || equipment === 'none' || equipment === 'double-detector'
+    ? null
+    : equipment;
+}
+
+/** Whether `you` may use their own new character now (the same questions as `cardUsable`). */
+export function characterUsable(view: TableView, you: SeatId): boolean {
+  const character = newCharacterOf(view, you);
+  if (!character || view.phase !== 'playing' || view.pending) return false;
+  const card = CHARACTER_CARDS[character];
+  if (card === 'triple-detector' || card === 'x-or-y-ray') {
+    return (
+      view.turn === you &&
+      checkPersonalInCut(view, you, card).ok &&
+      checkConstrainedCard(view, you, 'character').ok
+    );
+  }
+  return equipmentCandidates(view, you).some(
+    (move) => move.card === card && isPersonal(move) && canActInView(view, you, move),
+  );
+}
+
+/** When a flow's card may be used (a character's own moment for a personal one). */
+export function flowMoment(flow: Flow): EquipmentMoment {
+  const character = flow.personal ? characterOf(flow.card) : null;
+  return character ? CHARACTER_MOMENTS[character] : EQUIPMENT[flow.card].moment;
+}
+
+/** Whether a flow's card is still there and unused (used meanwhile, its flow ends). */
+export const flowReady = (view: TableView, flow: Flow): boolean =>
+  flow.personal
+    ? !!view.you && checkCharacterReady(view, view.you, flow.card).ok
+    : view.equipment.some((card) => card.id === flow.card && !card.used);
 
 /** The `use-equipment` move a flow describes, once every choice it needs is made. */
 export function flowMove(flow: Flow): UseEquipmentMove | null {
@@ -116,11 +176,17 @@ export function flowMove(flow: Flow): UseEquipmentMove | null {
             type: 'use-equipment',
             card: 'general-radar',
             params: { value: flow.value, ...(flow.clue && { clue: flow.clue }) },
+            ...ownerOf(flow.personal),
           }
         : null;
     case 'walkie-talkies':
       return first && seat
-        ? { type: 'use-equipment', card: 'walkie-talkies', params: { give: first, with: seat } }
+        ? {
+            type: 'use-equipment',
+            card: 'walkie-talkies',
+            params: { give: first, with: seat },
+            ...ownerOf(flow.personal),
+          }
         : null;
   }
 }
@@ -184,6 +250,7 @@ export function canPickFlowWire(view: TableView, you: SeatId, flow: Flow, wire: 
           type: 'use-equipment',
           card: 'walkie-talkies',
           params: { give: id, with: seat },
+          ...ownerOf(flow.personal),
         }),
       );
     }
@@ -223,9 +290,10 @@ export function canPickFlowSeat(view: TableView, you: SeatId, flow: Flow, seat: 
           type: 'use-equipment',
           card: 'walkie-talkies',
           params: { give, with: seat },
+          ...ownerOf(flow.personal),
         });
       }
-      return seat !== you && handOf(view, seat).length > 0;
+      return seat !== you && handOf(view, seat).some(({ id }) => !ignoresEquipment(view, id));
     }
     default:
       return false;
@@ -240,8 +308,18 @@ export function pickFlowSeat(flow: Flow, seat: SeatId): Flow {
 }
 
 /** Whether the General Radar may name `value`. */
-export const canRadar = (view: TableView, you: SeatId, value: number): boolean =>
-  canActInView(view, you, { type: 'use-equipment', card: 'general-radar', params: { value } });
+export const canRadar = (
+  view: TableView,
+  you: SeatId,
+  value: number,
+  personal?: boolean,
+): boolean =>
+  canActInView(view, you, {
+    type: 'use-equipment',
+    card: 'general-radar',
+    params: { value },
+    ...ownerOf(personal),
+  });
 
 /** The card's printed value (its number on the board). */
 export const valueOfCard = (card: EquipmentId): number => EQUIPMENT[card].value;

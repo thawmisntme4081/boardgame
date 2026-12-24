@@ -46,12 +46,14 @@
     "players": "Players",
     "mission": "Mission",
     "missionOption": "Mission {{number}} - {{title}}",
+    "missionNeeds": "{{mission}} (needs at least {{players}} players)",
     "group": {
       "novice": "Novice",
       "intermediate": "Intermediate",
       "expert": "Expert",
       "box1": "Box: missions 9-19",
-      "box2": "Box 2: missions 20-30"
+      "box2": "Box 2: missions 20-30",
+      "box3": "Box 3: missions 31-42"
     },
     "recommended": "Recommended: play the missions in order. None is locked.",
     "waitingForPlayers_one": "Waiting for 1 more player",
@@ -85,7 +87,22 @@
       "cutYours": "Your turn: cut a {{value}}",
       "cutOther": "{{name}} cuts a {{value}}",
       "shotYours": "Your turn: cut all the yellow wires left",
-      "shotOther": "{{name}} must cut all the yellow wires left"
+      "shotOther": "{{name}} must cut all the yellow wires left",
+      "characterYours": "Choose your character card",
+      "characterOther": "Waiting for {{name}} to choose a character",
+      "constraintYours": "Choose your Constraint card",
+      "constraintOther": "Waiting for {{name}} to choose a Constraint card",
+      "sequenceYours": "Choose the end for the Sequence card",
+      "sequenceOther": "Waiting for {{name}} to place the Sequence card",
+      "putInfoYours": "Place an Info token for one of your Number cards",
+      "putInfoOther": "Waiting for {{name}} to place an Info token",
+      "circusStop": "Stop: {{event}}",
+      "circusOther": "Waiting for {{name}}",
+      "circusYours": {
+        "magic": "Bring back a pair of cut wires",
+        "juggle": "Swap 2 of your cut wires",
+        "throw": "Throw all your cut wires"
+      }
     },
     "yourWires": "Your wires",
     "youName": "You ({{name}})",
@@ -129,6 +146,9 @@
     "placeInfo": "{{name}} placed an Info token {{value}} on {{wire}}.",
     "noToken": "wrong, the detonator moves, but no token can go on that wire (4 wires of its value on its stand).",
     "noTokenStabilized": "wrong: the Stabilizer holds the dial, and no token can go on that wire (4 wires of its value on its stand).",
+    "noTokenConstraint": "wrong, the detonator moves; Constraint {{card}}: no Info token, and the value stays hidden.",
+    "noTokenConstraintStabilized": "wrong: the Stabilizer holds the dial; Constraint {{card}}: no Info token, and the value stays hidden.",
+    "dialConstraint": "{{line}} (Constraint {{card}}: the detonator advanced 2)",
     "dualCut": "{{name}} pointed at {{wire}} and said {{value}}: {{result}}",
     "result": {
       "cut": "right, both wires are cut ({{own}}).",
@@ -136,15 +156,17 @@
       "red-wire": "a red wire! The bomb exploded.",
       "detonator": "wrong, and the detonator reached the skull.",
       "red-stabilized": "a red wire, but the Stabilizer held: no explosion.",
-      "locked": "a value the Sequence card still locks! The bomb exploded.",
+      "locked": "a locked value! The bomb exploded.",
       "rookie": "wrong, and the rookie's mistake exploded the bomb.",
       "careless": "wrong, and Captain Careless's mistake exploded the bomb.",
+      "flipped": "wrong with the flipped wire! The bomb exploded.",
       "infoStabilized": "wrong: the Stabilizer holds the dial, and an Info token shows {{actual}}."
     },
     "soloCut_one": "{{name}} cut {{count}} wire of value {{value}} alone (Solo Cut).",
     "soloCut_other": "{{name}} cut {{count}} wires of value {{value}} alone (Solo Cut).",
     "revealRed_one": "{{name}} revealed {{count}} red wire.",
     "revealRed_other": "{{name}} revealed {{count}} red wires.",
+    "revealFlipped": "{{name}} revealed their red wires with the flipped wire, which was not red! The bomb exploded.",
     "cutReds": {
       "cut": "{{name}} cut the 3 red wires at once.",
       "red-wire": "{{name}} named {{wires}} as the 3 red wires, but one was not red: the bomb exploded."
@@ -166,6 +188,9 @@
     "placeNegatives": "{{name}} has none of these in hand: {{values}}.",
     "giveToken": "{{name}} gave {{to}} an Info token {{value}}.",
     "takeToken": "{{name}} took the Info token {{value}} from the line.",
+    "magic": "{{name}} made a pair of cut wires come back.",
+    "juggle": "{{name}} swapped 2 of their cut wires: {{wires}}.",
+    "throw": "{{name}} threw a cut wire: {{wire}}.",
     "placeTokenAside": "{{name}} put the Info token {{value}} beside a stand: no wire could take it.",
     "detector": "{{name}} used the {{detector}} on {{wires}} and said {{value}}: {{result}}",
     "detectorResult": {
@@ -174,9 +199,10 @@
       "red-wire": "every wire pointed at is red! The bomb exploded.",
       "detonator": "wrong, and the detonator reached the skull.",
       "red-stabilized": "every wire pointed at is red, but the Stabilizer held: no explosion.",
-      "locked": "a value the Sequence card still locks! The bomb exploded.",
+      "locked": "a locked value! The bomb exploded.",
       "rookie": "wrong, and the rookie's mistake exploded the bomb.",
       "careless": "wrong, and Captain Careless's mistake exploded the bomb.",
+      "flipped": "wrong with the flipped wire! The bomb exploded.",
       "infoStabilized": "wrong: the Stabilizer holds the dial, and an Info token on {{wire}} shows {{actual}}."
     },
     "valueOr": "{{value}} or {{ray}} (X or Y Ray)",
@@ -184,12 +210,34 @@
     "standN": "{{name}}'s stand {{stand}}",
     "withStabilizer": "{{line}} (Stabilizer on)",
     "soloResult": {
-      "locked": "{{name}} named {{value}} for a Solo Cut, a value the Sequence card still locks! The bomb exploded.",
+      "locked": "{{name}} named {{value}} for a Solo Cut, a locked value! The bomb exploded.",
       "rookie": "{{name}} named {{value}} for a Solo Cut: the bomb exploded.",
       "careless": "{{name}} named {{value}} for a Solo Cut: the bomb exploded.",
+      "flipped": "{{name}} made a Solo Cut of {{value}} with the flipped wire, which was not a {{value}}! The bomb exploded.",
       "red-wire": "{{name}} made a Solo Cut of {{value}}, the value acting as red! The bomb exploded.",
       "detonator": "{{name}} said {{value}} aloud for a Solo Cut, and the detonator reached the skull."
-    }
+    },
+    "placeSequence": "{{name}} put the Sequence card at the {{end}} end of the line, next to the {{next}}.",
+    "placeSequenceAfter": "{{name}} cut 2 wires of the {{removed}}, which left the line, and put the Sequence card at the {{end}} end, next to the {{next}}.",
+    "pickCharacter": "{{name}} took the {{card}} character.",
+    "keepDetector": "{{name}} kept the Double Detector.",
+    "pickConstraint": "{{name}} chose Constraint {{card}}.",
+    "swapConstraint": "{{name}} replaced Constraint {{from}} with Constraint {{to}}.",
+    "accuse": {
+      "wrong": "{{name}} guessed that {{target}} is the weakest link, under Constraint {{card}}: wrong. The detonator advances 1.",
+      "skull": "{{name}} guessed that {{target}} is the weakest link, under Constraint {{card}}: wrong, and the detonator reached the skull.",
+      "right": "{{name}} guessed right: {{target}} is the weakest link, under Constraint {{card}}. Every Double Detector can be used, and no constraint applies any more."
+    },
+    "valueOrPersonal": "{{value}} or {{ray}} (personal X or Y Ray)",
+    "pointTripwire": {
+      "cut": "{{name}} pointed at {{wire}} as a tripwire: right, it is cut and the detonator moves back 1.",
+      "info": "{{name}} pointed at {{wire}} as a tripwire: wrong, the detonator advances 1 and an Info token shows {{actual}}.",
+      "red-wire": "{{name}} pointed at {{wire}} as a tripwire, but it is a red wire! The bomb exploded.",
+      "detonator": "{{name}} pointed at {{wire}} as a tripwire: wrong, and the detonator reached the skull."
+    },
+    "cutFourDealt_one": "The Number card left in the deck is dealt.",
+    "cutFourDealt_other": "The {{count}} Number cards left in the deck are dealt to the experts.",
+    "tada": "\"Ta-da!\" {{line}}"
   },
   "mates": {
     "pointedAt": "Pointed at wire {{position}}",
@@ -206,7 +254,11 @@
     "offering": "Offering a wire",
     "tokenAside": "Token {{value}} set aside",
     "tokenChoosing": "Choosing a token",
-    "tokenPlacing": "Placing a token"
+    "tokenPlacing": "Placing a token",
+    "pickingCharacter": "Choosing a character",
+    "pickingConstraint": "Choosing a constraint",
+    "placingSequence": "Placing the Sequence card",
+    "performing": "Doing their act"
   },
   "actions": {
     "lockedValue": "Locked: naming this value explodes the bomb",
@@ -271,6 +323,13 @@
     "nameValue": "Name {{value}}",
     "own": "Your wire cut: {{wire}}",
     "ownNone": "Your wire cut: name a value or click one of your wires",
+    "ownFlipped": "Your wire cut: the flipped wire. If it or the wire pointed at is not of the value named, the bomb explodes. Click it again to use another wire.",
+    "stepValueFlipped": "2. Name the value of the flipped wire:",
+    "soloCutFlipped": "Solo Cut with the flipped wire: {{value}}",
+    "soloFlippedSure": "This also cuts your flipped wire: if it is not a {{value}}, the bomb explodes.",
+    "revealFlippedSure": "This also reveals your flipped wire: if it is not red, the bomb explodes.",
+    "soloFlippedConfirm": "Cut them",
+    "revealFlippedConfirm": "Reveal them",
     "dualCut": "Dual Cut",
     "clear": "Clear",
     "soloCutButton": "Solo Cut",
@@ -351,7 +410,49 @@
     "cutYellowsConfirm_one": "Cut this wire",
     "cutYellowsConfirm_other": "Cut these {{count}} wires",
     "cutYellowsWaiting_one": "Waiting for {{name}} to cut the last yellow wire.",
-    "cutYellowsWaiting_other": "Waiting for {{name}} to cut all {{count}} yellow wires left in one shot."
+    "cutYellowsWaiting_other": "Waiting for {{name}} to cut all {{count}} yellow wires left in one shot.",
+    "headingCharacter": "Before the mission",
+    "characterAsked": "Choose your character card: take one of these, or keep the Double Detector. Each power works once per mission.",
+    "characterWaiting": "Waiting for {{name}} to choose a character card.",
+    "takeCharacter": "Take the {{card}}",
+    "takeCharacterNone": "Take a card",
+    "keepDetector": "Keep the Double Detector",
+    "headingConstraint": "Your constraint",
+    "constraintAsked": "Choose your Constraint card. It binds you on each of your turns, until you cannot apply it as your turn begins: it then turns facedown for good.",
+    "constraintWaiting": "Waiting for {{name}} to choose a Constraint card.",
+    "takeConstraint": "Take Constraint {{id}}",
+    "swapConstraint": "Replace the constraint",
+    "mustSwapConstraint": "This constraint leaves you no action: replace it.",
+    "headingSequence": "The Sequence card",
+    "sequenceAsked": "Choose the end of the line for the Sequence card.",
+    "sequenceAskedAfter": "2 wires of the {{value}} are cut: its card leaves the line. Choose the end for the Sequence card.",
+    "sequenceHint": "Choose without consulting the others. The card next to it is the only one of the line you may cut.",
+    "sequenceEnd": {
+      "left": "Left end (next: {{value}})",
+      "right": "Right end (next: {{value}})"
+    },
+    "sequenceWaiting": "Waiting for {{name}} to put the Sequence card at one end of the line.",
+    "accuse": "Name the weakest link",
+    "headingAccuse": "Name the weakest link",
+    "accuseHint": "Who is the weakest link, and which Constraint card binds them? Once per turn, before your action. If either is wrong, the detonator advances 1.",
+    "accuseWho": "The weakest link",
+    "accuseCard": "Their Constraint card",
+    "accuseConfirm": "Make this guess",
+    "pointTripwire": "Point at a tripwire",
+    "headingTripwire": "Point at a tripwire",
+    "tripwireHint_one": "Tap the wire of a teammate that you think is their tripwire (yellow). {{count}} is left in your teammates' hands. Right: it is cut and the detonator moves back 1. Wrong: it advances 1 and the wire gets an Info token; a red wire explodes the bomb.",
+    "tripwireHint_other": "Tap the wire of a teammate that you think is their tripwire (yellow). {{count}} are left in your teammates' hands. Right: it is cut and the detonator moves back 1. Wrong: it advances 1 and the wire gets an Info token; a red wire explodes the bomb.",
+    "tripwireLast": "The detonator is next to the skull: a wrong wire explodes the bomb.",
+    "tripwirePicked": "Picked: {{wire}}",
+    "tripwireNone": "No wire picked yet.",
+    "tripwireConfirm": "This is a tripwire",
+    "headingPutInfo": "Place an Info token",
+    "putInfoHint": "Tap one of the highlighted wires: an Info token of its value, one of your Number cards, goes in front of it.",
+    "putInfoCards": "Your Number cards: {{list}}",
+    "putInfoWaiting": "Waiting for {{name}} to place an Info token for one of their Number cards.",
+    "tada": "\"Ta-da!\"",
+    "dualCutTada": "Dual Cut, announced with \"Ta-da!\"",
+    "soloCutTada": "Solo Cut: {{value}}, announced with \"Ta-da!\""
   },
   "end": {
     "won": "Mission complete",
@@ -364,7 +465,9 @@
       "time": "Time ran out.",
       "rookie": "The rookie's Dual Cut failed.",
       "careless": "Captain Careless's Dual Cut failed.",
-      "yellow-shot": "The wires named were not exactly the yellow wires left."
+      "flipped": "The Captain was wrong with the flipped wire.",
+      "yellow-shot": "The wires named were not exactly the yellow wires left.",
+      "tripwires": "Only tripwires were left, and nobody could point at one."
     },
     "retry": "Retry",
     "nextMission": "Next mission",
@@ -407,6 +510,10 @@
     "m30": {
       "success": "Congratulations! The police caught up to the Big Bad Wolf and arrested him, with enough evidence to lock him away for many years - he won't be blowing down walls any time soon.",
       "failure": "Boom! You have earned a free second chance. Play the sound clip again and speed up!"
+    },
+    "m42": {
+      "success": "You pulled off that performance in style! But be careful, because the next villain you face might not have a sense of humor.",
+      "failure": "The show got a lukewarm reception... time to stop clowning around. The show must go on (again)!"
     }
   },
   "outcome": {
@@ -422,9 +529,7 @@
     "countStands_one": "{{count}} wire on {{stands}} stands, {{cut}} cut",
     "countStands_other": "{{count}} wires on {{stands}} stands, {{cut}} cut",
     "withNote": "{{count}}. {{note}}",
-    "usedShort": "Double Detector used",
-    "detector": "Double Detector",
-    "detectorOn": "On: point at 2 wires",
+    "usedShort": "{{card}} used",
     "detectorUsed": "Used",
     "card": "Your character card",
     "captainCard": "Your Captain card",
@@ -440,7 +545,88 @@
     },
     "noDetector": "No Double Detector",
     "carelessReminder": "Captain Careless: a failed Dual Cut explodes the bomb. No Equipment card, no Double Detector.",
-    "carelessNoEquipment": "Captain Careless may not use Equipment cards."
+    "carelessNoEquipment": "Captain Careless may not use Equipment cards.",
+    "names": {
+      "double-detector": "Double Detector",
+      "triple-detector": "Triple Detector",
+      "xy-ray": "X or Y Ray",
+      "general-radar": "General Radar",
+      "walkie-talkies": "Walkie-Talkies"
+    },
+    "powers": {
+      "double-detector": "During your Dual Cut, name a value and point at 2 wires of one teammate.",
+      "triple-detector": "During your Dual Cut, name a value (not yellow) and point at 3 wires of one teammate.",
+      "xy-ray": "During your Dual Cut, name 2 values (yellow allowed) for 1 wire; you must hold both.",
+      "general-radar": "At any time, name a number from 1 to 12: every expert says whether they hold an uncut blue wire of it (per stand).",
+      "walkie-talkies": "At any time, swap 1 of your uncut wires with 1 of a teammate's; they choose which one they give."
+    },
+    "on": {
+      "double-detector": "On: point at 2 wires",
+      "triple-detector": "On: point at 3 wires",
+      "xy-ray": "On: name 2 values",
+      "general-radar": "On",
+      "walkie-talkies": "On"
+    },
+    "taken": "Taken by {{name}}",
+    "holds": "{{name}}'s character card: {{card}}",
+    "facedown": "{{name}}'s character card, facedown: only they know it",
+    "noneFacedown": "No personal equipment: the character cards are facedown",
+    "noneDiscarded": "No personal equipment: the character cards were discarded"
+  },
+  "weakestLink": {
+    "title": "The weakest link",
+    "you": "You are the weakest link",
+    "notYou": "You are not the weakest link",
+    "ownHint": "Only you can see this.",
+    "hidden": "Not found yet. One expert must follow their Constraint card and says nothing about it.",
+    "neverFound": "Nobody found the weakest link.",
+    "wrongGuess": "{{name}} guessed {{target}}, Constraint {{card}}: wrong.",
+    "pair": "{{name}}: Constraint {{card}}",
+    "pairWeakest": "{{name}}: Captain card, Constraint {{card}}",
+    "found": {
+      "guessed": "{{name}} was the weakest link, under Constraint {{card}}. No constraint applies any more.",
+      "stuck": "{{name}} was the weakest link and could not play under Constraint {{card}}: the detonator advances 2. Every Constraint and character card is discarded.",
+      "stuckSkull": "{{name}} was the weakest link and could not play under Constraint {{card}}: the detonator reached the skull."
+    }
+  },
+  "constraints": {
+    "card": "Constraint {{id}}",
+    "sharedCard": "Constraint {{id}}, for everyone",
+    "facedown": "Constraint card, facedown",
+    "idle": "(It does not bind you.)",
+    "text": {
+      "A": "You must cut only EVEN wires.",
+      "B": "You must cut only ODD wires.",
+      "C": "You must cut only wires 1 to 6.",
+      "D": "You must cut only wires 7 to 12.",
+      "E": "You must cut only wires 4 to 9.",
+      "F": "You CANNOT cut wires 4 to 9.",
+      "G": "You CANNOT use Equipment cards or your own personal equipment.",
+      "H": "If your cut or a cut in your hand FAILS, do not place an Info token (and do not reveal the value). You CANNOT cut a wire indicated by an Info token. P.S. Equipment 4 (Post-It) cannot be used.",
+      "I": "You CANNOT cut the far-right wire (highest number) on your teammates' tile stands.",
+      "J": "You CANNOT cut the far-left wire (lowest number) on your teammates' tile stands.",
+      "K": "You CANNOT do a Solo Cut action.",
+      "L": "If the cut FAILS, advance the detonator dial 2 spaces (instead of 1)."
+    },
+    "heading": "The constraint for everyone",
+    "deck_one": "{{count}} Constraint card left in the deck",
+    "deck_other": "{{count}} Constraint cards left in the deck",
+    "skipped_one": "{{names}} was skipped: no action allowed under the constraint.",
+    "skipped_other": "{{names}} were skipped: no action allowed under the constraint.",
+    "paired": "Not with 2 players: A with B, or C with D.",
+    "next": "Constraint {{to}} is now in play.",
+    "none": "The deck is empty: no constraint applies any more.",
+    "why": {
+      "captain": "The Captain discarded Constraint {{from}}.",
+      "cut": "The 4 wires of {{value}} are cut: Constraint {{from}} is discarded.",
+      "round": "No expert could play for a whole round: the detonator advances 1 and Constraint {{from}} is discarded.",
+      "stuck": "No expert can play: Constraint {{from}} is discarded.",
+      "skull": "No expert could play for a whole round: the detonator advanced 1 and reached the skull."
+    }
+  },
+  "lineEnds": {
+    "left": "left",
+    "right": "right"
   },
   "values": {
     "yellow": "Yellow",
@@ -503,6 +689,14 @@
     "sequenceRule_other": "Cut {{count}} wires of each card, a then b then c.",
     "card": "Number card {{letter}}: {{value}}",
     "cardDone": "Number card {{letter}} ({{value}}), done and facedown",
+    "lineTitle": "The line",
+    "lineEmpty": "No Number card left: every value may be cut.",
+    "lineNoEnd": "Sequence card: end not chosen yet",
+    "lineEnd": "Sequence card at the {{end}} end",
+    "lineCard": "Number card {{value}}, next to cut",
+    "lineLocked": "Number card {{value}}, locked",
+    "lineRemoved": "Off the line: {{list}}",
+    "lineRule": "Of these values, only the one next to the Sequence card may be cut. After 2 of its wires are cut, the card leaves the line.",
     "redValueTitle": "Red value",
     "redValueCard": "Number card {{value}}, the red value",
     "redValueRule": "The wires of value {{value}} count as red wires.",
@@ -528,7 +722,16 @@
     "removedCount_one": "{{count}} card out of the game",
     "removedCount_other": "{{count}} cards out of the game",
     "radarNoCard": "{{name}} holds only red wires: no card this turn.",
-    "radarIndicated": "{{name}} cuts a {{value}}."
+    "radarIndicated": "{{name}} cuts a {{value}}.",
+    "nobleRule": "Cut the 4 wires of value {{value}} at once (\"Cut the 4 wires\"). Naming {{value}} in a Dual Cut or Solo Cut explodes the bomb. At the end of each round the top card of the deck is discarded, until the 4 wires are cut.",
+    "nobleDone": "The 4 wires are cut: the Number cards left in the deck were dealt, and each expert places an Info token for one of theirs.",
+    "nobleYours": "Your Number cards (only you see them)",
+    "nobleOwn": "Your Number card {{value}}",
+    "nobleNone": "No card for you.",
+    "nobleCount_one": "{{name}}: {{count}} card",
+    "nobleCount_other": "{{name}}: {{count}} cards",
+    "nobleSkipped": "{{name}} has no Info token to place.",
+    "nobleDiscarded": "Discarded Number card {{value}}"
   },
   "speed": {
     "title": "Speed Mission!",
@@ -621,12 +824,17 @@
     "infoX2": "Count token x2: 2 wires of this value on its stand",
     "infoX3": "Count token x3: 3 wires of this value on its stand",
     "xToken": "X token: not in order, ignores Equipment",
+    "xTokenLocked": "X token: not in order, ignores Equipment, cut only after the 4 yellow wires",
+    "flipped": "Flipped wire: its owner does not see it. Only they can cut it, and no Equipment can use it",
+    "flippedOwn": "Your flipped wire: your teammates see it, you do not. Only you can cut it, and no Equipment can use it",
     "besideMissing": "Token {{value}} beside the stand: none of these in hand",
     "besideReceived": "Token {{value}} beside the stand: received, no wire could take it",
     "emptySlot": "cut wire",
     "stand": "Stand {{n}}",
     "labelNotEqual": "≠ token: {{first}} and {{second}} differ",
-    "labelEqual": "= token: {{first}} and {{second}} are the same"
+    "labelEqual": "= token: {{first}} and {{second}} are the same",
+    "tripwireOwn": "Your tripwire: only a teammate can cut it, by pointing at it. It cannot be swapped.",
+    "thrown": "{{wire}}: thrown, it still counts as cut"
   },
   "numberTrack": {
     "title": "Numbers",
@@ -792,6 +1000,93 @@
         "Once every player has closed the opening message the clock runs, for 11 minutes 42 seconds. At zero the bomb explodes.",
         "At each Stop a Number card is revealed, and no wire may be cut until Go. At least 2 wires of its value must be cut before the next Stop.",
         "A stop may bring a penalty, a reward or a new rule: the panel says which."
+      ],
+      "m31": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "Then, from the Captain clockwise, each expert chooses a Constraint card from A to E and must follow it.",
+        "An expert who cannot apply their constraint as their turn begins turns the card facedown and plays as usual for the rest of the mission.",
+        "With 2 players, A with B, or C with D, may not be chosen."
+      ],
+      "m32": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "Every expert must follow the visible Constraint card, but not to reveal their red wires.",
+        "On their turn, before their action, the Captain may replace it with the next card of the deck.",
+        "An expert who cannot play under the constraint is skipped, with no dial move.",
+        "With 2 players the red wires are 3."
+      ],
+      "m33": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "Even / odd tokens replace the Info tokens for the whole mission: in setup, after a failed cut and with the Post-It.",
+        "A token shows only whether the wire is odd or even.",
+        "With 2 players the red wires are 3."
+      ],
+      "m34": [
+        "Not for 2 players. Each expert gets a character card and a Constraint card from A to E, facedown: only they see them.",
+        "The holder of the Captain card is the weakest link: they follow their constraint and tell nobody. The others ignore theirs.",
+        "If the weakest link cannot play on their turn, the dial advances 2 and every facedown card is discarded.",
+        "Once per turn, before their action, the others may name the weakest link and their constraint. Wrong: the dial advances 1. Right: no constraint applies any more and every Double Detector can be used.",
+        "Until then nobody has personal equipment."
+      ],
+      "m35": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "Each stand has 1 blue wire at the far right, out of order, with an X token.",
+        "An X wire may be cut only after all 4 yellow wires.",
+        "An X wire ignores all Equipment, personal equipment included, and takes no setup Info token.",
+        "Walkie-Talkies are discarded and replaced.",
+        "With 2 players the red wires are 3."
+      ],
+      "m36": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "5 Number cards lie in a line. The Captain puts the Sequence card at one end.",
+        "Of the values in the line, only the one next to the Sequence card may be cut. Other values may be cut at any time.",
+        "After 2 wires of that value are cut, its card leaves the line and the expert who cut chooses the end again.",
+        "Naming a locked value, or holding only wires you cannot cut, explodes the bomb.",
+        "With 2 players there are 2 red wires out of 3 and 4 yellow wires."
+      ],
+      "m37": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "Every expert must follow the visible Constraint card, but not to reveal their red wires.",
+        "Each time the 4 wires of a value are cut, the next card of the deck replaces it. Once the deck is empty, no constraint applies.",
+        "An expert who cannot play under the constraint is skipped, with no dial move.",
+        "If nobody can play for a whole round, the dial advances 1 and the constraint is replaced.",
+        "With 2 players the red wires are 3."
+      ],
+      "m38": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "One of the Captain's wires is flipped around at the far right of its stand: the teammates see it, the Captain does not.",
+        "Only the Captain can cut it, with no Equipment and no character card. If that cut fails, the bomb explodes.",
+        "An expert who could only cut that wire is skipped and the dial advances 1.",
+        "With 2 players the red wires are 3."
+      ],
+      "m39": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "No Equipment cards. The setup Info tokens are drawn at random; one that matches no wire goes beside the stand.",
+        "Special action, once: cut the 4 wires of the Number card's value at once, without personal equipment. If any is wrong, the bomb explodes.",
+        "Naming that value in a cut explodes the bomb.",
+        "At the end of each round the top card of the Number deck is discarded until the action is done. Then the cards left are dealt, and each expert places an Info token for one of theirs.",
+        "With 2 players the red wires are 3."
+      ],
+      "m40": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "x1, x2 and x3 tokens replace the Info tokens for the whole mission.",
+        "A token says how many wires of that value its stand holds, cut ones included.",
+        "The Post-It may go in front of a cut wire.",
+        "With 2 players the Captain places no setup token."
+      ],
+      "m41": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "Each expert holds 1 yellow wire, their tripwire (with 5 players, not the Captain). It cannot be cut in the usual way.",
+        "Special action: point at a teammate's tripwire. Right: it is cut and the dial moves back 1. Wrong: the wire gets an Info token and the dial advances 1; a red wire explodes the bomb.",
+        "The dial starts next to the skull. The setup Info tokens are drawn at random; one that matches no wire goes beside the stand.",
+        "An expert holding only their tripwire, or it and red wires, is skipped.",
+        "With 2 players there are 2 red wires out of 3 and 2 tripwires."
+      ],
+      "m42": [
+        "Before the mission every expert but the Captain may take a new character card instead of the Double Detector.",
+        "No time limit. Now and then a circus act comes: everyone stops cutting, the act happens, then play goes on.",
+        "Some acts ask the active expert to do something with cut wires; others move the stands from one expert to the next.",
+        "Once the \"Ta-da!\" rule is on, announce your cuts with it: if the latest cut has none when it is checked, the dial advances 1.",
+        "With 2 players there are 2 red wires out of 3."
       ]
     }
   },
@@ -849,7 +1144,7 @@
       "post-it": "Put an Info token in front of 1 of your blue wires (mission 24: a cut blue wire too).",
       "super-detector": "During your Dual Cut, name a value (not yellow) and point at a teammate's whole stand.",
       "rewinder": "Move the detonator dial back 1 space.",
-      "emergency-batteries": "Flip 1 or 2 used character cards faceup: their Double Detector can be used again.",
+      "emergency-batteries": "Flip 1 or 2 used character cards faceup: their power can be used again.",
       "general-radar": "Name a number from 1 to 12: every expert says whether they hold an uncut blue wire of it (per stand).",
       "stabilizer": "Flip it at the start of your turn: this turn a failed cut does not move the dial and a red wire does not explode.",
       "x-or-y-ray": "During your Dual Cut, name 2 values (yellow allowed) for 1 wire; you must hold both.",
@@ -861,9 +1156,15 @@
     "radarYes": "Yes: {{list}}",
     "radarNo": "No: {{list}}",
     "radarNobody": "nobody",
-    "radarStand": "{{name}} (stand {{stand}})"
+    "radarStand": "{{name}} (stand {{stand}})",
+    "nobleSpace": "Number card {{value}} on the first Equipment space: the 4 wires to cut together",
+    "nobleSpaceDone": "Number card {{value}} on the first Equipment space: its 4 wires are cut",
+    "nobleCard": "Cut its 4 wires together",
+    "nobleCardDone": "Its 4 wires are cut"
   },
   "toast": {
+    "flippedSkip": "{{name}} could only cut the flipped wire: their turn is skipped and the detonator advances 1.",
+    "flippedSkipSkull": "{{name}} could only cut the flipped wire: the detonator advances 1 and reaches the skull.",
     "detector": "{{name}} used their Double Detector.",
     "detectorAsk": "{{name}} used their Double Detector on two of your wires: your answer is awaited.",
     "equipmentAsk": "{{name}} used the {{detector}} on your wires: your answer is awaited.",
@@ -880,7 +1181,7 @@
       "label-equal": "{{name}} put the = token in front of {{first}} and {{second}}.",
       "post-it": "{{name}} used the Post-It: an Info token on {{wire}}.",
       "rewinder": "{{name}} used the Rewinder: the dial moves back 1 space.",
-      "emergency-batteries": "{{name}} used the Emergency Batteries: {{names}} can use the Double Detector again.",
+      "emergency-batteries": "{{name}} used the Emergency Batteries: {{names}} can use their character card again.",
       "coffee-mug": "{{name}} used the Coffee Mug: {{next}} plays next.",
       "walkie-talkies": "{{name}} and {{with}} swapped wires (Walkie-Talkies): {{gaveFrom}} went to {{gaveTo}}, {{gotFrom}} went to {{gotTo}}.",
       "triple-detector": "{{name}} used the Triple Detector.",
@@ -888,12 +1189,23 @@
       "x-or-y-ray": "{{name}} used the X or Y Ray.",
       "stabilizer": "{{name}} flipped the Stabilizer: this turn a failed cut does not move the dial and a red wire does not explode.",
       "general-radar": "{{name}} used the General Radar on {{value}}. {{answers}}",
-      "false-bottom": "{{name}} unlocked False Bottom: {{cards}} joined the Equipment cards."
-    }
+      "false-bottom": "{{name}} unlocked False Bottom: {{cards}} joined the Equipment cards.",
+      "personal": "{{line}} (Personal: their character card.)"
+    },
+    "constraintFlipped": "{{name}} cannot apply Constraint {{card}}: it turns facedown for the rest of the mission.",
+    "constraintFlippedYours": "You cannot apply Constraint {{card}}: it turns facedown, and you play as usual for the rest of the mission.",
+    "nobleDiscard": "End of the round: the top Number card is discarded ({{value}})."
   },
   "errors": {
     "x-wire": "No Info token goes in front of an X wire.",
-    "ignores-equipment": "An X wire ignores Equipment: no card can use it.",
+    "x-wire-locked": "An X wire may be cut only after the 4 yellow wires.",
+    "no-sequence-due": "The Sequence card is not to be placed now.",
+    "ignores-equipment": "That wire ignores Equipment: no card can use it.",
+    "flipped-wire": "The flipped wire takes no Info token, and only the Captain can cut it.",
+    "flipped-no-equipment": "The flipped wire is cut without any Equipment or character card.",
+    "flipped-no-stabilizer": "The Stabilizer cannot be used in the turn you cut the flipped wire.",
+    "no-flipped-wire": "You have no flipped wire to add.",
+    "flipped-not-that-value": "You already see every wire left of that value: the flipped wire cannot be one.",
     "already-cut": "That wire is already cut.",
     "answer-first": "Wait: a teammate's answer is awaited first.",
     "bad-cards": "Choose 1 or 2 different character cards.",
@@ -910,7 +1222,7 @@
     "no-clues": "This mission has no clue cards.",
     "clue-not-offered": "That clue card is not offered now.",
     "wrong-clue": "That clue does not stand for the number.",
-    "dial-at-start": "The detonator dial is already at its starting section.",
+    "dial-at-first": "The detonator dial is already on the first section.",
     "equipment-locked": "Cut 2 wires of that card's number to unlock it first.",
     "equipment-not-ready": "That Equipment card cannot be used yet.",
     "equipment-used": "That Equipment card is already used.",
@@ -1002,13 +1314,43 @@
     "bad-ping": "Point at one tile, or show one thumb.",
     "nobody-mute": "Nobody is mute.",
     "you-are-mute": "You are the mute expert: only your teammates may report.",
-    "report-too-soon": "That was just reported: wait a few seconds."
+    "report-too-soon": "That was just reported: wait a few seconds.",
+    "not-your-character": "That is not your character card.",
+    "character-used": "Your character card is already used for this mission.",
+    "no-pick-due": "No character card is being chosen now.",
+    "character-taken": "Another expert already took that character card.",
+    "constraint-value": "Your Constraint card forbids cutting that value.",
+    "constraint-solo": "Your Constraint card forbids the Solo Cut.",
+    "constraint-info": "Your Constraint card forbids cutting a wire with an Info token.",
+    "constraint-end": "Your Constraint card forbids cutting the wire at that end of a teammate's stand.",
+    "constraint-equipment": "Your Constraint card forbids using that equipment.",
+    "no-constraint-pick-due": "No Constraint card is being chosen now.",
+    "constraint-taken": "Another expert already took that Constraint card.",
+    "constraint-pair": "With 2 players, A and B, or C and D, may not be chosen together.",
+    "not-captain": "Only the Captain may do that.",
+    "already-swapped": "You already replaced the constraint this turn.",
+    "deck-empty": "The deck of Constraint cards is empty.",
+    "link-known": "The weakest link is already known.",
+    "weakest-link-accuses": "You are the weakest link: only the other experts can guess.",
+    "already-accused": "You already made a guess this turn.",
+    "mission-needs-3": "This mission cannot be played with 2 experts: it needs at least 3.",
+    "no-token-left": "No Info token of that value is left.",
+    "tripwire-not-cut": "The yellow wires are tripwires: point at a teammate's instead of naming yellow.",
+    "no-tripwire-left": "No teammate has a tripwire left.",
+    "tripwire-fixed": "A tripwire stays where it is: it cannot be swapped.",
+    "circus-event-on": "A circus act is on: no wire may be cut until it is over.",
+    "no-circus-move": "No circus act asks for that now.",
+    "magic-pair": "Choose 2 cut wires of the same value that are still on a stand.",
+    "juggle-pair": "Choose 2 of your cut wires of different values that are still on your stand.",
+    "throw-wire": "Choose one of your cut wires that is still on your stand.",
+    "no-tada": "\"Ta-da!\" cannot be said now."
   },
   "detectors": {
     "double": "Double Detector",
     "triple": "Triple Detector",
     "super": "Super Detector",
-    "ray": "X or Y Ray"
+    "ray": "X or Y Ray",
+    "personal": "{{name}} (personal)"
   },
   "flow": {
     "heading": "{{card}}",
@@ -1021,7 +1363,8 @@
     "characters": "Used character cards",
     "next": "Next expert",
     "number": "Number",
-    "seatCard": "{{name}}'s card"
+    "seatCard": "{{name}}'s card",
+    "personal": "{{card}} (personal)"
   },
   "record": {
     "title": "Mission record",
@@ -1130,6 +1473,54 @@
     "m30": {
       "title": "Speed Mission!",
       "subtitle": ""
+    },
+    "m31": {
+      "title": "With One Hand Tied Behind My Back...",
+      "subtitle": ""
+    },
+    "m32": {
+      "title": "Pranks-A-Plenty",
+      "subtitle": ""
+    },
+    "m33": {
+      "title": "What Happens in Vegas...",
+      "subtitle": ""
+    },
+    "m34": {
+      "title": "The Weakest Link",
+      "subtitle": ""
+    },
+    "m35": {
+      "title": "No Link, Single Wire",
+      "subtitle": ""
+    },
+    "m36": {
+      "title": "Panic under the Palm Trees",
+      "subtitle": ""
+    },
+    "m37": {
+      "title": "Joker's Gone Wild",
+      "subtitle": ""
+    },
+    "m38": {
+      "title": "Knit a Wire, Purl a Wire...",
+      "subtitle": ""
+    },
+    "m39": {
+      "title": "The 4 Noble Wires",
+      "subtitle": ""
+    },
+    "m40": {
+      "title": "Hard to Die (A Christmas Tale)",
+      "subtitle": ""
+    },
+    "m41": {
+      "title": "Latin Bombshell",
+      "subtitle": ""
+    },
+    "m42": {
+      "title": "Time to Run Away and Join The Circus...",
+      "subtitle": ""
     }
   },
   "popup": {
@@ -1147,6 +1538,10 @@
     "speed": {
       "title": "Hello, Bomb Busters!",
       "text": "You are on a booby-trapped bus: if it drops below 50 miles per hour, the bomb goes off. Don't worry about driving, Sandra has the wheel. Defuse the bomb under the bus before you reach the end of the road. Cut the wires in turn, as usual, and watch the panel: at each Stop, everyone stops cutting until Go. The clock starts as soon as everyone has pressed OK. Ready?"
+    },
+    "circus": {
+      "title": "The show is about to begin!",
+      "text": "Ladies and gentlemen, welcome to the circus! There is no time limit. Cut the wires in turn, as usual, until every wire is cut. Now and then a circus act comes as a surprise: everyone stops cutting, the act happens, then play goes on. Watch the panel to see what each act does. The show starts as soon as everyone has pressed OK."
     }
   },
   "clues": {
@@ -1207,5 +1602,77 @@
     "c53": "Inches in a foot",
     "c64": "Months in a year",
     "c69": "Signs of the zodiac"
+  },
+  "circus": {
+    "title": "The show",
+    "stop": "Stop",
+    "play": "Play",
+    "now": "{{event}}: everyone stops cutting.",
+    "noCutting": "Stop: no wire may be cut while a circus act is on.",
+    "noEvent": "Cut the wires in turn, as usual. The first act comes as a surprise.",
+    "names": {
+      "magician": "The Magician",
+      "tamer": "The Tamer",
+      "juggler": "The Juggler",
+      "knife-thrower": "The Knife Thrower",
+      "tada": "\"Ta-da!\"",
+      "clowns": "The Clowns",
+      "tada-check": "The \"Ta-da!\" check",
+      "music": "Music",
+      "trampoline": "The Trampoline",
+      "hop": "The Hop"
+    },
+    "act": {
+      "magician": "The Magician: {{name}} brings back a pair of cut wires, eyes closed for everyone else. It takes the place of their turn.",
+      "juggler": "The Juggler: {{name}} swaps 2 of their cut wires of different values. The Info tokens stay in place.",
+      "knife-thrower": "The Knife Thrower: {{name}} throws all their cut wires. They still count as cut."
+    },
+    "passed": {
+      "magician": "The Magician found no pair of cut wires: play goes on.",
+      "juggler": "The Juggler found nothing to swap on {{name}}'s stand: play goes on.",
+      "knife-thrower": "The Knife Thrower found no cut wire on {{name}}'s stand: play goes on."
+    },
+    "tamer": {
+      "left": "The Tamer: the stands moved left. Each expert now has the stand of the next expert clockwise.",
+      "right": "The Tamer: the stands moved right. Each expert now has the stand of the previous expert clockwise."
+    },
+    "hop": {
+      "left": "The Hop: the stands moved left. Each expert now has the stand of the next expert clockwise.",
+      "right": "The Hop: the stands moved right. Each expert now has the stand of the previous expert clockwise."
+    },
+    "tada": "From now on, announce your cuts with \"Ta-da!\": later in the show, the latest cut had better have one.",
+    "clowns": "The Clowns took every Validation token, and none is placed again.",
+    "music": "Music! Play goes on.",
+    "trampoline": "The Trampoline: say \"Boing!\" one after the other: {{names}}. Play goes on.",
+    "check": {
+      "safe": "The latest cut had its \"Ta-da!\": the detonator does not move.",
+      "advanced": "The latest cut had no \"Ta-da!\": the detonator advances 1.",
+      "skull": "The latest cut had no \"Ta-da!\": the detonator advances 1 and reaches the skull."
+    },
+    "rule": {
+      "tada": "Announce your cuts with \"Ta-da!\".",
+      "clowns": "No Validation token is placed any more."
+    },
+    "waiting": {
+      "magic": "{{name}} chooses a pair of cut wires to bring back.",
+      "juggle": "{{name}} chooses 2 of their cut wires to swap.",
+      "throw": "{{name}} throws their cut wires, one by one."
+    },
+    "waitingHint": "Nothing else can happen until they are done.",
+    "asked": {
+      "magic": "Tap 2 cut wires of the same value, on any stands: they go back uncut at their places. Do not say which.",
+      "juggle": "Tap 2 of your cut wires of different values: they change places.",
+      "throw": "Tap each of your cut wires to throw it off your stand."
+    },
+    "throwLeft_one": "{{count}} cut wire left to throw.",
+    "throwLeft_other": "{{count}} cut wires left to throw.",
+    "picked": "Chosen: {{wires}}",
+    "pickedNone": "No wire chosen yet.",
+    "confirm": {
+      "magic": "Bring them back",
+      "juggle": "Swap them"
+    },
+    "closeEyes": "Close your eyes!",
+    "closeEyesHint": "The Magician is here: {{name}} secretly brings back a pair of cut wires. The table comes back as soon as it is done."
   }
 }

@@ -16,13 +16,16 @@
 // the wire (`no-count-token`), is `infoTokenOf`'s answer (missions 21 and 24 replace the tokens). A
 // seat's step may also be a mission move of a module's own (`ownMove`: mission 22's
 // `place-negatives`): `place-info` is then refused (`other-setup-step`) and the module ends the step
-// with `endInfoStep`.
-import { actsAsRed, handOf, infoTokenOf, valueOf } from './hand';
+// with `endInfoStep`. The tokens begin only once no module awaits a setup step of its own
+// (`setupStep`: the character pick, missions 31 on). No token goes on a wire its owner does not see (mission
+// 38, `flipped-wire`), whatever its color.
+import { actsAsRed, handOf, infoTokenOf, isBlind, seenHandOf, valueOf } from './hand';
 import {
   missionInfoCheck,
   missionInfoFakes,
   missionInfoOwnMove,
   missionInfoSkips,
+  missionWaitsFor,
 } from './missions/modules';
 import { beginPlay } from './turns';
 import {
@@ -72,7 +75,7 @@ function placesToken(board: Board, seat: SeatId): boolean {
   if (missionInfoSkips(board, seat)) return false;
   if (missionInfoOwnMove(board, seat)) return true;
   const fake = missionInfoFakes(board, seat) > 0;
-  return handOf(board, seat).some(
+  return seenHandOf(board, seat).some(
     ({ id, slot }) =>
       (fake
         ? takesFake(board, slot)
@@ -91,8 +94,15 @@ function nextInfoSeat(board: Board, after?: SeatId): SeatId | null {
   return order.slice(from).find((seat) => placesToken(board, seat)) ?? null;
 }
 
-/** The setup tokens begin, with the Captain or the first seat after it with a blue wire. */
+/**
+ * The setup tokens begin, with the Captain or the first seat after it with a blue wire (on a draft).
+ * While a module awaits a setup step (`setupStep`) nobody is active; called again after each step.
+ */
 export function startInfo(state: GameState): GameState {
+  if (missionWaitsFor(state)) {
+    state.turn = null;
+    return state;
+  }
   const first = nextInfoSeat(state);
   if (first === null) return beginPlay(state);
   state.phase = 'info';
@@ -108,6 +118,7 @@ export function checkPlaceInfo(board: Board, seat: SeatId, move: PlaceInfoMove):
   if (!found) return fail('no-such-wire');
   if (found.seat !== seat) return fail('not-your-wire');
   if (found.slot.status !== 'uncut') return fail('already-cut');
+  if (isBlind(board, move.wire)) return fail('flipped-wire');
   if (missionInfoFakes(board, seat) > 0) return checkFake(board, seat, found.slot, move);
   if (move.value !== undefined) return fail('no-fake-info');
   if (typeof valueOf(found.slot) !== 'number') return fail('not-blue');
@@ -134,7 +145,7 @@ function checkFake(board: Board, seat: SeatId, slot: Slot, move: PlaceInfoMove):
  */
 export function infoMoves(board: Board, seat: SeatId): PlaceInfoMove[] {
   const fake = missionInfoFakes(board, seat) > 0;
-  return handOf(board, seat).flatMap(({ id, slot }): PlaceInfoMove[] => {
+  return seenHandOf(board, seat).flatMap(({ id, slot }): PlaceInfoMove[] => {
     const own = valueOf(slot);
     if (!fake) return typeof own === 'number' ? [{ type: 'place-info', wire: id }] : [];
     return BLUE_VALUES.filter((value) => value !== own).map((value) => ({

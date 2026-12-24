@@ -1,8 +1,11 @@
 // Character cards and the player badge: a round avatar in the seat's color (the player's initial),
 // a hazard stripe on the card, a star for the Captain. The card shows a muted back once used
 // (Bomb Busters 04, Double Detector; no logic here): the player's own card is the Double
-// Detector's toggle in the action panel, a teammate's used card a small facedown mark.
-import type { CharacterRole, SeatId } from '@bomb-busters/rules';
+// Detector's toggle in the action panel, a teammate's used card a small facedown mark. From mission
+// 31 on an expert may hold a new character instead (`CharacterPowerCard` in the pick panel, with its
+// power; the same toggle; a small icon on a teammate's stand while unused).
+import type { Character, CharacterRole, NewCharacter, SeatId } from '@bomb-busters/rules';
+import { Radar, Radio, ScanEye, ScanLine, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SEAT_COLORS } from '../lib/seatColors';
 
@@ -111,15 +114,124 @@ export function CharacterCard({
   );
 }
 
-/** A teammate's character card lying facedown: their Double Detector is used. */
-export function DetectorMark({ seat, name }: { seat: SeatId; name: string }) {
+const ICONS: Record<NewCharacter, LucideIcon> = {
+  'triple-detector': ScanLine,
+  'xy-ray': ScanEye,
+  'general-radar': Radar,
+  'walkie-talkies': Radio,
+};
+
+/**
+ * A new character's card in the pick panel: its name and power; grayed with who took it once
+ * taken. A button for the expert who picks, only to read for the others.
+ */
+export function CharacterPowerCard({
+  character,
+  takenBy,
+  picked,
+  enabled,
+  onPick,
+}: {
+  character: NewCharacter;
+  /** Who took it already, by name. */
+  takenBy?: string;
+  picked: boolean;
+  enabled: boolean;
+  onPick: () => void;
+}) {
   const { t } = useTranslation('bomb-busters');
+  const Icon = ICONS[character];
+  const taken = takenBy !== undefined;
+  return (
+    <button
+      type="button"
+      data-testid={`pick-${character}`}
+      data-taken={taken || undefined}
+      aria-pressed={picked}
+      disabled={taken || !enabled}
+      onClick={onPick}
+      className={`flex min-w-0 flex-col overflow-hidden rounded-lg border text-left disabled:cursor-default ${
+        taken
+          ? 'border-slate-300 bg-slate-200 opacity-60'
+          : picked
+            ? 'cursor-pointer border-bb-pointed bg-[#fff1eb] ring-1 ring-bb-pointed'
+            : `border-slate-300 bg-white ${enabled ? 'cursor-pointer hover:bg-slate-50' : ''}`
+      }`}
+    >
+      <span aria-hidden="true" className="h-1.5 w-full shrink-0" style={{ background: STRIPE }} />
+      <span className="flex flex-col gap-0.5 px-2 py-1.5">
+        <span className="flex items-center gap-1.5 text-[13px] leading-tight font-bold text-bb-ink">
+          <Icon aria-hidden="true" className="size-4 shrink-0" />
+          {t(`character.names.${character}`)}
+        </span>
+        {taken && (
+          <span className="text-xs font-semibold text-bb-muted">
+            {t('character.taken', { name: takenBy })}
+          </span>
+        )}
+        <span className="text-xs leading-snug text-bb-muted">
+          {t(`character.powers.${character}`)}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * A teammate's character card, small: facedown while nobody knows it (mission 34) and once used; before that, a new character's icon
+ * (nothing for the Double Detector, which everyone starts with).
+ */
+export function CharacterMark({
+  seat,
+  name,
+  character,
+}: {
+  seat: SeatId;
+  name: string;
+  character: Character | undefined;
+}) {
+  const { t } = useTranslation('bomb-busters');
+  if (!character) return null;
+  const { equipment, used, facedown } = character;
+  if (facedown) {
+    const label = t('character.facedown', { name });
+    return (
+      <span
+        role="img"
+        data-testid={`character-facedown-${seat}`}
+        aria-label={label}
+        title={label}
+        className="inline-block h-4.5 w-3.5 shrink-0 rounded-[3px] border border-slate-400"
+        style={{ background: BACK }}
+      />
+    );
+  }
+  if (!used) {
+    if (equipment === 'none' || equipment === 'double-detector') return null;
+    const Icon = ICONS[equipment];
+    return (
+      <span
+        role="img"
+        data-testid={`character-mark-${seat}`}
+        data-character={equipment}
+        aria-label={t('character.holds', { name, card: t(`character.names.${equipment}`) })}
+        title={`${t(`character.names.${equipment}`)}: ${t(`character.powers.${equipment}`)}`}
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-bb-ink"
+      >
+        <Icon aria-hidden="true" className="size-4" />
+      </span>
+    );
+  }
   return (
     <span
       role="img"
       data-testid={`detector-used-${seat}`}
       aria-label={t('character.used', { name })}
-      title={t('character.usedShort')}
+      title={
+        equipment === 'none'
+          ? t('character.detectorUsed')
+          : t('character.usedShort', { card: t(`character.names.${equipment}`) })
+      }
       className="inline-block h-4.5 w-3.5 shrink-0 rounded-[3px] border border-slate-400 opacity-80"
       style={{ background: BACK }}
     />
@@ -127,11 +239,13 @@ export function DetectorMark({ seat, name }: { seat: SeatId; name: string }) {
 }
 
 /**
- * The player's own character card, small, as the Double Detector's toggle: pressed, the Dual Cut
- * points at two wires of one teammate; facedown (and disabled) once used this mission.
+ * The player's own character card, small, as its power's toggle: the Double Detector (pressed, the
+ * Dual Cut points at two wires of one teammate) or a new character (switched on in the Dual Cut, or
+ * opening its flow); facedown (and disabled) once used this mission.
  */
-export function DetectorToggle({
+export function CharacterToggle({
   seat,
+  power,
   captain,
   used,
   on,
@@ -139,6 +253,7 @@ export function DetectorToggle({
   onToggle,
 }: {
   seat: SeatId;
+  power: 'double-detector' | NewCharacter;
   captain: boolean;
   used: boolean;
   on: boolean;
@@ -180,9 +295,11 @@ export function DetectorToggle({
         </span>
       ) : (
         <span className="flex flex-col justify-center px-2.5 py-1 leading-tight whitespace-nowrap">
-          <span className="text-[13px] font-bold text-bb-ink">{t('character.detector')}</span>
+          <span className="text-[13px] font-bold text-bb-ink">{t(`character.names.${power}`)}</span>
           <span className="text-[11px] text-bb-muted">
-            {t(on ? 'character.detectorOn' : captain ? 'character.captainCard' : 'character.card')}
+            {on
+              ? t(`character.on.${power}`)
+              : t(captain ? 'character.captainCard' : 'character.card')}
           </span>
         </span>
       )}

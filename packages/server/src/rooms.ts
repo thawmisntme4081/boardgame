@@ -372,13 +372,14 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
     socketId: string,
     ip = 'unknown',
     request: { game?: string; config?: unknown; userId?: string } = {},
-  ): Result<Seated<S, C>> {
+  ): Result<Seated<S, C>, string> {
     if (this.sockets.has(socketId)) return err('already-in-room');
     const gameId = request.game ?? DEFAULT_GAME;
     const entry = this.games.get(gameId);
     if (!entry) return err('unknown-game');
-    const config = configFor(entry, request.config);
-    if (!config) return err('bad-request');
+    const checked = configFor(entry, request.config);
+    if (!checked.ok) return checked;
+    const { config } = checked;
     const fromIp = [...this.rooms.values()].filter((r) => r.creatorIp === ip).length;
     if (fromIp >= this.maxRoomsPerIp) return err('too-many-rooms');
     const code = this.newCode();
@@ -626,13 +627,14 @@ export class RoomManager<S = GameState, C extends GameConfig = GameConfig> {
     seenMatch: string,
     seat: SeatId,
     request?: unknown,
-  ): Result<void> {
+  ): Result<void, string> {
     const entry = this.entry(room);
-    const config =
+    const checked =
       request === undefined
-        ? room.config
-        : (configFor(entry, request, room.config) as C | undefined);
-    if (!config) return err('bad-request');
+        ? { ok: true as const, config: room.config }
+        : configFor(entry, request, room.config);
+    if (!checked.ok) return checked;
+    const config = checked.config as C;
     const { definition } = entry;
     const started = definition.started?.(room.game) ?? true;
     const same = JSON.stringify(config) === JSON.stringify(room.config);

@@ -280,8 +280,8 @@ const MISSIONS = ['m20', 'm21', 'm22', 'm23', 'm24', 'm25', 'm26', 'm27', 'm28',
 const WAITING = ['m22', 'm27', 'm29'];
 /** Seats at the table, five unless a mission needs fewer to reach its waiting moment. */
 const PLAYERS: Record<string, number> = { m27: 3 };
-/** The agent's random start: mission 27 needs a game that reaches its 2nd yellow wire. */
-const START: Record<string, number> = { m27: 3 };
+/** The agent's random start: missions 22 and 27 need a game that reaches their 2nd yellow wire. */
+const START: Record<string, number> = { m27: 3, m22: 5 };
 
 describe('Bomb Busters hidden data of the second box, over sockets', () => {
   it.each(MISSIONS)(
